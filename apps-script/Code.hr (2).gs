@@ -1,0 +1,518 @@
+/**
+ * مسار – منصة التوظيف | Google Apps Script Backend
+ *
+ * الإعداد (مرة واحدة):
+ * 1) أنشئ Google Sheet جديدًا، ثم Extensions > Apps Script والصق هذا الملف كاملًا.
+ * 2) من Project Settings > Script Properties أضف خاصية:
+ *      ADMIN_PIN = كلمة مرور لوحة التحكم التي تختارها
+ * 3) Deploy > New deployment > Web app
+ *      Execute as: Me
+ *      Who has access: Anyone
+ * 4) انسخ رابط الـ Web App (ينتهي بـ /exec) والصقه في CONFIG.webAppUrl داخل صفحة الموقع.
+ *
+ * الأوراق Jobs / Candidates / Logs تُنشأ تلقائيًا عند أول استخدام.
+ * ملفات CV تُحفظ في مجلد Drive باسم "Masar CVs".
+ * التحقق من PIN يتم هنا في الخادم، ولا يظهر PIN الحقيقي في كود الموقع.
+ */
+
+var SHEETS = {
+  Jobs: ['id','title','department','location','type','headcount','salaryMin','salaryMax','salaryNote','status','description','requirements','customQuestion','createdAt','updatedAt','priority','hiringManager','targetDate','approvalStatus','competencies'],
+  Candidates: ['id','jobId','jobTitle','name','phone','email','city','experienceYears','expectedSalary','currentSalary','source','education','graduationYear','militaryStatus','age','noticePeriod','availableStart','customAnswer','cvUrl','cvFileName','stage','contactAttempts','interviewAt','interviewer','scoreTechnical','scoreCommunication','scoreExperience','scoreCulture','evaluationNotes','offerSalary','offerSentAt','offerStatus','reason','notes','createdAt','updatedAt','skills','tags','screeningScore','screeningNotes','talentPool','scoreProblemSolving','scoreMotivation','recommendation','offerApprovalStatus','offerApprovedBy','onboardingStatus','onboardingChecklist','stageChangedAt','quality90','retained90'],
+  Logs: ['id','candidateId','candidateName','jobId','type','note','createdAt'],
+  /* ===== وحدات نظام HR ===== */
+  Departments: ['id','name','managerId','parentId','notes','createdAt'],
+  Employees: ['id','code','name','phone','email','nationalId','birthDate','gender','address',
+    'department','jobTitle','grade','managerId','hireDate','contractType','contractEnd','contractStatus',
+    'basicSalary','allowances','insuranceNo','status','documents','notes','createdAt','updatedAt'],
+  Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
+  Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt'],
+  Settings: ['key','value']
+};
+
+var STAGE_LABELS = {
+  new:'جديد', contacted:'تم التواصل', replied:'رد', no_reply:'مردش',
+  interview_scheduled:'مقابلة مجدولة', interview_attended:'حضر المقابلة',
+  no_show:'نوشو (لم يحضر)', evaluated:'تم التقييم', offer_sent:'عرض مرسل',
+  offer_accepted:'قبل العرض', offer_rejected:'رفض العرض', hired:'تم التعيين',
+  rejected:'مرفوض', withdrawn:'انسحب'
+};
+
+function doGet() {
+  return json_({ ok: true, service: 'Masar Recruitment API', hint: 'POST JSON with an action field.' });
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try {
+    lock.waitLock(30000);
+    locked = true;
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    switch (body.action) {
+      case 'publicJobs':    return json_({ ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) });
+      case 'apply':         return json_(apply_(body.candidate || {}, body.cvFile || null));
+      case 'adminData':     requirePin_(body.pin); return json_({ ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') });
+      case 'saveJob':       requirePin_(body.pin); return json_({ ok: true, job: saveJob_(body.job || {}) });
+      case 'deleteJob':     requirePin_(body.pin); if (!deleteRow_('Jobs', body.id)) throw new Error('الوظيفة غير موجودة'); return json_({ ok: true });
+      case 'saveCandidate': requirePin_(body.pin); return json_({ ok: true, candidate: saveCandidate_(body.candidate || {}, body.logNote || '', body.expectedUpdatedAt || '') });
+      case 'deleteCandidate': requirePin_(body.pin); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
+      /* ===== نظام HR ===== */
+      case 'hrData':          requirePin_(body.pin); return json_(hrData_());
+      case 'saveEmployee':    requirePin_(body.pin); return json_({ ok: true, employee: saveEmployee_(body.employee || {}) });
+      case 'deleteEmployee':  requirePin_(body.pin); if (!deleteRow_('Employees', body.id)) throw new Error('الموظف غير موجود'); return json_({ ok: true });
+      case 'saveDepartment':  requirePin_(body.pin); return json_({ ok: true, department: saveDepartment_(body.department || {}) });
+      case 'deleteDepartment':requirePin_(body.pin); if (!deleteRow_('Departments', body.id)) throw new Error('الإدارة غير موجودة'); return json_({ ok: true });
+      case 'saveAttendance':  requirePin_(body.pin); return json_({ ok: true, record: saveAttendance_(body.record || {}) });
+      case 'saveLeave':       requirePin_(body.pin); return json_({ ok: true, leave: saveLeave_(body.leave || {}, body.decision || '') });
+      case 'deleteLeave':     requirePin_(body.pin); if (!deleteRow_('Leaves', body.id)) throw new Error('طلب الإجازة غير موجود'); return json_({ ok: true });
+      default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
+    }
+  } catch (err) {
+    return json_({ ok: false, error: String(err && err.message || err) });
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+/* ---------- الأمان ---------- */
+function requirePin_(pin) {
+  var expected = PropertiesService.getScriptProperties().getProperty('ADMIN_PIN');
+  if (!expected) throw new Error('لم يتم ضبط ADMIN_PIN في Script Properties بعد. راجع دليل الإعداد.');
+  if (String(expected).length < 8) throw new Error('كلمة مرور لوحة التحكم قصيرة جدًا؛ اجعل ADMIN_PIN ثمانية أحرف على الأقل ويفضل ألا تكون أرقامًا فقط.');
+  if (String(pin || '') !== String(expected)) {
+    Utilities.sleep(1500); // إبطاء محاولات التخمين المتتالية
+    throw new Error('كلمة المرور غير صحيحة');
+  }
+}
+
+function publicJob_(j) {
+  return { id:j.id, title:j.title, department:j.department, location:j.location, type:j.type,
+    headcount:j.headcount, salaryMin:j.salaryMin, salaryMax:j.salaryMax, salaryNote:j.salaryNote,
+    status:j.status, description:j.description, requirements:j.requirements, customQuestion:j.customQuestion };
+}
+
+/* ---------- العمليات ---------- */
+function apply_(candidate, cvFile) {
+  // Honeypot: حقل مخفي لا يملؤه البشر؛ إن امتلأ نتظاهر بالنجاح ونرمي الطلب.
+  if (candidate.website) return { ok: true, id: uid_() };
+  checkApplyRate_();
+  validateApplication_(candidate);
+  var jobs = readAll_('Jobs');
+  var job = null;
+  for (var i = 0; i < jobs.length; i++) if (jobs[i].id === candidate.jobId) job = jobs[i];
+  if (!job || job.status !== 'open' || (job.approvalStatus && job.approvalStatus !== 'approved')) throw new Error('هذه الوظيفة غير متاحة للتقديم حاليًا');
+
+  var key = phoneKey_(candidate.phone);
+  var existing = readAll_('Candidates');
+  for (var k = 0; k < existing.length; k++) {
+    if (existing[k].jobId === candidate.jobId && phoneKey_(existing[k].phone) === key) {
+      throw new Error('لقد تقدمت بالفعل لهذه الوظيفة بنفس رقم الموبايل. سنتواصل معك قريبًا.');
+    }
+  }
+
+  var cvUrl = candidate.cvUrl || '';
+  if (cvUrl && !/^https?:\/\//i.test(cvUrl)) throw new Error('رابط CV يجب أن يبدأ بـ http:// أو https://');
+  var cvFileName = '';
+  if (cvFile && cvFile.base64) {
+    var saved = saveCv_(cvFile, candidate.name);
+    cvUrl = saved.url;
+    cvFileName = saved.name;
+  }
+
+  var now = new Date().toISOString();
+  var row = {
+    id: uid_(), jobId: candidate.jobId, jobTitle: job.title,
+    name: candidate.name, phone: candidate.phone, email: candidate.email || '',
+    city: candidate.city || '', experienceYears: candidate.experienceYears || '',
+    expectedSalary: candidate.expectedSalary || '', currentSalary: candidate.currentSalary || '',
+    source: candidate.source || '', education: candidate.education || '',
+    graduationYear: candidate.graduationYear || '', militaryStatus: candidate.militaryStatus || '',
+    age: candidate.age || '', noticePeriod: candidate.noticePeriod || '',
+    availableStart: candidate.availableStart || '', customAnswer: candidate.customAnswer || '',
+    cvUrl: cvUrl, cvFileName: cvFileName,
+    stage: 'new', contactAttempts: 0, interviewAt: '', interviewer: '',
+    scoreTechnical: '', scoreCommunication: '', scoreExperience: '', scoreCulture: '',
+    evaluationNotes: '', offerSalary: '', offerSentAt: '', offerStatus: '',
+    reason: '', notes: '', createdAt: now, updatedAt: now,
+    skills: candidate.skills || '', tags: '', screeningScore: '', screeningNotes: '',
+    talentPool: '', scoreProblemSolving: '', scoreMotivation: '', recommendation: '',
+    offerApprovalStatus: '', offerApprovedBy: '', onboardingStatus: '',
+    onboardingChecklist: '', stageChangedAt: now
+  };
+  appendRow_('Candidates', row);
+  addLog_(row, 'application', 'تم استلام طلب التقديم' + (cvFileName ? ' مع ملف CV: ' + cvFileName : ''));
+  return { ok: true, id: row.id };
+}
+
+function saveJob_(job) {
+  if (job.id) {
+    var existingJob = findRow_('Jobs', job.id);
+    if (existingJob) job = merge_(existingJob, job);
+  }
+  if (!job.title) throw new Error('المسمى الوظيفي إلزامي');
+  if (!job.priority) job.priority = 'normal';
+  if (!job.approvalStatus) job.approvalStatus = 'approved';
+  if (['urgent','high','normal','low'].indexOf(job.priority) < 0) throw new Error('أولوية غير صحيحة');
+  if (['approved','pending','rejected'].indexOf(job.approvalStatus) < 0) throw new Error('حالة اعتماد غير صحيحة');
+  if (['open','paused','closed'].indexOf(job.status || 'open') < 0) throw new Error('حالة وظيفة غير صحيحة');
+  checkRange_(job.headcount, 1, 100000, 'العدد المطلوب');
+  checkRange_(job.salaryMin, 0, 10000000, 'الراتب الأدنى');
+  checkRange_(job.salaryMax, 0, 10000000, 'الراتب الأقصى');
+  if (job.salaryMin !== '' && job.salaryMax !== '' && job.salaryMin != null && job.salaryMax != null &&
+      Number(job.salaryMin) > Number(job.salaryMax)) throw new Error('الراتب الأدنى أكبر من الراتب الأقصى');
+  var now = new Date().toISOString();
+  if (job.id) {
+    var current = findRow_('Jobs', job.id);
+    if (!current) throw new Error('الوظيفة غير موجودة');
+    var merged = merge_(current, job); merged.updatedAt = now;
+    updateRow_('Jobs', merged);
+    // تحديث اسم الوظيفة لدى المرشحين المرتبطين بها
+    readAll_('Candidates').forEach(function (c) {
+      if (c.jobId === job.id && c.jobTitle !== job.title) { c.jobTitle = job.title; updateRow_('Candidates', c); }
+    });
+    return merged;
+  }
+  job.id = uid_(); job.createdAt = now; job.updatedAt = now;
+  appendRow_('Jobs', job);
+  return job;
+}
+
+function saveCandidate_(candidate, logNote, expectedUpdatedAt) {
+  if (!candidate.id) throw new Error('معرّف المرشح مفقود');
+  var current = findRow_('Candidates', candidate.id);
+  if (!current) throw new Error('المرشح غير موجود');
+  if (expectedUpdatedAt && current.updatedAt &&
+      String(expectedUpdatedAt) !== String(current.updatedAt))
+    throw new Error('المرشح اتعدّل من مكان تاني. حدّث الصفحة وراجع أحدث نسخة قبل الحفظ.');
+  var merged = merge_(current, candidate);
+  checkRange_(merged.screeningScore, 0, 100, 'درجة الفرز');
+  if (Number(merged.quality90) !== 0) checkRange_(merged.quality90, 1, 5, 'جودة التعيين');
+  if (!STAGE_LABELS[merged.stage]) throw new Error('مرحلة غير صحيحة');
+  if (merged.recommendation && ['strong_hire','hire','hold','no_hire'].indexOf(merged.recommendation) < 0)
+    throw new Error('توصية غير صحيحة');
+  if (merged.offerApprovalStatus && ['pending','approved','rejected'].indexOf(merged.offerApprovalStatus) < 0)
+    throw new Error('حالة اعتماد عرض غير صحيحة');
+  if (merged.stage === 'offer_sent' && current.stage !== 'offer_sent' &&
+      merged.offerApprovalStatus !== 'approved')
+    throw new Error('اعتماد العرض مطلوب قبل إرساله');
+  if (merged.stage === 'hired') {
+    if (Number(merged.offerSalary) || merged.offerSentAt || merged.offerStatus) merged.offerStatus = 'accepted';
+    if (!merged.onboardingStatus) merged.onboardingStatus = 'in_progress';
+  }
+  if (merged.stage === 'offer_sent' && !merged.offerSentAt)
+    merged.offerSentAt = new Date().toISOString().slice(0, 10);
+  var doneItems = String(merged.onboardingChecklist || '').split(',').filter(function (x) { return x.trim(); }).length;
+  if (doneItems >= 6) merged.onboardingStatus = 'done';
+  else if (merged.onboardingStatus === 'done') merged.onboardingStatus = 'in_progress';
+  ['scoreTechnical','scoreCommunication','scoreExperience','scoreCulture','scoreProblemSolving','scoreMotivation']
+    .forEach(function (f) { checkRange_(merged[f], 0, 5, 'درجة التقييم'); });
+  if (current.stage !== merged.stage) merged.stageChangedAt = new Date().toISOString();
+  else if (!merged.stageChangedAt) merged.stageChangedAt = current.stageChangedAt || current.updatedAt || '';
+  var offerByStage = { offer_sent: 'sent', offer_accepted: 'accepted', offer_rejected: 'rejected' };
+  if (offerByStage[merged.stage]) merged.offerStatus = offerByStage[merged.stage];
+  if (merged.stage === 'no_reply' && !(Number(merged.contactAttempts) > 0)) merged.contactAttempts = 1;
+  merged.updatedAt = new Date().toISOString();
+  updateRow_('Candidates', merged);
+  if (current.stage !== merged.stage) {
+    addLog_(merged, 'stage', (STAGE_LABELS[current.stage] || current.stage) + ' ← ' + (STAGE_LABELS[merged.stage] || merged.stage));
+  }
+  if (logNote) addLog_(merged, 'followup', logNote);
+  return merged;
+}
+
+function addLog_(candidate, type, note) {
+  appendRow_('Logs', {
+    id: uid_(), candidateId: candidate.id, candidateName: candidate.name,
+    jobId: candidate.jobId, type: type, note: note, createdAt: new Date().toISOString()
+  });
+}
+
+function saveCv_(cvFile, candidateName) {
+  var byExt = {
+    pdf: 'application/pdf',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  };
+  var ext = String(cvFile.name || '').split('.').pop().toLowerCase();
+  var mime = byExt[ext];
+  if (!mime) throw new Error('ملف CV يجب أن يكون PDF أو Word');
+  if (cvFile.mimeType && cvFile.mimeType !== mime && cvFile.mimeType !== 'application/octet-stream') {
+    throw new Error('نوع ملف CV لا يطابق امتداده');
+  }
+  cvFile.mimeType = mime;
+  var bytes = Utilities.base64Decode(cvFile.base64);
+  if (bytes.length > 5 * 1024 * 1024) throw new Error('حجم ملف CV أكبر من 5 ميجا');
+  var folders = DriveApp.getFoldersByName('Masar CVs');
+  var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder('Masar CVs');
+  var safeName = String(candidateName || 'candidate').replace(/[\\/:*?"<>|]/g, '') + ' - ' + (cvFile.name || 'CV');
+  var file = folder.createFile(Utilities.newBlob(bytes, cvFile.mimeType, safeName));
+  // الرابط يعمل لمن يملكه فقط داخل حسابك؛ لا تجعله عامًا حفاظًا على خصوصية المرشحين.
+  return { url: file.getUrl(), name: cvFile.name || safeName };
+}
+
+/* ---------- طبقة الشيت ---------- */
+function sheet_(name) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  var wanted = SHEETS[name];
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(wanted);
+  } else {
+    /* توافق خلفي: نضيف الأعمدة الجديدة في النهاية فقط، دون إعادة ترتيب
+       أو الكتابة فوق عناوين/بيانات قديمة. */
+    var lastCol = Math.max(sh.getLastColumn(), 1);
+    var current = sh.getRange(1, 1, 1, lastCol).getValues()[0]
+      .map(function (h) { return String(h || ''); });
+    var missing = wanted.filter(function (h) { return current.indexOf(h) < 0; });
+    if (missing.length) {
+      sh.getRange(1, current.length + 1, 1, missing.length).setValues([missing]);
+      current = current.concat(missing);
+    }
+  }
+  sh.setFrozenRows(1);
+  var headers = headers_(name, sh);
+  ['phone', 'availableStart', 'offerSentAt', 'targetDate'].forEach(function (field) {
+    var col = headers.indexOf(field);
+    if (col >= 0) sh.getRange(2, col + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
+  });
+  return sh;
+}
+
+function headers_(name, sh) {
+  sh = sh || sheet_(name);
+  var lastCol = Math.max(sh.getLastColumn(), 1);
+  /* لا نحذف العناوين الفارغة حتى لا تنزاح الأعمدة عند الكتابة */
+  return sh.getRange(1, 1, 1, lastCol).getValues()[0]
+    .map(function (h) { return String(h || ''); });
+}
+
+function safeCell_(v) {
+  // منع Formula Injection: قيمة تبدأ بـ = + - @ تُكتب كنص لا كمعادلة
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(v)) return "'" + v;
+  return v;
+}
+
+function readAll_(name) {
+  var sh = sheet_(name);
+  var values = sh.getDataRange().getValues();
+  if (values.length < 2) return [];
+  var headers = values[0];
+  var out = [];
+  for (var r = 1; r < values.length; r++) {
+    if (!values[r][0]) continue;
+    var obj = {};
+    for (var c = 0; c < headers.length; c++) {
+      var v = values[r][c];
+      if (headers[c]) obj[headers[c]] = (v instanceof Date) ? v.toISOString() : v;
+    }
+    out.push(obj);
+  }
+  // الأحدث أولًا للمرشحين والسجلات
+  if (name !== 'Jobs') out.reverse();
+  return out;
+}
+
+function appendRow_(name, obj) {
+  var sh = sheet_(name);
+  var headers = headers_(name, sh);
+  sh.appendRow(headers.map(function (h) { return safeCell_(obj[h] !== undefined ? obj[h] : ''); }));
+}
+
+function findRow_(name, id) {
+  var rows = readAll_(name);
+  for (var i = 0; i < rows.length; i++) if (String(rows[i].id) === String(id)) return rows[i];
+  return null;
+}
+
+function rowIndex_(name, id) {
+  var sh = sheet_(name);
+  var idCol = headers_(name, sh).indexOf('id');
+  if (idCol < 0) return -1;
+  var ids = sh.getRange(1, idCol + 1, sh.getLastRow(), 1).getValues();
+  for (var r = 1; r < ids.length; r++) if (String(ids[r][0]) === String(id)) return r + 1;
+  return -1;
+}
+
+function updateRow_(name, obj) {
+  var idx = rowIndex_(name, obj.id);
+  if (idx < 0) throw new Error('السجل غير موجود في الشيت');
+  var sh = sheet_(name);
+  var headers = headers_(name, sh);
+  sh.getRange(idx, 1, 1, headers.length)
+    .setValues([headers.map(function (h) { return safeCell_(obj[h] !== undefined ? obj[h] : ''); })]);
+}
+
+function deleteRow_(name, id) {
+  var idx = rowIndex_(name, id);
+  if (idx <= 0) return false;
+  sheet_(name).deleteRow(idx);
+  return true;
+}
+
+/* ---------- أدوات ---------- */
+function merge_(base, patch) {
+  var out = {};
+  Object.keys(base).forEach(function (k) { out[k] = base[k]; });
+  Object.keys(patch).forEach(function (k) { if (patch[k] !== undefined) out[k] = patch[k]; });
+  return out;
+}
+
+function phoneKey_(phone) {
+  var p = String(phone || '')
+    .replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })
+    .replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); })
+    .replace(/\D/g, '');
+  if (p.indexOf('00') === 0) p = p.slice(2);
+  if (p.indexOf('0') === 0) p = p.slice(1); // 01x.. أو 0201x..
+  if (p.length === 10 && p.indexOf('1') === 0) p = '20' + p;
+  return p;
+}
+
+function validateApplication_(c) {
+  if (!c.name || !c.phone || !c.jobId) throw new Error('الاسم ورقم الموبايل والوظيفة بيانات إلزامية');
+  var key = phoneKey_(c.phone);
+  if (key.length < 10 || key.length > 15) throw new Error('رقم الموبايل غير صحيح');
+  if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) throw new Error('البريد الإلكتروني غير صحيح');
+  checkRange_(c.age, 16, 80, 'السن');
+  checkRange_(c.experienceYears, 0, 60, 'سنوات الخبرة');
+  checkRange_(c.expectedSalary, 0, 10000000, 'الراتب المتوقع');
+  checkRange_(c.currentSalary, 0, 10000000, 'الراتب الحالي');
+  checkRange_(c.graduationYear, 1950, new Date().getFullYear() + 1, 'سنة التخرج');
+}
+
+function checkRange_(value, min, max, label) {
+  if (value === '' || value === null || value === undefined) return;
+  var n = Number(value);
+  if (isNaN(n) || n < min || n > max) throw new Error(label + ' خارج النطاق المسموح');
+}
+
+function checkApplyRate_() {
+  // حد تقريبي ضد إغراق النموذج العام: 120 تقديمًا في الساعة كحد أقصى.
+  var cache = CacheService.getScriptCache();
+  var bucket = 'apply_' + Utilities.formatDate(new Date(), 'GMT', 'yyyyMMddHH');
+  var count = Number(cache.get(bucket) || 0) + 1;
+  cache.put(bucket, String(count), 3700);
+  if (count > 120) throw new Error('وصلنا عدد كبير من الطلبات حاليًا، حاول مرة أخرى بعد قليل');
+}
+
+function uid_() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+
+/* =====================================================================
+   نظام HR — الموظفين، الإدارات، الحضور، الإجازات
+   نفس أسلوب الملف: كل البيانات في الشيت، والتحقق هنا.
+   ===================================================================== */
+function hrData_() {
+  return {
+    ok: true, schemaVersion: 3,
+    employees: readAll_('Employees'),
+    departments: readAll_('Departments'),
+    attendance: readAll_('Attendance'),
+    leaves: readAll_('Leaves'),
+    settings: readAll_('Settings'),
+    jobs: readAll_('Jobs'),
+    candidates: readAll_('Candidates'),
+    logs: readAll_('Logs'),
+    capabilities: { hr: true, payroll: false, performance: false, requests: false }
+  };
+}
+
+function numOr0_(v) {
+  var n = Number(String(v === undefined || v === null ? '' : v).replace(/[^\d.-]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+
+function saveEmployee_(employee) {
+  if (!employee.name) throw new Error('اسم الموظف مطلوب');
+  var rec = merge_({}, employee);
+  if (rec.basicSalary !== '' && numOr0_(rec.basicSalary) < 0) throw new Error('الراتب لا يمكن أن يكون سالبًا');
+  if (!rec.status) rec.status = 'active';
+  if (['active', 'on_leave', 'ended'].indexOf(rec.status) < 0) throw new Error('حالة موظف غير صحيحة');
+  if (!rec.id) {
+    rec.id = uid_();
+    rec.code = rec.code || ('EMP-' + String(readAll_('Employees').length + 1).padStart(3, '0'));
+    rec.createdAt = new Date().toISOString();
+    rec.updatedAt = rec.createdAt;
+    appendRow_('Employees', rec);
+  } else {
+    var current = findRow_('Employees', rec.id);
+    if (!current) throw new Error('الموظف غير موجود');
+    rec = merge_(current, employee);
+    rec.updatedAt = new Date().toISOString();
+    updateRow_('Employees', rec);
+  }
+  return rec;
+}
+
+function saveDepartment_(dept) {
+  if (!dept.name) throw new Error('اسم الإدارة مطلوب');
+  var rec = merge_({}, dept);
+  if (!rec.id) {
+    rec.id = uid_();
+    rec.createdAt = new Date().toISOString();
+    appendRow_('Departments', rec);
+  } else {
+    var current = findRow_('Departments', rec.id);
+    if (!current) throw new Error('الإدارة غير موجودة');
+    rec = merge_(current, dept);
+    updateRow_('Departments', rec);
+  }
+  return rec;
+}
+
+/* سجل حضور واحد لكل موظف في اليوم: لو موجود بيتحدّث */
+function saveAttendance_(record) {
+  if (!record.employeeId) throw new Error('الموظف مطلوب');
+  if (!record.date) throw new Error('التاريخ مطلوب');
+  var allowed = ['present', 'late', 'absent', 'leave', 'holiday', 'remote'];
+  if (allowed.indexOf(record.status) < 0) throw new Error('حالة حضور غير صحيحة');
+  var existing = readAll_('Attendance').filter(function (r) {
+    return r.employeeId === record.employeeId && String(r.date).slice(0, 10) === String(record.date).slice(0, 10);
+  })[0];
+  var rec = merge_(existing || {}, record);
+  rec.minutesLate = numOr0_(rec.minutesLate);
+  rec.updatedAt = new Date().toISOString();
+  if (existing) {
+    updateRow_('Attendance', rec);
+  } else {
+    rec.id = rec.id || uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Attendance', rec);
+  }
+  return rec;
+}
+
+function saveLeave_(leave, decision) {
+  var rec = merge_({}, leave);
+  if (rec.id) {
+    var current = findRow_('Leaves', rec.id);
+    if (!current) throw new Error('طلب الإجازة غير موجود');
+    rec = merge_(current, leave);
+    if (decision) {
+      if (['approved', 'rejected'].indexOf(decision) < 0) throw new Error('قرار غير صحيح');
+      rec.status = decision;
+      rec.decidedAt = new Date().toISOString();
+      rec.decidedBy = leave.decidedBy || 'HR';
+    }
+    updateRow_('Leaves', rec);
+    return rec;
+  }
+  if (!rec.employeeId) throw new Error('الموظف مطلوب');
+  if (!rec.fromDate || !rec.toDate) throw new Error('تاريخ البداية والنهاية مطلوبين');
+  var from = new Date(rec.fromDate), to = new Date(rec.toDate);
+  if (isNaN(from.getTime()) || isNaN(to.getTime()) || to < from) throw new Error('تواريخ الإجازة غير صحيحة');
+  rec.days = rec.days || Math.round((to - from) / 86400000) + 1;
+  rec.status = rec.status || 'pending';
+  rec.id = uid_();
+  rec.createdAt = new Date().toISOString();
+  appendRow_('Leaves', rec);
+  return rec;
+}
