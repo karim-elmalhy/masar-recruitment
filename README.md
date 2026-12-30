@@ -8,7 +8,7 @@
 ## التركيب (مرة واحدة)
 
 1. اعمل Google Sheet جديد → Extensions → Apps Script.
-2. امسح الملف اللي موجود، واعمل 7 ملفات بنفس الأسماء اللي في `apps-script/`، والصق محتوى كل ملف في ملف.
+2. امسح **كل** الملفات اللي في المشروع، واعمل 7 ملفات بالأسماء اللي في `apps-script/`، والصق محتوى كل ملف في ملف.
    كلهم في نفس المشروع وبيشاركوا نفس النطاق — **الترتيب مش مهم**.
 3. Project Settings → Script Properties: أضف `ADMIN_PIN` (8 أحرف على الأقل).
 4. Deploy → New deployment → Web app: Execute as **Me**، Who has access **Anyone**.
@@ -27,8 +27,8 @@
 | `assets/dash-core-v3.js` | الشل والحالة والراوتر |
 | `assets/dash-hr-v4.js` | شاشات الموظفين والحضور والرواتب والتقييم |
 | `assets/dash-hr-leave.js` | الإجازات والأرصدة والعطلات والمسارات |
-| `apps-script/Code.hr.core.gs` | النواة: الشيت، الأمان، الأدوار، الراوتر |
-| `apps-script/Code.hr.*.gs` | وحدات: people, leave, payroll, reviews, requests, recruit |
+| `apps-script/masar-core.js` | النواة: الشيت، الأمان، الأدوار، الراوتر |
+| `apps-script/masar-*.js` | وحدات: people, leave, payroll, reviews, requests, recruit |
 
 شرح كل وحدة: [`docs/modules.md`](docs/modules.md).
 
