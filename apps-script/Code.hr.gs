@@ -26,7 +26,14 @@ var SHEETS = {
     'basicSalary','allowances','insuranceNo','status','documents','notes','createdAt','updatedAt'],
   Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
   Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt'],
-  Settings: ['key','value']
+  Settings: ['key','value'],
+  /* ===== المرحلة الثانية ===== */
+  Payroll: ['id','month','employeeId','employeeName','basic','allowances','overtime','bonus',
+    'absenceDeduction','insurance','tax','otherDeductions','net','status','note','createdAt','updatedAt'],
+  Reviews: ['id','employeeId','employeeName','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
+    'scoreInitiative','scoreDiscipline','total','rating','strengths','improvements','status','reviewer','createdAt','updatedAt'],
+  Requests: ['id','employeeId','employeeName','type','subject','details','status','priority',
+    'assignedTo','response','createdAt','updatedAt']
 };
 
 var STAGE_LABELS = {
@@ -65,6 +72,13 @@ function doPost(e) {
       case 'saveAttendance':  requirePin_(body.pin); return json_({ ok: true, record: saveAttendance_(body.record || {}) });
       case 'saveLeave':       requirePin_(body.pin); return json_({ ok: true, leave: saveLeave_(body.leave || {}, body.decision || '') });
       case 'deleteLeave':     requirePin_(body.pin); if (!deleteRow_('Leaves', body.id)) throw new Error('طلب الإجازة غير موجود'); return json_({ ok: true });
+      case 'savePayroll':     requirePin_(body.pin); return json_({ ok: true, line: savePayroll_(body.line || {}) });
+      case 'deletePayroll':   requirePin_(body.pin); if (!deleteRow_('Payroll', body.id)) throw new Error('سطر الراتب غير موجود'); return json_({ ok: true });
+      case 'approvePayroll':  requirePin_(body.pin); return json_({ ok: true, month: approvePayroll_(body.month || '', body.status || 'approved') });
+      case 'saveReview':      requirePin_(body.pin); return json_({ ok: true, review: saveReview_(body.review || {}) });
+      case 'deleteReview':    requirePin_(body.pin); if (!deleteRow_('Reviews', body.id)) throw new Error('التقييم غير موجود'); return json_({ ok: true });
+      case 'saveRequest':     requirePin_(body.pin); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
+      case 'deleteRequest':   requirePin_(body.pin); if (!deleteRow_('Requests', body.id)) throw new Error('الطلب غير موجود'); return json_({ ok: true });
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
   } catch (err) {
@@ -412,16 +426,19 @@ function json_(obj) {
    ===================================================================== */
 function hrData_() {
   return {
-    ok: true, schemaVersion: 3,
+    ok: true, schemaVersion: 4,
     employees: readAll_('Employees'),
     departments: readAll_('Departments'),
     attendance: readAll_('Attendance'),
     leaves: readAll_('Leaves'),
+    payroll: readAll_('Payroll'),
+    reviews: readAll_('Reviews'),
+    requests: readAll_('Requests'),
     settings: readAll_('Settings'),
     jobs: readAll_('Jobs'),
     candidates: readAll_('Candidates'),
     logs: readAll_('Logs'),
-    capabilities: { hr: true, payroll: false, performance: false, requests: false }
+    capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true }
   };
 }
 
@@ -514,5 +531,118 @@ function saveLeave_(leave, decision) {
   rec.id = uid_();
   rec.createdAt = new Date().toISOString();
   appendRow_('Leaves', rec);
+  return rec;
+}
+
+/* =====================================================================
+   المرحلة الثانية — الرواتب، التقييم، الطلبات
+   ===================================================================== */
+var PAYROLL_STATUS = ['draft', 'approved', 'paid'];
+
+function savePayroll_(line) {
+  if (!line.employeeId) throw new Error('الموظف مطلوب');
+  if (!line.month) throw new Error('الشهر مطلوب');
+  if (!/^\d{4}-\d{2}$/.test(String(line.month))) throw new Error('صيغة الشهر غير صحيحة (YYYY-MM)');
+  var rec = merge_({}, line);
+  ['basic', 'allowances', 'overtime', 'bonus', 'absenceDeduction', 'insurance', 'tax', 'otherDeductions']
+    .forEach(function (k) {
+      rec[k] = numOr0_(rec[k]);
+      if (rec[k] < 0) throw new Error('المبالغ لا يمكن تكون سالبة');
+    });
+  rec.net = rec.basic + rec.allowances + rec.overtime + rec.bonus
+    - rec.absenceDeduction - rec.insurance - rec.tax - rec.otherDeductions;
+  rec.status = rec.status || 'draft';
+  if (PAYROLL_STATUS.indexOf(rec.status) < 0) throw new Error('حالة سطر راتب غير صحيحة');
+  var existing = readAll_('Payroll').filter(function (r) {
+    return r.employeeId === rec.employeeId && String(r.month) === String(rec.month);
+  })[0];
+  rec.updatedAt = new Date().toISOString();
+  if (existing) {
+    if (existing.status === 'paid' && rec.status !== 'paid') throw new Error('الدورة اتصرفت — مينفعش تتعدل');
+    rec = merge_(existing, rec);
+    rec.net = numOr0_(rec.basic) + numOr0_(rec.allowances) + numOr0_(rec.overtime) + numOr0_(rec.bonus)
+      - numOr0_(rec.absenceDeduction) - numOr0_(rec.insurance) - numOr0_(rec.tax) - numOr0_(rec.otherDeductions);
+    updateRow_('Payroll', rec);
+  } else {
+    rec.id = rec.id || uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Payroll', rec);
+  }
+  return rec;
+}
+
+/* اعتماد أو صرف دورة شهر كامل — بترجع عدد السطور اللي اتغيرت */
+function approvePayroll_(month, status) {
+  if (!/^\d{4}-\d{2}$/.test(String(month))) throw new Error('صيغة الشهر غير صحيحة (YYYY-MM)');
+  if (['approved', 'paid', 'draft'].indexOf(status) < 0) throw new Error('حالة دورة غير صحيحة');
+  var rows = readAll_('Payroll').filter(function (r) { return String(r.month) === String(month); });
+  if (!rows.length) throw new Error('مفيش سطور رواتب للشهر ده');
+  rows.forEach(function (r) {
+    if (r.status === 'paid' && status !== 'paid') throw new Error('فيه سطور اتصرفت — مينفعش ترجع لمسودة');
+    r.status = status;
+    r.updatedAt = new Date().toISOString();
+    updateRow_('Payroll', r);
+  });
+  return { month: month, status: status, count: rows.length };
+}
+
+function reviewTotal_(r) {
+  var keys = ['scoreWork', 'scoreQuality', 'scoreTeamwork', 'scoreInitiative', 'scoreDiscipline'];
+  var sum = 0;
+  keys.forEach(function (k) {
+    var v = Number(r[k] || 0);
+    if (v < 0 || v > 5) throw new Error('التقييم من 0 لـ 5 في كل بند');
+    sum += v;
+  });
+  return Math.round((sum / keys.length) * 100) / 100;
+}
+
+function saveReview_(review) {
+  if (!review.employeeId) throw new Error('الموظف مطلوب');
+  if (!review.period) throw new Error('فترة التقييم مطلوبة');
+  var rec = merge_({}, review);
+  rec.total = reviewTotal_(rec);
+  rec.rating = rec.total >= 4.5 ? 'ممتاز' : rec.total >= 3.5 ? 'جيد جدًا' : rec.total >= 2.5 ? 'جيد' : 'محتاج تحسين';
+  rec.status = rec.status === 'final' ? 'final' : 'draft';
+  rec.updatedAt = new Date().toISOString();
+  if (rec.id) {
+    var current = findRow_('Reviews', rec.id);
+    if (!current) throw new Error('التقييم غير موجود');
+    rec = merge_(current, rec);
+    rec.total = reviewTotal_(rec);
+    updateRow_('Reviews', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Reviews', rec);
+  }
+  return rec;
+}
+
+function saveRequest_(request, decision) {
+  var rec = merge_({}, request);
+  var allowed = ['open', 'in_progress', 'done', 'rejected'];
+  if (rec.id) {
+    var current = findRow_('Requests', rec.id);
+    if (!current) throw new Error('الطلب غير موجود');
+    rec = merge_(current, request);
+    if (decision) {
+      if (allowed.indexOf(decision) < 0) throw new Error('حالة طلب غير صحيحة');
+      rec.status = decision;
+    }
+    if (rec.status && allowed.indexOf(rec.status) < 0) throw new Error('حالة طلب غير صحيحة');
+    rec.updatedAt = new Date().toISOString();
+    updateRow_('Requests', rec);
+    return rec;
+  }
+  if (!rec.employeeId) throw new Error('الموظف مطلوب');
+  if (!rec.subject) throw new Error('موضوع الطلب مطلوب');
+  rec.status = 'open';
+  rec.priority = rec.priority || 'normal';
+  if (['low', 'normal', 'high'].indexOf(rec.priority) < 0) throw new Error('أولوية غير صحيحة');
+  rec.id = uid_();
+  rec.createdAt = new Date().toISOString();
+  rec.updatedAt = rec.createdAt;
+  appendRow_('Requests', rec);
   return rec;
 }
