@@ -60,10 +60,10 @@
   var API = CFG.webAppUrl || "";
   var KEY = "masar.session.v1";
   var $ = function (id) { return document.getElementById(id); };
-  var S = { data: null, tab: "home" };
+  var S = { data: null, tab: "home", catalog: null, service: null, busy: false };
 
   var TABS = [
-    ["home", "الرئيسية"], ["requests", "طلباتي"], ["leaves", "إجازاتي"],
+    ["home", "الرئيسية"], ["new", "طلب جديد"], ["requests", "طلباتي"], ["leaves", "إجازاتي"],
     ["attendance", "حضوري"], ["payslips", "مرتبي"], ["reviews", "تقييمي"], ["profile", "بياناتي"]
   ];
   var LEAVE_TYPE = { annual: "سنوية", sick: "مرضية", unpaid: "بدون أجر", maternity: "أمومة", emergency: "عارضة" };
@@ -135,13 +135,114 @@
       }).join("") : '<div class="me-empty">مفيش طلبات لسه.</div>') + "</div>";
   }
 
+  function viewNew(d) {
+    if (S.service) return viewServiceForm(d);
+    var list = S.catalog || [];
+    if (!list.length) return '<div class="me-card"><h2>طلب جديد</h2><div class="me-empty">بيتم تحميل الخدمات…</div></div>';
+    var byCat = {};
+    list.forEach(function (sv) { (byCat[sv.category] = byCat[sv.category] || []).push(sv); });
+    return '<div class="me-card"><h2>إيه اللي محتاجه؟</h2><p class="small muted" style="margin-bottom:10px">اختار الخدمة، املأ بياناتها، وهيتبعت لصاحب الموافقة مباشرة.</p>' +
+      Object.keys(byCat).map(function (cat) {
+        return '<div style="margin-top:12px"><div class="small muted" style="margin-bottom:6px">' + esc(cat) + "</div>" +
+          byCat[cat].map(function (sv) {
+            return '<button class="me-row" type="button" data-service="' + esc(sv.code) + '" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:start;cursor:pointer;font:inherit">' +
+              '<div><b>' + esc(sv.name) + '</b><div class="small muted">' + esc(sv.description || "") + "</div></div>" +
+              '<span class="small muted">' + esc(sv.slaHours) + " ساعة</span></button>";
+          }).join("") + "</div>";
+      }).join("") + "</div>";
+  }
+
+  var FIELD_LABEL = {
+    type: "نوع الإجازة", fromDate: "من تاريخ", toDate: "إلى تاريخ", reason: "السبب",
+    purpose: "الغرض من الخطاب", addressedTo: "موجه إلى", language: "اللغة",
+    amount: "المبلغ", installments: "عدد الأقساط", field: "البيان المطلوب تعديله", newValue: "القيمة الجديدة",
+    subject: "الموضوع", details: "التفاصيل", against: "بخصوص", date: "التاريخ", correctStatus: "الحالة الصحيحة"
+  };
+  var FIELD_TYPE = { fromDate: "date", toDate: "date", date: "date", amount: "number", installments: "number", details: "textarea", reason: "textarea" };
+
+  function viewServiceForm(d) {
+    var sv = S.service;
+    var fields = sv.fields || [];
+    return '<div class="me-card"><button class="btn small" type="button" id="backToCatalog">رجوع</button>' +
+      "<h2 style=\"margin-top:10px\">" + esc(sv.name) + "</h2>" +
+      '<p class="small muted">' + esc(sv.description || "") + " · الرد المتوقع خلال " + esc(sv.slaHours) + " ساعة</p>" +
+      '<form id="caseForm" style="margin-top:12px">' +
+      fields.map(function (f) {
+        var id = "cf_" + f;
+        var label = FIELD_LABEL[f] || f;
+        if (FIELD_TYPE[f] === "textarea") {
+          return '<div class="field" style="margin-top:10px"><label for="' + id + '">' + esc(label) + "</label>" +
+            '<textarea class="textarea" id="' + id + '" rows="3"></textarea></div>';
+        }
+        if (f === "type") {
+          return '<div class="field" style="margin-top:10px"><label for="' + id + '">' + esc(label) + "</label>" +
+            '<select class="select" id="' + id + '"><option value="annual">سنوية</option><option value="sick">مرضية</option>' +
+            '<option value="unpaid">بدون أجر</option><option value="emergency">عارضة</option></select></div>';
+        }
+        return '<div class="field" style="margin-top:10px"><label for="' + id + '">' + esc(label) + "</label>" +
+          '<input class="input" id="' + id + '" type="' + (FIELD_TYPE[f] || "text") + '"></div>';
+      }).join("") +
+      '<div class="field" style="margin-top:10px"><label for="cf_note">ملاحظة (اختياري)</label><input class="input" id="cf_note"></div>' +
+      '<div class="error-box" id="caseError" role="alert" hidden></div>' +
+      '<button class="btn primary" type="submit" style="width:100%;margin-top:14px;min-height:46px">إرسال الطلب</button>' +
+      "</form></div>";
+  }
+
+  function submitCase() {
+    var sv = S.service;
+    if (!sv || S.busy) return;
+    var fields = {};
+    (sv.fields || []).forEach(function (f) {
+      var el = document.getElementById("cf_" + f);
+      if (el && el.value.trim()) fields[f] = el.value.trim();
+    });
+    var note = (document.getElementById("cf_note") || {}).value || "";
+    if (note.trim()) fields.note = note.trim();
+    if (!Object.keys(fields).length) {
+      var err = document.getElementById("caseError");
+      if (err) { err.hidden = false; err.textContent = "املأ بيانات الطلب الأول."; }
+      return;
+    }
+    S.busy = true;
+    var btn = document.querySelector("#caseForm button[type=submit]");
+    if (btn) { btn.disabled = true; btn.textContent = "بيتم الإرسال…"; }
+    api({ action: "createCase", token: session().token, serviceCode: sv.code, fields: fields }).then(function (res) {
+      S.busy = false;
+      if (!res || !res.ok) {
+        var e2 = document.getElementById("caseError");
+        if (e2) { e2.hidden = false; e2.textContent = (res && res.error) || "تعذّر إرسال الطلب."; }
+        if (btn) { btn.disabled = false; btn.textContent = "إرسال الطلب"; }
+        return;
+      }
+      S.service = null;
+      S.tab = "requests";
+      return load();
+    }).catch(function (e) {
+      S.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = "إرسال الطلب"; }
+      var e3 = document.getElementById("caseError");
+      if (e3) { e3.hidden = false; e3.textContent = e.message || "تعذّر الاتصال."; }
+    });
+  }
+
+  function timelineHTML(list) {
+    if (!list || !list.length) return "";
+    return '<div style="margin-top:6px;border-inline-start:2px solid var(--line);padding-inline-start:10px">' +
+      list.map(function (e) {
+        var label = { created: "اتقدم", approved: "موافقة", rejected: "رفض", in_progress: "قيد التنفيذ", done: "تم", comment: "ملاحظة" }[e.action] || e.action;
+        return '<div class="small" style="margin:4px 0"><b>' + esc(label) + "</b> · " + esc(fmtDate(e.at)) +
+          (e.actorName ? " · " + esc(e.actorName) : "") + (e.note ? '<div class="muted">' + esc(e.note) + "</div>" : "") + "</div>";
+      }).join("") + "</div>";
+  }
+
   function viewRequests(d) {
     var list = (d.requests || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
     return '<div class="me-card"><h2>طلباتي (' + list.length + ")</h2>" +
       (list.length ? list.map(function (r) {
-        return '<div class="me-row"><div><b>' + esc(r.subject) + "</b><div class=\"small muted\">" + esc(fmtDate(r.createdAt)) +
-          (r.response ? " · الرد: " + esc(r.response) : "") + "</div></div>" +
-          badge(REQ_STATUS[r.status] || r.status, r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "warn") + "</div>";
+        return '<div class="me-row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px">' +
+          '<div><b>' + esc(r.subject) + "</b><div class=\"small muted\">" + esc(fmtDate(r.createdAt)) + "</div></div>" +
+          badge(REQ_STATUS[r.status] || r.status, r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "warn") + "</div>" +
+          timelineHTML(r.timeline) + "</div>";
       }).join("") : '<div class="me-empty">مفيش طلبات. اطلب من HR أي خدمة تحتاجها.</div>') + "</div>";
   }
 
@@ -206,9 +307,20 @@
     renderTabs();
     var d = S.data;
     if (!d) return;
-    var map = { home: viewHome, requests: viewRequests, leaves: viewLeaves, attendance: viewAttendance,
+    var map = { home: viewHome, new: viewNew, requests: viewRequests, leaves: viewLeaves, attendance: viewAttendance,
       payslips: viewPayslips, reviews: viewReviews, profile: viewProfile };
     $("view").innerHTML = (map[S.tab] || viewHome)(d);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-service]"), function (b) {
+      b.addEventListener("click", function () {
+        var code = b.getAttribute("data-service");
+        S.service = (S.catalog || []).filter(function (x) { return x.code === code; })[0] || null;
+        render();
+      });
+    });
+    var back = document.getElementById("backToCatalog");
+    if (back) back.addEventListener("click", function () { S.service = null; render(); });
+    var cf = document.getElementById("caseForm");
+    if (cf) cf.addEventListener("submit", function (ev) { ev.preventDefault(); submitCase(); });
     Array.prototype.forEach.call(document.querySelectorAll("[data-slip]"), function (b) {
       b.addEventListener("click", function () { printSlip(b.getAttribute("data-slip")); });
     });
@@ -263,6 +375,12 @@
       try { sessionStorage.removeItem(KEY); } catch (e) {}
       location.href = "login.html";
     });
+    load();
+  }
+
+  function load() {
+    var s = session();
+    if (!s || !s.token) { location.href = "login.html"; return; }
     api({ action: "meData", token: s.token }).then(function (res) {
       if (!res || !res.ok) {
         $("view").innerHTML = '<div class="me-card"><h2>تعذّر فتح بياناتك</h2><p class="small muted">' +
@@ -270,6 +388,9 @@
         return;
       }
       S.data = res;
+      api({ action: "serviceCatalog", token: s.token }).then(function (c) {
+        if (c && c.ok) { S.catalog = c.services || []; if (S.tab === "new") render(); }
+      }).catch(function () {});
       $("meName").textContent = (res.employee && res.employee.name) || (res.user && res.user.name) || "—";
       $("meMeta").textContent = [(res.employee && res.employee.jobTitle), (res.employee && res.employee.code)].filter(Boolean).join(" · ") || "موظف";
       render();
