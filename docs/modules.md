@@ -4,13 +4,13 @@
 
 | الملف | المسؤولية |
 | --- | --- |
-| `Code.hr.core.gs` | `SHEETS` (تعريف كل الجداول وأعمدتها)، طبقة الشيت (`readAll_`, `appendRow_`, `updateRow_`, `deleteRow_`)، الأمان (`requirePin_`, `makeToken_`, `requireUser_`)، الأدوار، `hrData_`، والراوتر `doPost` اللي بيوجّه كل action |
-| `Code.hr.people.gs` | الموظفين، الإدارات، الحضور، `meData_` (بوابة الموظف)، `teamData_` (فريق المدير) |
-| `Code.hr.leave.gs` | أنواع الإجازات، الأرصدة، العطلات، مسار الاعتماد، الإعدادات القانونية، `myLeave_` |
-| `Code.hr.payroll.gs` | سطور الرواتب، حساب الصافي، اعتماد الشهر |
-| `Code.hr.reviews.gs` | التقييم، الأهداف SMART، التقييم الذاتي بلينك |
-| `Code.hr.requests.gs` | كتالوج الخدمات، الحالات بخط زمني، المستندات |
-| `Code.hr.recruit.gs` | الوظائف، المرشحين، التقديم، رفع السيرة |
+| `masar-core.js` | `SHEETS` (تعريف كل الجداول وأعمدتها)، طبقة الشيت (`readAll_`, `appendRow_`, `updateRow_`, `deleteRow_`)، الأمان (`requirePin_`, `makeToken_`, `requireUser_`)، الأدوار، `hrData_`، والراوتر `doPost` اللي بيوجّه كل action |
+| `masar-people.js` | الموظفين، الإدارات، الحضور، `meData_` (بوابة الموظف)، `teamData_` (فريق المدير) |
+| `masar-leave.js` | أنواع الإجازات، الأرصدة، العطلات، مسار الاعتماد، الإعدادات القانونية، `myLeave_` |
+| `masar-payroll.js` | سطور الرواتب، حساب الصافي، اعتماد الشهر |
+| `masar-reviews.js` | التقييم، الأهداف SMART، التقييم الذاتي بلينك |
+| `masar-requests.js` | كتالوج الخدمات، الحالات بخط زمني، المستندات |
+| `masar-recruit.js` | الوظائف، المرشحين، التقديم، رفع السيرة |
 
 كل ملف بيشارك نفس النطاق العام. الدالة الواحدة بتتعرّف مرة واحدة بس في المشروع كله.
 
