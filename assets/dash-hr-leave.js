@@ -1,0 +1,633 @@
+/* ============================================================
+   مسار — المرحلة الرابعة: سياسات الإجازات والأرصدة والعطلات
+   ومسار الاعتماد متعدد المستويات.
+   كل الأرقام القانونية بتتقرا من Settings (اللي بيحررها HR)،
+   ومفيش رقم قانوني ثابت هنا في الكود.
+   ============================================================ */
+(function () {
+  "use strict";
+  var D = window.D;
+  var S = D.S, esc = D.esc, num = D.num;
+  var VIEWS = D.VIEWS, A = window.DashActions;
+
+  var TYPE_LABEL = { annual: "سنوية", sick: "مرضية", unpaid: "بدون راتب", casual: "عارضة", maternity: "وضع", paternity: "أبوة", hajj: "حج", exam: "امتحانات" };
+
+  function hr() { return S.hr || {}; }
+  function arr(k) { var v = hr()[k]; return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
+  function allTypes() { return arr("leaveTypes"); }
+  function activeTypes() { return allTypes().filter(function (t) { return String(t.active) !== "false"; }); }
+  function holidays() { return arr("holidays"); }
+  function approvals() { return arr("approvalSteps"); }
+  function settings() { return arr("settings"); }
+  function setting(key, fb) {
+    var r = settings().filter(function (x) { return String(x.key) === key; })[0];
+    if (!r || r.value === "" || r.value === undefined || r.value === null) return fb;
+    return r.value;
+  }
+  function typeName(code) {
+    var t = allTypes().filter(function (x) { return String(x.code) === String(code); })[0];
+    return t ? t.name : (TYPE_LABEL[code] || code);
+  }
+  function empById(id) { return arr("employees").filter(function (e) { return String(e.id) === String(id); })[0] || null; }
+  function activeEmployees() { return arr("employees").filter(function (e) { return String(e.status) !== "ended"; }); }
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function balYear() { return String(S.balYear || today().slice(0, 4)); }
+
+  /* أيام العمل: نفس قاعدة الباك-إند (راحة أسبوعية + عطلات رسمية) */
+  function isWeekend(dow, ww) {
+    if (ww === "mon-fri") return dow === 0 || dow === 6;
+    if (ww === "sat-thu") return dow === 5;
+    if (ww === "all") return false;
+    return dow === 5 || dow === 6;
+  }
+  function workingDays(from, to) {
+    if (!from || !to) return null;
+    var f = new Date(String(from).slice(0, 10) + "T00:00:00Z");
+    var t = new Date(String(to).slice(0, 10) + "T00:00:00Z");
+    if (isNaN(f.getTime()) || isNaN(t.getTime()) || t < f) return null;
+    var ww = String(setting("leave.workWeek", "sun-thu"));
+    var hm = {};
+    holidays().forEach(function (h) { var d = String(h.date || "").slice(0, 10); if (d) hm[d] = h.name; });
+    var days = 0, hol = 0, cal = 0;
+    for (var d = new Date(f.getTime()); d <= t; d.setUTCDate(d.getUTCDate() + 1)) {
+      cal++;
+      var iso = d.toISOString().slice(0, 10);
+      if (isWeekend(d.getUTCDay(), ww)) continue;
+      if (hm[iso]) { hol++; continue; }
+      days++;
+    }
+    return { days: days, calendar: cal, holidays: hol };
+  }
+
+  /* رصيد تقديري في المتصفح — الخادم هو اللي بيفرضه فعليًا */
+  function localBalance(empId, code, year) {
+    var t = allTypes().filter(function (x) { return String(x.code) === String(code); })[0];
+    if (!t) return null;
+    var entitled = num(t.daysPerYear);
+    var e = empById(empId);
+    if (code === "annual" && e && e.hireDate) {
+      var years = (new Date(year + "-12-31") - new Date(String(e.hireDate).slice(0, 10))) / (365.25 * 86400000);
+      var age = e.birthDate ? (new Date(year + "-12-31") - new Date(String(e.birthDate).slice(0, 10))) / (365.25 * 86400000) : 0;
+      if (years >= num(setting("leave.annual.longServiceYears", 10)) || age >= 50) {
+        entitled = Math.max(entitled, num(setting("leave.annual.daysLongService", 30)));
+      }
+    }
+    var carried = 0, adjusted = 0;
+    arr("leaveBalances").forEach(function (b) {
+      if (String(b.employeeId) !== String(empId) || String(b.year) !== String(year) || String(b.typeCode) !== String(code)) return;
+      carried += num(b.carried); adjusted += num(b.adjusted);
+    });
+    var used = 0, pending = 0;
+    arr("leaves").forEach(function (l) {
+      if (String(l.employeeId) !== String(empId) || String(l.type) !== String(code)) return;
+      if (String(l.fromDate).slice(0, 4) !== String(year)) return;
+      var d = num(l.workDays || l.days);
+      if (l.status === "approved") used += d;
+      else if (l.status === "pending") pending += d;
+    });
+    var total = entitled + carried + adjusted;
+    return { entitled: entitled, carried: carried, adjusted: adjusted, used: used, pending: pending, remaining: total - used, available: total - used - pending };
+  }
+
+  function ensurePolicy() {
+    if (S.leavePol || S.leavePolBusy) return;
+    S.leavePolBusy = true;
+    D.api({ action: "leavePolicy", pin: S.pin, year: balYear() }).then(function (res) {
+      S.leavePol = res; S.leavePolBusy = false; D.render();
+    }).catch(function (e) {
+      S.leavePolBusy = false; S.leavePolError = e.message || "تعذّر تحميل الأرصدة"; D.render();
+    });
+  }
+  function invalidate() { S.leavePol = null; S.leavePolError = null; }
+  function refresh() {
+    invalidate();
+    return D.loadHr().then(function () { D.render(); ensurePolicy(); });
+  }
+
+  function chainLabel(steps) {
+    return String(steps || "manager|hr").split("|").filter(Boolean).map(function (s) {
+      return s === "manager" ? "المدير" : s === "hr" ? "HR" : s;
+    }).join(" ← ");
+  }
+  function guard() {
+    if (!S.hrError) return "";
+    return '<div class="notice" style="margin-bottom:14px">بيانات الموظفين مش متاحة: <b>' + esc(S.hrError) +
+      "</b><br>لازم نسخة الباك-إند الجديدة (Code.hr.gs) تتركب مرة واحدة عشان سياسات الإجازات تشتغل.</div>";
+  }
+
+  /* ================== طلبات الإجازة (بمسار الاعتماد) ================== */
+  var LEAVE_STATUS = { pending: "معلقة", approved: "معتمدة", rejected: "مرفوضة" };
+  function stepOf(l) {
+    var chain = String(l.steps || "").split("|").filter(Boolean);
+    if (!chain.length) chain = ["manager", "hr"];
+    var i = 0;
+    if (l.stepIndex !== undefined && l.stepIndex !== "" && l.stepIndex !== null) i = num(l.stepIndex);
+    else {
+      while (i < chain.length) {
+        var done = chain[i] === "manager" ? l.managerStatus === "approved" : l.hrStatus === "approved";
+        if (!done) break;
+        i++;
+      }
+    }
+    return { chain: chain, index: i, current: chain[i] || "" };
+  }
+  function stepBadge(l) {
+    if (l.status === "approved") return '<span class="badge ok">خلصت</span>';
+    if (l.status === "rejected") return '<span class="badge bad">مرفوضة</span>';
+    var s = stepOf(l);
+    return '<span class="badge warn">مستنية ' + esc(s.current === "manager" ? "المدير" : s.current === "hr" ? "HR" : s.current) +
+      " (" + (s.index + 1) + "/" + s.chain.length + ")</span>";
+  }
+  function historyLine(l) {
+    var h = l.history;
+    if (typeof h === "string") { try { h = JSON.parse(h); } catch (e) { h = []; } }
+    if (!Array.isArray(h) || !h.length) return "";
+    return h.map(function (x) {
+      var who = x.level === "request" ? "الطلب" : (x.level === "manager" ? "المدير" : x.level === "hr" ? "HR" : x.level);
+      return who + ": " + (x.status === "approved" ? "موافقة" : x.status === "rejected" ? "رفض" : "معلق") +
+        (x.by ? " (" + x.by + ")" : "");
+    }).join(" · ");
+  }
+
+  VIEWS.leave_requests = function () {
+    var rows = arr("leaves").slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+    var pending = rows.filter(function (l) { return l.status === "pending"; });
+    var body = rows.length ? '<div class="table-wrap"><table class="data"><thead><tr>' +
+      "<th>الموظف</th><th>النوع</th><th>من</th><th>إلى</th><th>أيام عمل</th><th>الرصيد وقتها</th><th>الحالة</th><th>الدور</th><th>المسار</th><th></th></tr></thead><tbody>" +
+      rows.map(function (l) {
+        var e = empById(l.employeeId);
+        var b = localBalance(l.employeeId, l.type, String(l.fromDate).slice(0, 4));
+        return "<tr>" +
+          '<td><div style="font-weight:700">' + esc(e ? e.name : "—") + "</div>" +
+            '<div class="cell-sub">' + esc(historyLine(l)) + "</div></td>" +
+          "<td>" + esc(typeName(l.type)) + "</td>" +
+          "<td>" + esc(D.fmtDate(l.fromDate)) + "</td>" +
+          "<td>" + esc(D.fmtDate(l.toDate)) + "</td>" +
+          "<td>" + (num(l.workDays || l.days)) + "</td>" +
+          "<td>" + (b ? (b.available + " / " + b.entitled) : "—") + "</td>" +
+          '<td><span class="badge ' + (l.status === "approved" ? "ok" : l.status === "rejected" ? "bad" : "warn") + '">' +
+            esc(LEAVE_STATUS[l.status] || l.status) + "</span></td>" +
+          "<td>" + stepBadge(l) + "</td>" +
+          '<td class="nowrap">' + esc(chainLabel(l.steps)) + "</td>" +
+          "<td>" + actionsFor(l) + "</td></tr>";
+      }).join("") + "</tbody></table></div>"
+      : '<div class="empty"><strong>مفيش طلبات إجازة</strong>سجّل طلب من زرار «طلب جديد».</div>';
+
+    var cards = '<div class="mobile-cards">' + rows.map(function (l) {
+      var e = empById(l.employeeId);
+      var b = localBalance(l.employeeId, l.type, String(l.fromDate).slice(0, 4));
+      return '<div class="mobile-card">' +
+        '<div class="mc-top"><span class="mc-name">' + esc(e ? e.name : "—") + "</span>" +
+          '<span class="badge ' + (l.status === "approved" ? "ok" : l.status === "rejected" ? "bad" : "warn") + '">' +
+          esc(LEAVE_STATUS[l.status] || l.status) + "</span></div>" +
+        '<div class="mc-meta"><span>' + esc(typeName(l.type)) + "</span><span>" + esc(D.fmtDate(l.fromDate)) + " → " + esc(D.fmtDate(l.toDate)) +
+          "</span><span>" + num(l.workDays || l.days) + " يوم عمل</span>" + (b ? "<span>رصيد: " + b.available + "</span>" : "") + "</div>" +
+        '<div class="mc-meta"><span>' + stepBadge(l) + "</span><span>" + esc(chainLabel(l.steps)) + "</span></div>" +
+        (l.status === "pending" ? '<div class="file-actions">' + actionsFor(l) + "</div>" : "") +
+        "</div>";
+    }).join("") + "</div>";
+
+    return {
+      title: "طلبات الإجازة",
+      crumb: "مسار اعتماد متعدد المستويات + رصيد",
+      html: guard() +
+        '<div class="result-line" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
+          '<span class="badge">إجمالي: ' + rows.length + "</span>" +
+          '<span class="badge warn">معلقة: ' + pending.length + "</span>" +
+          '<span class="badge ok">معتمدة: ' + rows.filter(function (l) { return l.status === "approved"; }).length + "</span>" +
+          '<span class="badge bad">مرفوضة: ' + rows.filter(function (l) { return l.status === "rejected"; }).length + "</span>" +
+        "</div>" +
+        '<div class="card"><div class="card-head"><h2>كل الطلبات</h2><span class="spacer"></span>' +
+          '<button class="btn small primary" data-act="new-leave">طلب جديد</button></div>' + body + cards + "</div>"
+    };
+  };
+
+  function actionsFor(l) {
+    if (l.status !== "pending") return "";
+    var s = stepOf(l);
+    var label = s.current === "manager" ? "موافقة المدير" : "اعتماد HR";
+    return '<button class="btn small primary" data-act="leave-decide" data-id="' + esc(l.id) + '" data-decision="approved" data-level="' +
+      esc(s.current) + '">' + label + "</button> " +
+      '<button class="btn small danger" data-act="leave-decide" data-id="' + esc(l.id) + '" data-decision="rejected" data-level="' +
+      esc(s.current) + '">رفض</button>';
+  }
+
+  /* ================== الأرصدة ================== */
+  VIEWS.leave_balances = function () {
+    ensurePolicy();
+    var types = activeTypes();
+    var emps = activeEmployees();
+    var pol = S.leavePol;
+    var byKey = {};
+    if (pol && Array.isArray(pol.balances)) {
+      pol.balances.forEach(function (b) { byKey[b.employeeId + "|" + b.typeCode] = b; });
+    }
+    function cell(empId, code) {
+      var b = byKey[empId + "|" + code];
+      if (!b) {
+        var lb = localBalance(empId, code, balYear());
+        if (!lb) return '<span class="muted">—</span>';
+        b = lb;
+      }
+      var cls = b.available < 0 ? "bad" : b.available === 0 ? "warn" : "ok";
+      return '<button class="btn small" style="min-width:64px" data-act="open-balance" data-id="' + esc(empId) + '" data-type="' + esc(code) + '" title="' +
+        esc("مستحق " + b.entitled + " · مرحّل " + b.carried + " · مستخدم " + b.used + " · معلق " + b.pending) + '">' +
+        '<span class="badge ' + cls + '">' + b.available + "</span></button>";
+    }
+    var head = "<tr><th>الموظف</th>" + types.map(function (t) { return "<th>" + esc(t.name) + "</th>"; }).join("") + "<th></th></tr>";
+    var rows = emps.map(function (e) {
+      return "<tr><td><div style=\"font-weight:700\">" + esc(e.name) + '</div><div class="cell-sub">' + esc(e.code || "") + "</div></td>" +
+        types.map(function (t) { return "<td>" + cell(e.id, t.code) + "</td>"; }).join("") +
+        '<td><button class="btn small" data-act="open-balance" data-id="' + esc(e.id) + '">تسوية</button></td></tr>';
+    }).join("");
+
+    var years = [];
+    var y0 = Number(today().slice(0, 4));
+    for (var i = -1; i <= 1; i++) years.push(String(y0 + i));
+
+    return {
+      title: "أرصدة الإجازات",
+      crumb: "الرصيد المتاح لكل موظف — محسوب من الطلبات المعتمدة والمعلقة",
+      html: guard() +
+        '<div class="card"><div class="card-head"><h2>سنة ' + esc(balYear()) + '</h2><span class="spacer"></span>' +
+          '<select class="select" id="balYear" style="max-width:130px" aria-label="سنة الرصيد">' +
+            years.map(function (y) { return '<option value="' + y + '"' + (y === balYear() ? " selected" : "") + ">" + y + "</option>"; }).join("") +
+          "</select>" +
+          '<button class="btn small" data-act="gen-balances">توليد أرصدة السنة</button>' +
+          '<button class="btn small" data-act="new-leave">طلب إجازة</button></div>' +
+        '<p class="small muted">الرقم في كل خانة = المتاح (المستحق + المرحّل + التسويات − المستخدم − المعلّق). اضغط الخانة تشوف التفصيل وتسوّي الرصيد.</p>' +
+        (emps.length && types.length ? '<div class="table-wrap"><table class="data"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : "") +
+        (emps.length && types.length ? '<div class="mobile-cards">' + emps.map(function (e) {
+          return '<div class="mobile-card">' +
+            '<div class="mc-top"><span class="mc-name">' + esc(e.name) + "</span>" +
+              '<span class="cell-sub">' + esc(e.code || "") + "</span></div>" +
+            '<div class="mc-meta">' + types.map(function (t) {
+              var b = byKey[e.id + "|" + t.code] || localBalance(e.id, t.code, balYear());
+              var cls = !b ? "" : b.available < 0 ? "bad" : b.available === 0 ? "warn" : "ok";
+              return '<button class="btn small" data-act="open-balance" data-id="' + esc(e.id) + '" data-type="' + esc(t.code) + '">' +
+                esc(t.name) + ' <span class="badge ' + cls + '">' + (b ? b.available : "—") + "</span></button>";
+            }).join("") + "</div></div>";
+        }).join("") + "</div>"
+          : '<div class="empty"><strong>مفيش بيانات كفاية</strong>لازم موظفين وأنواع إجازات.</div>') +
+        (S.leavePolError ? '<div class="error-box" style="margin-top:12px">' + esc(S.leavePolError) + "</div>" : "") +
+        "</div>",
+      after: function () {
+        var sel = document.getElementById("balYear");
+        if (sel) sel.addEventListener("change", function () {
+          S.balYear = sel.value; invalidate(); D.render(); ensurePolicy();
+        });
+      }
+    };
+  };
+
+  A["open-balance"] = function (id, el) {
+    var code = el && el.getAttribute("data-type");
+    var e = empById(id);
+    var b = localBalance(id, code || (activeTypes()[0] || {}).code, balYear());
+    var typeOpts = activeTypes().map(function (t) {
+      return '<option value="' + esc(t.code) + '"' + (t.code === code ? " selected" : "") + ">" + esc(t.name) + "</option>";
+    }).join("");
+    var row = arr("leaveBalances").filter(function (x) {
+      return String(x.employeeId) === String(id) && String(x.year) === balYear() && String(x.typeCode) === String(code);
+    })[0] || {};
+    D.modal("<h2>رصيد " + esc(e ? e.name : "") + "</h2>" +
+      '<div class="field"><label for="balType">النوع</label><select class="select" id="balType">' + typeOpts + "</select></div>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="balCarry">مرحّل من السنة اللي فاتت</label><input class="input" id="balCarry" type="number" step="0.5" value="' + esc(row.carried || 0) + '"></div>' +
+        '<div class="field"><label for="balAdjust">تسوية (± أيام)</label><input class="input" id="balAdjust" type="number" step="0.5" value="' + esc(row.adjusted || 0) + '"></div>' +
+      "</div>" +
+      (b ? '<div class="hint-box" style="margin-top:10px">المستحق من النوع: <b>' + b.entitled + "</b> · مستخدم: <b>" + b.used +
+        "</b> · معلق: <b>" + b.pending + "</b> · المتاح دلوقتي: <b>" + b.available + "</b></div>" : "") +
+      '<div class="field" style="margin-top:10px"><label for="balNote">ملاحظة</label><input class="input" id="balNote" value="' + esc(row.note || "") + '"></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-balance" data-id="' + esc(id) + '">حفظ</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["save-balance"] = function (id) {
+    function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
+    D.api({
+      action: "adjustBalance", pin: S.pin,
+      balance: { employeeId: id, year: balYear(), typeCode: v("balType"), carried: v("balCarry"), adjusted: v("balAdjust"), note: v("balNote") }
+    }).then(function () {
+      D.closeModal(); D.toast("اتحفظ الرصيد"); refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["gen-balances"] = function () {
+    D.api({ action: "generateBalances", pin: S.pin, year: balYear() }).then(function (res) {
+      D.toast("اتولدت " + (res.created || 0) + " خانة رصيد لسنة " + balYear() + " (موجود قبل كده: " + (res.skipped || 0) + ")");
+      refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر التوليد", true); });
+  };
+
+  /* ================== سياسة الإجازات + المسار + الأرقام ================== */
+  VIEWS.leave_policy = function () {
+    var types = allTypes();
+    var rules = approvals();
+    var stat = settings().filter(function (s) { return String(s.key).indexOf("leave.") === 0; });
+
+    var typeRows = types.map(function (t) {
+      return "<tr>" +
+        '<td><div style="font-weight:700">' + esc(t.name) + '</div><div class="cell-sub"><bdi dir="ltr">' + esc(t.code) + "</bdi></div></td>" +
+        "<td>" + (String(t.paid) === "true" ? '<span class="badge ok">مدفوعة</span>' : '<span class="badge">بدون راتب</span>') + "</td>" +
+        "<td>" + num(t.daysPerYear) + "</td>" +
+        "<td>" + (num(t.carryoverMax) || "—") + "</td>" +
+        "<td>" + (num(t.maxTimes) ? num(t.maxTimes) + " مرات" : String(t.oncePerService) === "true" ? "مرة واحدة" : "—") + "</td>" +
+        "<td>" + (String(t.requiresDoc) === "true" ? "مطلوب" : "—") + "</td>" +
+        "<td>" + (String(t.active) === "false" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">مفعّل</span>') + "</td>" +
+        '<td><button class="btn small" data-act="edit-leave-type" data-id="' + esc(t.id) + '">تعديل</button> ' +
+          '<button class="btn small danger" data-act="del-leave-type" data-id="' + esc(t.id) + '">حذف</button></td></tr>';
+    }).join("");
+
+    var ruleRows = rules.map(function (r) {
+      return "<tr><td>" + esc(r.key ? typeName(r.key) : "أي نوع") + "</td>" +
+        "<td>" + (num(r.minDays) || 0) + " – " + (num(r.maxDays) ? num(r.maxDays) : "∞") + "</td>" +
+        "<td>" + esc(chainLabel(r.steps)) + "</td>" +
+        "<td>" + (num(r.slaHours) || "—") + " س</td>" +
+        "<td>" + (String(r.active) === "false" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">شغال</span>') + "</td>" +
+        '<td><button class="btn small" data-act="edit-approval" data-id="' + esc(r.id) + '">تعديل</button></td></tr>';
+    }).join("");
+
+    var settingRows = stat.map(function (s) {
+      return '<tr><td><div style="font-weight:700">' + esc(s.label || s.key) + '</div>' +
+        '<div class="cell-sub"><bdi dir="ltr">' + esc(s.key) + "</bdi></div></td>" +
+        '<td style="max-width:130px"><input class="input" data-setting="' + esc(s.key) + '" value="' + esc(s.value) + '"></td>' +
+        '<td class="small muted">' + esc(s.note || "") + "</td></tr>";
+    }).join("");
+
+    return {
+      title: "سياسة الإجازات",
+      crumb: "الأنواع والأرصدة والمسار — كل رقم قابل للتعديل",
+      html: guard() +
+        '<div class="notice" style="margin-bottom:14px"><b>الأرقام دي محتاجة تأكيد محاسب.</b> ' +
+          "القيم الافتراضية مبنية على قانون العمل المصري 12/2003، لكنها مش استشارة قانونية. راجعها مع محاسب الشركة قبل ما تعتمد عليها في الرواتب، وعدّلها من الجدول اللي تحت.</div>" +
+        '<div class="card"><div class="card-head"><h2>أنواع الإجازات</h2><span class="spacer"></span>' +
+          '<button class="btn small primary" data-act="new-leave-type">نوع جديد</button></div>' +
+          (types.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>مدفوعة؟</th><th>أيام السنة</th><th>ترحيل</th><th>حد المرات</th><th>مستند</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+            typeRows + "</tbody></table></div>" : "") +
+          (types.length ? '<div class="mobile-cards">' + types.map(function (t) {
+            return '<div class="mobile-card">' +
+              '<div class="mc-top"><span class="mc-name">' + esc(t.name) + "</span>" +
+                (String(t.paid) === "true" ? '<span class="badge ok">مدفوعة</span>' : '<span class="badge">بدون راتب</span>') + "</div>" +
+              '<div class="mc-meta"><span>' + num(t.daysPerYear) + " يوم/سنة</span>" +
+                (num(t.carryoverMax) ? "<span>ترحيل " + num(t.carryoverMax) + "</span>" : "") +
+                (num(t.maxTimes) ? "<span>" + num(t.maxTimes) + " مرات</span>" : "") +
+                (String(t.requiresDoc) === "true" ? "<span>مستند مطلوب</span>" : "") + "</div>" +
+              '<div class="file-actions"><button class="btn small" data-act="edit-leave-type" data-id="' + esc(t.id) + '">تعديل</button>' +
+                '<button class="btn small danger" data-act="del-leave-type" data-id="' + esc(t.id) + '">حذف</button></div></div>';
+          }).join("") + "</div>" : '<p class="small muted">مفيش أنواع — اضغط «نوع جديد».</p>') +
+        "</div>" +
+        '<div class="card"><div class="card-head"><h2>مسار الاعتماد</h2><span class="spacer"></span>' +
+          '<button class="btn small" data-act="edit-approval">مسار جديد</button></div>' +
+        '<p class="small muted">القاعدة بتتطبق حسب نوع الإجازة وعدد أيام العمل. مثال: سنوية لحد 3 أيام → المدير بس؛ أكتر → المدير ثم HR.</p>' +
+        (rules.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>عدد الأيام</th><th>الخطوات</th><th>SLA</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+          ruleRows + "</tbody></table></div>" : "") +
+        "</div>" +
+        '<div class="card"><div class="card-head"><h2>الأرقام القانونية (Settings)</h2><span class="spacer"></span>' +
+          '<button class="btn small primary" data-act="save-settings">حفظ التعديلات</button></div>' +
+        '<div class="table-wrap"><table class="data"><thead><tr><th>الإعداد</th><th>القيمة</th><th>ملاحظة</th></tr></thead><tbody>' +
+          settingRows + "</tbody></table></div></div>"
+    };
+  };
+
+  A["new-leave-type"] = function () { leaveTypeModal(null); };
+  A["edit-leave-type"] = function (id) {
+    leaveTypeModal(allTypes().filter(function (t) { return String(t.id) === String(id); })[0]);
+  };
+  function leaveTypeModal(t) {
+    var x = t || {};
+    function f(label, id, type, val) {
+      return '<div class="field"><label for="' + id + '">' + label + "</label>" +
+        '<input class="input" id="' + id + '" type="' + (type || "text") + '" value="' + esc(val === undefined || val === null ? "" : val) + '"></div>';
+    }
+    D.modal("<h2>" + (t ? "تعديل نوع إجازة" : "نوع إجازة جديد") + "</h2>" +
+      '<div class="grid two">' + f("الاسم *", "ltName", "text", x.name) + f("الكود (إنجليزي) *", "ltCode", "text", x.code) +
+        f("أيام في السنة", "ltDays", "number", x.daysPerYear) + f("أقصى ترحيل", "ltCarry", "number", x.carryoverMax) +
+        f("حد المرات في الخدمة", "ltMax", "number", x.maxTimes) + f("أقل مدة إخطار (يوم)", "ltNotice", "number", x.noticeDays) + "</div>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="ltPaid">مدفوعة؟</label><select class="select" id="ltPaid">' +
+          '<option value="true"' + (String(x.paid) !== "false" ? " selected" : "") + ">مدفوعة</option>" +
+          '<option value="false"' + (String(x.paid) === "false" ? " selected" : "") + ">بدون راتب</option></select></div>" +
+        '<div class="field"><label for="ltDoc">مستند مطلوب؟</label><select class="select" id="ltDoc">' +
+          '<option value="false"' + (String(x.requiresDoc) !== "true" ? " selected" : "") + ">مش مطلوب</option>" +
+          '<option value="true"' + (String(x.requiresDoc) === "true" ? " selected" : "") + ">مطلوب</option></select></div>" +
+        '<div class="field"><label for="ltActive">الحالة</label><select class="select" id="ltActive">' +
+          '<option value="true"' + (String(x.active) !== "false" ? " selected" : "") + ">مفعّل</option>" +
+          '<option value="false"' + (String(x.active) === "false" ? " selected" : "") + ">موقوف</option></select></div></div>" +
+      '<div class="field" style="margin-top:10px"><label for="ltNote">ملاحظة قانونية</label><textarea class="textarea" id="ltNote">' + esc(x.note || "") + "</textarea></div>" +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-leave-type"' + (t ? ' data-id="' + esc(t.id) + '"' : "") + ">حفظ</button>" +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  A["save-leave-type"] = function (id) {
+    function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
+    if (!v("ltName")) { D.toast("اكتب اسم النوع", true); return; }
+    if (!v("ltCode")) { D.toast("اكتب كود النوع بالإنجليزي", true); return; }
+    var payload = {
+      name: v("ltName"), code: v("ltCode"), daysPerYear: v("ltDays"), carryoverMax: v("ltCarry"),
+      maxTimes: v("ltMax"), noticeDays: v("ltNotice"), paid: v("ltPaid"), requiresDoc: v("ltDoc"),
+      active: v("ltActive"), note: v("ltNote")
+    };
+    D.api({ action: "saveLeaveType", pin: S.pin, type: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ النوع"); refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["del-leave-type"] = function (id) {
+    if (!window.confirm("تحذف نوع الإجازة؟ الطلبات القديمة مش هتتأثر.")) return;
+    D.api({ action: "deleteLeaveType", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف"); refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  A["edit-approval"] = function (id) {
+    var r = approvals().filter(function (x) { return String(x.id) === String(id); })[0] || {};
+    var typeOpts = '<option value="">أي نوع</option>' + allTypes().map(function (t) {
+      return '<option value="' + esc(t.code) + '"' + (String(r.key) === String(t.code) ? " selected" : "") + ">" + esc(t.name) + "</option>";
+    }).join("");
+    D.modal("<h2>مسار اعتماد</h2>" +
+      '<div class="field"><label for="apKey">نوع الإجازة</label><select class="select" id="apKey">' + typeOpts + "</select></div>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="apMin">من يوم</label><input class="input" id="apMin" type="number" value="' + esc(r.minDays || 0) + '"></div>' +
+        '<div class="field"><label for="apMax">إلى يوم (0 = بلا حد)</label><input class="input" id="apMax" type="number" value="' + esc(r.maxDays || 0) + '"></div>' +
+        '<div class="field"><label for="apSteps">الخطوات</label><select class="select" id="apSteps">' +
+          ['manager', 'manager|hr', 'hr'].map(function (s) {
+            return '<option value="' + s + '"' + (String(r.steps || "manager|hr") === s ? " selected" : "") + ">" + esc(chainLabel(s)) + "</option>";
+          }).join("") + "</select></div>" +
+        '<div class="field"><label for="apSla">SLA (ساعات)</label><input class="input" id="apSla" type="number" value="' + esc(r.slaHours || 48) + '"></div></div>' +
+      '<div class="field" style="margin-top:10px"><label for="apNote">ملاحظة</label><input class="input" id="apNote" value="' + esc(r.note || "") + '"></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-approval"' + (r.id ? ' data-id="' + esc(r.id) + '"' : "") + ">حفظ</button>" +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["save-approval"] = function (id) {
+    function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
+    var payload = { scope: "leave", key: v("apKey"), minDays: v("apMin"), maxDays: v("apMax"), steps: v("apSteps"), slaHours: v("apSla"), note: v("apNote"), active: "true" };
+    if (id) payload.id = id;
+    D.api({ action: "saveApprovalStep", pin: S.pin, rule: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ المسار"); refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  A["save-settings"] = function () {
+    var inputs = document.querySelectorAll("[data-setting]");
+    var list = [];
+    Array.prototype.forEach.call(inputs, function (el) {
+      list.push({ key: el.getAttribute("data-setting"), value: el.value.trim() });
+    });
+    if (!list.length) { D.toast("مفيش تعديلات", true); return; }
+    D.api({ action: "saveSettings", pin: S.pin, settings: list }).then(function () {
+      D.toast("اتحفظت " + list.length + " قيمة"); refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  /* ================== العطلات الرسمية ================== */
+  VIEWS.holidays = function () {
+    var year = String(S.holYear || today().slice(0, 4));
+    var rows = holidays().filter(function (h) { return String(h.date).slice(0, 4) === year || String(h.recurring) === "true"; })
+      .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    var years = [];
+    var y0 = Number(today().slice(0, 4));
+    for (var i = -1; i <= 2; i++) years.push(String(y0 + i));
+    var body = rows.map(function (h) {
+      return "<tr><td>" + esc(h.name) + "</td><td>" + esc(D.fmtDate(h.date)) + "</td>" +
+        "<td>" + esc(h.type === "official" ? "رسمية" : h.type || "رسمية") + "</td>" +
+        "<td>" + (String(h.recurring) === "true" ? "كل سنة" : "—") + "</td>" +
+        '<td class="small muted">' + esc(h.note || "") + "</td>" +
+        '<td><button class="btn small danger" data-act="del-holiday" data-id="' + esc(h.id) + '">حذف</button></td></tr>';
+    }).join("");
+    return {
+      title: "العطلات الرسمية",
+      crumb: "بتتستبعد من حساب أيام الإجازة والحضور",
+      html: guard() +
+        '<div class="card"><div class="card-head"><h2>عطلات ' + esc(year) + '</h2><span class="spacer"></span>' +
+          '<select class="select" id="holYear" style="max-width:120px" aria-label="السنة">' +
+            years.map(function (y) { return '<option value="' + y + '"' + (y === year ? " selected" : "") + ">" + y + "</option>"; }).join("") +
+          "</select></div>" +
+        '<div class="grid three" style="margin-bottom:12px">' +
+          '<div class="field"><label for="holName">اسم العطلة</label><input class="input" id="holName" placeholder="مثال: عيد الفطر"></div>' +
+          '<div class="field"><label for="holDate">التاريخ</label><input class="input" id="holDate" type="date"></div>' +
+          '<div class="field"><label for="holRec">تتكرر كل سنة؟</label><select class="select" id="holRec">' +
+            '<option value="false">لأ</option><option value="true">أيوة (نفس اليوم والشهر)</option></select></div>' +
+        "</div>" +
+        '<button class="btn primary" data-act="add-holiday">إضافة عطلة</button>' +
+        (rows.length ? '<div class="table-wrap" style="margin-top:14px"><table class="data"><thead><tr><th>العطلة</th><th>التاريخ</th><th>النوع</th><th>التكرار</th><th>ملاحظة</th><th></th></tr></thead><tbody>' +
+          body + "</tbody></table></div>" : "") +
+        (rows.length ? '<div class="mobile-cards" style="margin-top:12px">' + rows.map(function (h) {
+          return '<div class="mobile-card"><div class="mc-top"><span class="mc-name">' + esc(h.name) + "</span>" +
+            '<span class="badge">' + esc(D.fmtDate(h.date)) + "</span></div>" +
+            '<div class="file-actions"><button class="btn small danger" data-act="del-holiday" data-id="' + esc(h.id) + '">حذف</button></div></div>';
+        }).join("") + "</div>" : '<p class="small muted" style="margin-top:12px">مفيش عطلات مسجلة للسنة دي.</p>') +
+        '<div class="hint-box" style="margin-top:14px">الأعياد الإسلامية (الفطر والأضحى ورأس السنة الهجرية والمولد) بتتحدد بالإعلان الرسمي كل سنة — ضيفها هنا لما تتعلن. التواريخ الثابتة بس هي اللي مزروعة تلقائيًا.</div>' +
+        "</div>",
+      after: function () {
+        var sel = document.getElementById("holYear");
+        if (sel) sel.addEventListener("change", function () { S.holYear = sel.value; D.render(); });
+      }
+    };
+  };
+  A["add-holiday"] = function () {
+    function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
+    if (!v("holName") || !v("holDate")) { D.toast("اكتب الاسم والتاريخ", true); return; }
+    D.api({ action: "saveHoliday", pin: S.pin, holiday: { name: v("holName"), date: v("holDate"), recurring: v("holRec"), type: "official" } })
+      .then(function () { D.toast("اتضافت العطلة"); refresh(); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["del-holiday"] = function (id) {
+    if (!window.confirm("تحذف العطلة؟")) return;
+    D.api({ action: "deleteHoliday", pin: S.pin, id: id }).then(function () { D.toast("اتحذفت"); refresh(); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  /* ================== نموذج طلب إجازة واعي بالرصيد ================== */
+  A["new-leave"] = function (id) {
+    var emps = activeEmployees();
+    if (!emps.length) { D.toast("ضيف موظفين الأول", true); return; }
+    var types = activeTypes();
+    var empOpts = emps.map(function (e) {
+      return '<option value="' + esc(e.id) + '"' + (String(id) === String(e.id) ? " selected" : "") + ">" + esc(e.name) + "</option>";
+    }).join("");
+    var typeOpts = types.map(function (t) {
+      return '<option value="' + esc(t.code) + '">' + esc(t.name) + "</option>";
+    }).join("");
+    D.modal("<h2>طلب إجازة</h2>" +
+      '<div class="field"><label for="lvEmp">الموظف</label><select class="select" id="lvEmp">' + empOpts + "</select></div>" +
+      '<div class="field" style="margin-top:10px"><label for="lvType">النوع</label><select class="select" id="lvType">' + typeOpts + "</select></div>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="lvFrom">من</label><input class="input" id="lvFrom" type="date"></div>' +
+        '<div class="field"><label for="lvTo">إلى</label><input class="input" id="lvTo" type="date"></div></div>' +
+      '<div id="lvPreview" class="hint-box" style="margin-top:10px">اختار التواريخ عشان نحسب أيام العمل والرصيد.</div>' +
+      '<div class="field" style="margin-top:10px"><label for="lvReason">السبب</label><input class="input" id="lvReason"></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-leave">حفظ</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+    function preview() {
+      var box = document.getElementById("lvPreview");
+      if (!box) return;
+      var empId = (document.getElementById("lvEmp") || {}).value;
+      var code = (document.getElementById("lvType") || {}).value;
+      var from = (document.getElementById("lvFrom") || {}).value;
+      var to = (document.getElementById("lvTo") || {}).value;
+      var wd = workingDays(from, to);
+      if (!wd) { box.innerHTML = "اختار التواريخ عشان نحسب أيام العمل والرصيد."; return; }
+      var b = localBalance(empId, code, String(from).slice(0, 4));
+      var chain = "—";
+      var t = allTypes().filter(function (x) { return x.code === code; })[0] || {};
+      var rule = approvals().filter(function (r) {
+        return String(r.active) !== "false" && (String(r.key) === code || !r.key) &&
+          wd.days >= num(r.minDays) && (!num(r.maxDays) || wd.days <= num(r.maxDays));
+      }).sort(function (a, b2) { return num(b2.minDays) - num(a.minDays); })[0];
+      chain = chainLabel(rule ? rule.steps : "manager|hr");
+      var short = b && String(t.paid) === "true" && code !== "sick" && b.available < wd.days;
+      box.innerHTML = "أيام العمل: <b>" + wd.days + "</b> (من " + wd.calendar + " يوم تقويمي" +
+        (wd.holidays ? "، فيهم " + wd.holidays + " عطلة رسمية" : "") + ")" +
+        (b ? " · المتاح من " + esc(t.name || code) + ": <b>" + b.available + "</b> من " + b.entitled : "") +
+        " · المسار: <b>" + esc(chain) + "</b>" +
+        (short ? '<div style="color:#b42318;font-weight:700;margin-top:6px">الرصيد مش كافي — الطلب هيترفض على السيرفر.</div>' : "");
+    }
+    ["lvEmp", "lvType", "lvFrom", "lvTo"].forEach(function (k) {
+      var el = document.getElementById(k);
+      if (el) el.addEventListener("change", preview);
+    });
+    preview();
+  };
+  A["save-leave"] = function () {
+    function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
+    var leave = { employeeId: v("lvEmp"), type: v("lvType") || "annual", fromDate: v("lvFrom"), toDate: v("lvTo"), reason: v("lvReason") };
+    if (!leave.fromDate || !leave.toDate) { D.toast("حدد التواريخ", true); return; }
+    D.api({ action: "saveLeave", pin: S.pin, leave: leave }).then(function () {
+      D.closeModal(); D.toast("اتسجل الطلب ودخل مسار الاعتماد");
+      refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  /* قرار الإجازة: الخطوة بتتحدد من الطلب نفسه، مش من الزرار */
+  A["leave-decide"] = function (id, el) {
+    var decision = el.getAttribute("data-decision");
+    var l = arr("leaves").filter(function (x) { return String(x.id) === String(id); })[0];
+    var level = l ? stepOf(l).current : (el.getAttribute("data-level") || "hr");
+    D.api({ action: "saveLeave", pin: S.pin, leave: { id: id }, decision: decision, level: level }).then(function (res) {
+      var out = res && res.leave ? res.leave : {};
+      var msg = decision === "rejected" ? "اترفض الطلب"
+        : out.status === "approved" ? "اتعمد نهائيًا" : "اتعمد من " + (level === "manager" ? "المدير" : "HR") + " — راح للدور اللي بعده";
+      D.toast(msg);
+      refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر التحديث", true); });
+  };
+
+  /* ================== إضافة الأقسام للقائمة ================== */
+  (function registerNav() {
+    var NAV = D.NAV;
+    if (!Array.isArray(NAV)) return;
+    var has = {};
+    NAV.forEach(function (n) { if (!n.group) has[n[0]] = true; });
+    var wanted = [
+      ["leave_requests", "طلبات الإجازة", "🗓️"],
+      ["leave_balances", "أرصدة الإجازات", "📊"],
+      ["leave_policy", "سياسة الإجازات", "🗂️"],
+      ["holidays", "العطلات الرسمية", "📅"]
+    ];
+    var missing = wanted.filter(function (w) { return !has[w[0]]; });
+    if (!missing.length) return;
+    var at = -1;
+    for (var i = 0; i < NAV.length; i++) { if (!NAV[i].group && NAV[i][0] === "attendance") { at = i; break; } }
+    if (at < 0) { for (i = 0; i < NAV.length; i++) { if (!NAV[i].group && NAV[i][0] === "employees") { at = i; break; } } }
+    NAV.splice.apply(NAV, [at + 1, 0].concat(missing));
+  })();
+
+  window.LeaveViews = VIEWS;
+})();
