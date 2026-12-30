@@ -34,8 +34,8 @@
 | الإجازات (طلب/موافقة/رفض) | جدول `Leaves` | **شغالة على التخزين** |
 | الإعدادات (الإدارات + حالة النظام) | جدول `Departments` | **شغالة على التخزين** |
 | المرشحين / الوظائف / العروض / المقابلات / ملف المرشح | `adminData` + `saveCandidate` / `saveJob` | **شغالة زي الأول** |
-| الرواتب | محتاجة جداول الرواتب | **المرحلة الثانية** |
-| التقييم والأداء | محتاج جداول التقييم | **المرحلة الثانية** |
+| الرواتب (دورة شهرية، خصم غياب، اعتماد، صرف، CSV) | جدول `Payroll` | **شغالة على التخزين** |
+| التقييم والأداء | جدول `Reviews` | **المرحلة الثانية** |
 | الطلبات والشكاوى | محتاجة جداول الطلبات | **المرحلة الثانية** |
 | التقارير | محتاجة تجميع على السيرفر | **المرحلة الثانية** |
 
@@ -60,6 +60,8 @@
 - **Employees**: `id, code, name, phone, email, nationalId, birthDate, gender, address, department, jobTitle, grade, managerId, hireDate, contractType, contractEnd, contractStatus, basicSalary, allowances, insuranceNo, status, documents, notes, createdAt, updatedAt`
 - **Attendance**: `id, employeeId, date, status, checkIn, checkOut, minutesLate, note, createdAt, updatedAt` — `status` واحد من: `present / late / absent / leave / holiday / remote`.
 - **Leaves**: `id, employeeId, type, fromDate, toDate, days, reason, status, decidedBy, decidedAt, note, createdAt` — `type`: `annual / sick / unpaid / maternity / emergency`، و`status`: `pending / approved / rejected`.
+- **Payroll**: `id, month, employeeId, employeeName, basic, allowances, overtime, bonus, absenceDeduction, insurance, tax, otherDeductions, net, status, note, createdAt, updatedAt` — `status`: `draft / approved / paid`.
+- **Reviews** و**Requests**: جداولهم جاهزة في `Code.hr.gs` (v4) وشاشاتهم جاية في المرحلة الثانية.
 - **Settings**: `key, value` (للمرحلة الثانية).
 - كل الـ actions الجديدة بترجع `{ok:true, ...}` أو `{ok:false, error:"رسالة عربي"}`، والـ PIN بيتحقق منه على السيرفر زي باقي الأوامر.
 
@@ -74,4 +76,4 @@
 
 ## اللي لسه جاي (المرحلة الثانية)
 
-الرواتب، التقييم والأداء، الطلبات والشكاوى، التقارير — بنفس الشل وبنفس التخزين، وكل واحدة بتتفعّل أول ما جدولها يتحط في `Code.hr.gs`.
+التقييم والأداء، الطلبات والشكاوى، التقارير — بنفس الشل وبنفس التخزين. الرواتب خلصت وبقت شغالة على التخزين، وجداول التقييم والطلبات بقت جوه `Code.hr.gs` (v4) والناقص شاشاتهم بس.
