@@ -37,6 +37,8 @@ var SHEETS = {
     'selfTotal','selfNote','selfSubmittedAt'],
   Objectives: ['id','employeeId','employeeName','title','description','measure','target','weight','progress',
     'dueDate','status','createdAt','updatedAt'],
+  Users: ['id','employeeId','name','email','phone','role','scope','authMethod','passHash','salt',
+    'active','lastLoginAt','createdAt','updatedAt'],
   Requests: ['id','employeeId','employeeName','type','subject','details','status','priority',
     'assignedTo','response','createdAt','updatedAt']
 };
@@ -76,6 +78,12 @@ function doPost(e) {
       case 'deleteDepartment':requirePin_(body.pin); if (!deleteRow_('Departments', body.id)) throw new Error('الإدارة غير موجودة'); return json_({ ok: true });
       case 'saveAttendance':  requirePin_(body.pin); return json_({ ok: true, record: saveAttendance_(body.record || {}) });
       case 'saveLeave':       requirePin_(body.pin); return json_({ ok: true, leave: saveLeave_(body.leave || {}, body.decision || '', body.level || 'hr') });
+      case 'login':           return json_(login_(body.identity || '', body.password || ''));
+      case 'meData':          return json_(meData_(body.token || ''));
+      case 'teamData':        return json_(teamData_(body.token || ''));
+      case 'saveUser':        requirePin_(body.pin); return json_({ ok: true, user: saveUser_(body.user || {}) });
+      case 'decideLeave':     return json_(decideLeave_(body.token || '', body.id || '', body.decision || '', body.level || 'manager'));
+      case 'listUsers':       requirePin_(body.pin); return json_({ ok: true, users: readAll_('Users').map(publicUser_) });
       case 'publicReview':    return json_(publicReview_(body.token || ''));
       case 'submitSelfReview':return json_(submitSelfReview_(body.token || '', body.scores || {}, body.note || ''));
       case 'saveObjective':   requirePin_(body.pin); return json_({ ok: true, objective: saveObjective_(body.objective || {}) });
@@ -435,7 +443,7 @@ function json_(obj) {
    ===================================================================== */
 function hrData_() {
   return {
-    ok: true, schemaVersion: 5,
+    ok: true, schemaVersion: 6,
     employees: readAll_('Employees'),
     departments: readAll_('Departments'),
     attendance: readAll_('Attendance'),
@@ -448,7 +456,7 @@ function hrData_() {
     jobs: readAll_('Jobs'),
     candidates: readAll_('Candidates'),
     logs: readAll_('Logs'),
-    capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true }
+    capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true }
   };
 }
 
@@ -760,4 +768,190 @@ function saveRequest_(request, decision) {
   rec.updatedAt = rec.createdAt;
   appendRow_('Requests', rec);
   return rec;
+}
+
+/* =====================================================================
+   الحساب والأدوار — تسجيل دخول حقيقي بدل PIN واحد
+   الأدوار: hr_admin (كل حاجة) / manager (فريقه) / employee (نفسه)
+   ===================================================================== */
+var ROLES = ['hr_admin', 'manager', 'employee'];
+
+function authSecret_() {
+  var props = PropertiesService.getScriptProperties();
+  var s = props.getProperty('AUTH_SECRET');
+  if (!s) {
+    s = Utilities.getUuid() + Utilities.getUuid();
+    props.setProperty('AUTH_SECRET', s);
+  }
+  return s;
+}
+
+function hashPass_(password, salt) {
+  var raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(salt) + '|' + String(password), Utilities.Charset.UTF_8);
+  return raw.map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
+}
+
+function makeToken_(userId, role) {
+  var exp = Date.now() + 1000 * 60 * 60 * 12; /* 12 ساعة */
+  var payload = userId + '.' + role + '.' + exp;
+  var sig = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, payload + '|' + authSecret_(), Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('').slice(0, 32);
+  return payload + '.' + sig;
+}
+
+function parseToken_(token) {
+  var parts = String(token || '').split('.');
+  if (parts.length !== 4) return null;
+  var userId = parts[0], role = parts[1], exp = Number(parts[2]), sig = parts[3];
+  if (!userId || !exp || Date.now() > exp) return null;
+  var payload = userId + '.' + role + '.' + exp;
+  var want = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, payload + '|' + authSecret_(), Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('').slice(0, 32);
+  if (sig !== want) return null;
+  var user = readAll_('Users').filter(function (u) { return String(u.id) === String(userId); })[0];
+  if (!user || String(user.active) === 'false' || user.active === false) return null;
+  return { user: user, role: user.role || role };
+}
+
+function requireUser_(token, roles) {
+  var ctx = parseToken_(token);
+  if (!ctx) throw new Error('الجلسة انتهت. سجّل دخول تاني.');
+  if (roles && roles.length && roles.indexOf(ctx.role) < 0) throw new Error('مالكش صلاحية للعملية دي.');
+  return ctx;
+}
+
+function publicUser_(u) {
+  return {
+    id: u.id, employeeId: u.employeeId, name: u.name, email: u.email, phone: u.phone,
+    role: u.role, scope: u.scope, active: String(u.active) !== 'false', lastLoginAt: u.lastLoginAt
+  };
+}
+
+/* أول تشغيل: بنعمل حساب HR من ADMIN_PIN الموجود، وكلمة السر مؤقتة يغيّرها */
+function ensureAdminUser_() {
+  var users = readAll_('Users');
+  if (users.length) return users;
+  var pin = PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '';
+  var salt = Utilities.getUuid();
+  var u = {
+    id: uid_(), employeeId: '', name: 'مدير النظام', email: '', phone: '',
+    role: 'hr_admin', scope: 'all', authMethod: 'password',
+    passHash: hashPass_(pin, salt), salt: salt, active: true,
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+  };
+  appendRow_('Users', u);
+  return [u];
+}
+
+function login_(identity, password) {
+  if (!identity || !password) return { ok: false, error: 'اكتب البريد (أو الموبايل) وكلمة السر' };
+  ensureAdminUser_();
+  var key = String(identity).trim().toLowerCase();
+  var user = readAll_('Users').filter(function (u) {
+    return (String(u.email || '').toLowerCase() === key) || (phoneKey_(u.phone) && phoneKey_(u.phone) === phoneKey_(key));
+  })[0];
+  if (!user) return { ok: false, error: 'بيانات الدخول غير صحيحة' };
+  if (String(user.active) === 'false' || user.active === false) return { ok: false, error: 'الحساب موقوف. كلّم HR' };
+  var ok = hashPass_(password, user.salt) === user.passHash;
+  if (!ok) {
+    /* توافق خلفي: أول دخول لحساب HR ممكن يكون بالـ PIN القديم */
+    if (user.role === 'hr_admin') {
+      var pin = PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '';
+      if (pin && String(password) === pin) ok = true;
+    }
+  }
+  if (!ok) return { ok: false, error: 'بيانات الدخول غير صحيحة' };
+  user.lastLoginAt = new Date().toISOString();
+  updateRow_('Users', user);
+  return { ok: true, token: makeToken_(user.id, user.role), user: publicUser_(user) };
+}
+
+function saveUser_(u) {
+  if (!u.name) throw new Error('اسم المستخدم مطلوب');
+  if (ROLES.indexOf(u.role) < 0) throw new Error('دور غير صحيح');
+  var rec = merge_({}, u);
+  rec.updatedAt = new Date().toISOString();
+  if (rec.password) {
+    rec.salt = rec.salt || Utilities.getUuid();
+    rec.passHash = hashPass_(rec.password, rec.salt);
+    delete rec.password;
+  }
+  if (rec.id) {
+    var cur = findRow_('Users', rec.id);
+    if (!cur) throw new Error('المستخدم غير موجود');
+    rec = merge_(cur, rec);
+    if (u.password) { rec.salt = rec.salt || Utilities.getUuid(); rec.passHash = hashPass_(u.password, rec.salt); }
+    updateRow_('Users', rec);
+  } else {
+    if (!rec.email && !rec.phone) throw new Error('لازم بريد أو موبايل للدخول');
+    if (!rec.password) throw new Error('كلمة السر مطلوبة للمستخدم الجديد');
+    rec.id = uid_();
+    rec.salt = Utilities.getUuid();
+    rec.passHash = hashPass_(rec.password, rec.salt);
+    delete rec.password;
+    rec.active = true;
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Users', rec);
+  }
+  return publicUser_(rec);
+}
+
+/* ---------- بيانات الموظف نفسه ---------- */
+function meData_(token) {
+  var ctx = requireUser_(token);
+  var empId = ctx.user.employeeId;
+  if (!empId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(empId); })[0];
+  if (!emp) return { ok: false, error: 'ملف الموظف مش موجود' };
+  var month = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM');
+  function mine(rows) { return rows.filter(function (r) { return String(r.employeeId) === String(empId); }); }
+  return {
+    ok: true, user: publicUser_(ctx.user), employee: emp,
+    leaves: mine(readAll_('Leaves')),
+    attendance: mine(readAll_('Attendance')).filter(function (r) { return String(r.date).indexOf(month) === 0; }),
+    payroll: mine(readAll_('Payroll')),
+    objectives: mine(readAll_('Objectives')),
+    reviews: mine(readAll_('Reviews')).map(function (r) {
+      return { id: r.id, period: r.period, cycle: r.cycle, total: r.total, rating: r.rating, status: r.status,
+        selfSubmittedAt: r.selfSubmittedAt, selfToken: r.selfToken };
+    }),
+    requests: mine(readAll_('Requests'))
+  };
+}
+
+/* ---------- فريق المدير ---------- */
+function teamData_(token) {
+  var ctx = requireUser_(token, ['manager', 'hr_admin']);
+  var emps = readAll_('Employees').filter(function (e) { return String(e.status) === 'active'; });
+  var team = ctx.role === 'hr_admin' ? emps : emps.filter(function (e) {
+    return String(e.managerId) === String(ctx.user.employeeId) ||
+      (ctx.user.scope && String(e.department) === String(ctx.user.scope));
+  });
+  var ids = team.map(function (e) { return String(e.id); });
+  function inTeam(r) { return ids.indexOf(String(r.employeeId)) > -1; }
+  return {
+    ok: true, user: publicUser_(ctx.user),
+    team: team.map(function (e) {
+      return { id: e.id, name: e.name, code: e.code, jobTitle: e.jobTitle, department: e.department, status: e.status };
+    }),
+    pendingLeaves: readAll_('Leaves').filter(function (l) { return inTeam(l) && l.status === 'pending' && (l.managerStatus || 'pending') === 'pending'; }),
+    pendingRequests: readAll_('Requests').filter(function (r) { return inTeam(r) && (r.status === 'open' || r.status === 'in_progress'); }),
+    reviews: readAll_('Reviews').filter(inTeam)
+  };
+}
+
+/* قرار إجازة من بوابة المدير أو الموظف نفسه (بالجلسة، مش بالـPIN) */
+function decideLeave_(token, id, decision, level) {
+  var ctx = requireUser_(token, ['manager', 'hr_admin']);
+  var leave = readAll_('Leaves').filter(function (l) { return String(l.id) === String(id); })[0];
+  if (!leave) return { ok: false, error: 'طلب الإجازة غير موجود' };
+  if (ctx.role !== 'hr_admin') {
+    var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(leave.employeeId); })[0];
+    var mine = emp && (String(emp.managerId) === String(ctx.user.employeeId) ||
+      (ctx.user.scope && String(emp.department) === String(ctx.user.scope)));
+    if (!mine) return { ok: false, error: 'الطلب مش ضمن فريقك' };
+  }
+  var lvl = (ctx.role === 'hr_admin' && level === 'hr') ? 'hr' : 'manager';
+  var out = saveLeave_({ id: id, decidedBy: ctx.user.name || (lvl === 'manager' ? 'المدير' : 'HR') }, decision, lvl);
+  return { ok: true, leave: out };
 }
