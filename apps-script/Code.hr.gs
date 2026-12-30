@@ -42,6 +42,7 @@ var SHEETS = {
   ServiceCatalog: ['code','name','category','description','approverRole','slaHours','fulfillmentSteps',
     'fields','audience','active','sortOrder'],
   CaseEvents: ['id','caseId','at','actorId','actorName','action','note','visibility'],
+  Documents: ['id','employeeId','type','title','number','issuedAt','expiresAt','fileUrl','note','uploadedBy','createdAt'],
   Requests: ['id','employeeId','employeeName','type','subject','details','status','priority',
     'assignedTo','response','createdAt','updatedAt',
     'serviceCode','currentStep','slaDue','closedAt','satisfaction','visibility','fields']
@@ -92,6 +93,9 @@ function doPost(e) {
       case 'caseList':        return json_(caseList_(body.token || '', body.scope || 'mine'));
       case 'caseDecision':    return json_(caseDecision_(body.token || '', body.id || '', body.decision || '', body.note || ''));
       case 'caseComment':     return json_(caseComment_(body.token || '', body.id || '', body.note || ''));
+      case 'saveDocument':    requirePin_(body.pin); return json_({ ok: true, document: saveDocument_(body.document || {}) });
+      case 'deleteDocument':  requirePin_(body.pin); if (!deleteRow_('Documents', body.id)) throw new Error('المستند غير موجود'); return json_({ ok: true });
+      case 'myDocuments':     return json_(myDocuments_(body.token || ''));
       case 'listUsers':       requirePin_(body.pin); return json_({ ok: true, users: readAll_('Users').map(publicUser_) });
       case 'publicReview':    return json_(publicReview_(body.token || ''));
       case 'submitSelfReview':return json_(submitSelfReview_(body.token || '', body.scores || {}, body.note || ''));
@@ -452,7 +456,7 @@ function json_(obj) {
    ===================================================================== */
 function hrData_() {
   return {
-    ok: true, schemaVersion: 7,
+    ok: true, schemaVersion: 8,
     employees: readAll_('Employees'),
     departments: readAll_('Departments'),
     attendance: readAll_('Attendance'),
@@ -465,7 +469,7 @@ function hrData_() {
     jobs: readAll_('Jobs'),
     candidates: readAll_('Candidates'),
     logs: readAll_('Logs'),
-    capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true }
+    capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true }
   };
 }
 
@@ -1125,4 +1129,52 @@ function caseComment_(token, id, note) {
   rec.updatedAt = new Date().toISOString();
   updateRow_('Requests', rec);
   return { ok: true };
+}
+
+/* =====================================================================
+   المستندات — عقد، شهادة، إنذار، سياسة؛ مع تواريخ انتهاء وتنبيه
+   ===================================================================== */
+var DOC_TYPES = ['contract', 'certificate', 'id', 'policy', 'warning', 'other'];
+
+function saveDocument_(doc) {
+  if (!doc.employeeId) throw new Error('الموظف مطلوب');
+  if (!doc.title) throw new Error('عنوان المستند مطلوب');
+  var rec = merge_({}, doc);
+  rec.type = rec.type || 'other';
+  if (DOC_TYPES.indexOf(rec.type) < 0) throw new Error('نوع مستند غير صحيح');
+  if (rec.id) {
+    var cur = findRow_('Documents', rec.id);
+    if (!cur) throw new Error('المستند غير موجود');
+    rec = merge_(cur, doc);
+    updateRow_('Documents', rec);
+  } else {
+    rec.id = uid_();
+    rec.uploadedBy = rec.uploadedBy || 'HR';
+    rec.createdAt = new Date().toISOString();
+    appendRow_('Documents', rec);
+  }
+  return rec;
+}
+
+function myDocuments_(token) {
+  var ctx = requireUser_(token);
+  if (!ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
+  var todayStr = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+  var rows = readAll_('Documents').filter(function (d) { return String(d.employeeId) === String(ctx.user.employeeId); });
+  return {
+    ok: true,
+    documents: rows.map(function (d) {
+      var exp = String(d.expiresAt || '').slice(0, 10);
+      return merge_(d, {
+        expired: exp ? exp < todayStr : false,
+        expiringSoon: exp ? (exp >= todayStr && exp <= addDays_(todayStr, 60)) : false
+      });
+    })
+  };
+}
+
+function addDays_(isoDate, days) {
+  var d = new Date(isoDate + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd');
 }
