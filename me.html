@@ -60,11 +60,12 @@
   var API = CFG.webAppUrl || "";
   var KEY = "masar.session.v1";
   var $ = function (id) { return document.getElementById(id); };
-  var S = { data: null, tab: "home", catalog: null, service: null, busy: false };
+  var S = { data: null, tab: "home", catalog: null, service: null, busy: false, docs: null };
 
   var TABS = [
     ["home", "الرئيسية"], ["new", "طلب جديد"], ["requests", "طلباتي"], ["leaves", "إجازاتي"],
-    ["attendance", "حضوري"], ["payslips", "مرتبي"], ["reviews", "تقييمي"], ["profile", "بياناتي"]
+    ["attendance", "حضوري"], ["payslips", "مرتبي"], ["docs", "مستنداتي"],
+    ["reviews", "تقييمي"], ["profile", "بياناتي"]
   ];
   var LEAVE_TYPE = { annual: "سنوية", sick: "مرضية", unpaid: "بدون أجر", maternity: "أمومة", emergency: "عارضة" };
   var REQ_STATUS = { open: "مفتوح", in_progress: "شغال عليه", done: "خلص", rejected: "مرفوض" };
@@ -281,6 +282,23 @@
         : '<div class="me-empty">مفيش قسائم لسه.</div>') + "</div>";
   }
 
+  var DOC_TYPE = { contract: "عقد", certificate: "شهادة", id: "هوية", policy: "سياسة", warning: "إنذار", other: "مستند" };
+
+  function viewDocs(d) {
+    var list = (S.docs || []).slice().sort(function (a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+    if (!list.length) return '<div class="me-card"><h2>مستنداتي</h2><div class="me-empty">مفيش مستندات على ملفك لسه. العقد والشهادات بتنزلها هنا من HR.</div></div>';
+    return '<div class="me-card"><h2>مستنداتي (' + list.length + ")</h2>" +
+      list.map(function (doc) {
+        var flag = doc.expired ? badge("منتهي", "bad") : doc.expiringSoon ? badge("قرب ينتهي", "warn") : "";
+        return '<div class="me-row"><div><b>' + esc(doc.title) + "</b>" +
+          '<div class="small muted">' + esc(DOC_TYPE[doc.type] || doc.type) +
+          (doc.issuedAt ? " · صدر " + esc(fmtDate(doc.issuedAt)) : "") +
+          (doc.expiresAt ? " · ينتهي " + esc(fmtDate(doc.expiresAt)) : "") + "</div></div>" +
+          '<div style="display:flex;gap:6px;align-items:center">' + flag +
+          (doc.fileUrl ? '<a class="btn small" href="' + esc(doc.fileUrl) + '" target="_blank" rel="noopener">افتح</a>' : "") + "</div></div>";
+      }).join("") + "</div>";
+  }
+
   function viewReviews(d) {
     var list = (d.reviews || []).slice().sort(function (a, b) { return String(b.period).localeCompare(String(a.period)); });
     return '<div class="me-card"><h2>تقييمي</h2>' +
@@ -308,7 +326,7 @@
     var d = S.data;
     if (!d) return;
     var map = { home: viewHome, new: viewNew, requests: viewRequests, leaves: viewLeaves, attendance: viewAttendance,
-      payslips: viewPayslips, reviews: viewReviews, profile: viewProfile };
+      payslips: viewPayslips, docs: viewDocs, reviews: viewReviews, profile: viewProfile };
     $("view").innerHTML = (map[S.tab] || viewHome)(d);
     Array.prototype.forEach.call(document.querySelectorAll("[data-service]"), function (b) {
       b.addEventListener("click", function () {
@@ -390,6 +408,9 @@
       S.data = res;
       api({ action: "serviceCatalog", token: s.token }).then(function (c) {
         if (c && c.ok) { S.catalog = c.services || []; if (S.tab === "new") render(); }
+      }).catch(function () {});
+      api({ action: "myDocuments", token: s.token }).then(function (dd) {
+        if (dd && dd.ok) { S.docs = dd.documents || []; if (S.tab === "docs") render(); }
       }).catch(function () {});
       $("meName").textContent = (res.employee && res.employee.name) || (res.user && res.user.name) || "—";
       $("meMeta").textContent = [(res.employee && res.employee.jobTitle), (res.employee && res.employee.code)].filter(Boolean).join(" · ") || "موظف";
