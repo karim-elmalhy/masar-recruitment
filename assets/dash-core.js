@@ -111,7 +111,7 @@
     filters: { q: "", job: "", stage: "", tag: "" },
     busy: false, lastSync: null,
     hr: { employees: [], departments: [], attendance: [], leaves: [], settings: [] },
-    hrError: null, hrCaps: {}, attDate: null, attTab: "day"
+    hrError: null, hrCaps: {}, attDate: null, attTab: "day", payMonth: null, reqFilter: "open"
   };
   try { S.pin = sessionStorage.getItem("masar.dash.pin"); } catch (e) {}
 
@@ -407,7 +407,8 @@
     return api({ action: "hrData", pin: S.pin }).then(function (res) {
       S.hr = {
         employees: res.employees || [], departments: res.departments || [],
-        attendance: res.attendance || [], leaves: res.leaves || [], settings: res.settings || []
+        attendance: res.attendance || [], leaves: res.leaves || [], settings: res.settings || [],
+        payroll: res.payroll || [], reviews: res.reviews || [], requests: res.requests || []
       };
       S.hrCaps = res.capabilities || {};
       S.hrError = null;
