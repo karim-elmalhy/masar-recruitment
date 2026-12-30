@@ -1,0 +1,517 @@
+/* ============================================================
+   مسار — وحدات نظام HR: الموظفين، الحضور والإجازات، الإدارات
+   كل حاجة هنا بتقرا وتكتب في شيتات حقيقية عبر hrData/saveEmployee/
+   saveAttendance/saveLeave. الوحدات اللي لسه محتاجة تخزين بتظهر
+   بحالة صريحة «المرحلة الثانية» مش ببيانات وهمية.
+   ============================================================ */
+(function () {
+  "use strict";
+  var D = window.D;
+  var S = D.S, esc = D.esc, num = D.num, money = D.money;
+  var VIEWS = D.VIEWS, A = window.DashActions;
+
+  var STATUS = { present: "حاضر", late: "متأخر", absent: "غائب", leave: "إجازة", holiday: "عطلة", remote: "عن بُعد" };
+  var LEAVE_TYPE = { annual: "سنوية", sick: "مرضية", unpaid: "بدون راتب", casual: "عارضة", maternity: "وضع" };
+  var EMP_STATUS = { active: "على رأس العمل", on_leave: "في إجازة", ended: "انتهى" };
+
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function empById(id) { return (S.hr.employees || []).filter(function (e) { return e.id === id; })[0] || null; }
+  function deptName(id) {
+    var d = (S.hr.departments || []).filter(function (x) { return x.id === id; })[0];
+    return d ? d.name : "";
+  }
+  function attOf(empId, date) {
+    return (S.hr.attendance || []).filter(function (r) {
+      return r.employeeId === empId && String(r.date).slice(0, 10) === String(date).slice(0, 10);
+    })[0] || null;
+  }
+  function leaveDays(l) { return num(l.days) || 1; }
+  function pendingLeaves() { return (S.hr.leaves || []).filter(function (l) { return l.status === "pending"; }); }
+  function activeEmployees() { return (S.hr.employees || []).filter(function (e) { return e.status !== "ended"; }); }
+  function onLeaveToday(date) {
+    var d = date || today();
+    return (S.hr.leaves || []).filter(function (l) {
+      return l.status === "approved" && String(l.fromDate) <= d && String(l.toDate) >= d;
+    }).length;
+  }
+  function contractsEnding(days) {
+    var limit = new Date(Date.now() + (days || 45) * 86400000).toISOString().slice(0, 10);
+    var now = today();
+    return activeEmployees().filter(function (e) {
+      return e.contractEnd && String(e.contractEnd).slice(0, 10) >= now && String(e.contractEnd).slice(0, 10) <= limit;
+    });
+  }
+
+  function hrGuard() {
+    if (!S.hrError) return "";
+    return '<div class="notice" style="margin-bottom:14px">' +
+      "بيانات الموظفين مش متاحة: <b>" + esc(S.hrError) + "</b><br>" +
+      "ركّب نسخة <b>apps-script/Code.gs</b> المحدّثة مرة واحدة (الإعدادات ← Apps Script ← الصق الملف ← Deploy ← New version). بيانات التوظيف القديمة زي ما هي.</div>";
+  }
+  function stageTwo(name, items) {
+    return {
+      title: name,
+      crumb: "المرحلة الثانية",
+      html: '<div class="card"><div class="card-head"><h2>' + esc(name) + '</h2><span class="badge warn">المرحلة الثانية</span></div>' +
+        '<p class="small muted">الوحدة دي متصممة ومخطط لها، لكن لسه محتاجة جداول وتخزين في الباك-إند. مش هتلاقي فيها بيانات وهمية — هتتفعّل لما المرحلة الثانية تتركب.</p>' +
+        '<ul class="small" style="line-height:2;margin-top:10px">' + items.map(function (i) { return "<li>" + esc(i) + "</li>"; }).join("") + "</ul>" +
+        "</div>"
+    };
+  }
+
+  /* ---------------- نظرة عامة ---------------- */
+  VIEWS.hr_overview = function () {
+    var emps = activeEmployees();
+    var todayStr = today();
+    var present = (S.hr.attendance || []).filter(function (r) {
+      return String(r.date).slice(0, 10) === todayStr && (r.status === "present" || r.status === "late" || r.status === "remote");
+    }).length;
+    var absent = (S.hr.attendance || []).filter(function (r) {
+      return String(r.date).slice(0, 10) === todayStr && r.status === "absent";
+    }).length;
+    var pending = pendingLeaves().length;
+    var ending = contractsEnding(45);
+    var openJobs = (S.jobs || []).filter(function (j) { return j.status === "open"; }).length;
+
+    var kpis = [
+      { n: emps.length, l: "موظفين على رأس العمل", h: (S.hr.employees || []).length + " إجمالي الملفات", go: "employees" },
+      { n: onLeaveToday(todayStr), l: "في إجازة النهاردة", h: "إجازات معتمدة", go: "attendance" },
+      { n: present, l: "حضروا النهاردة", h: absent ? absent + " غايب" : "مفيش غياب مسجل", go: "attendance" },
+      { n: pending, l: "طلبات إجازة معلقة", h: pending ? "محتاجة قرار" : "مفيش معلق", go: "attendance" },
+      { n: ending.length, l: "عقود بتنتهي قريب", h: "خلال 45 يوم", go: "employees" },
+      { n: openJobs, l: "وظائف مفتوحة", h: (S.candidates || []).length + " مرشح", go: "jobs" }
+    ];
+    var kpiHTML = kpis.map(function (k) {
+      return '<button class="kpi" data-act="go" data-id="' + k.go + '" style="text-align:start">' +
+        '<div class="num">' + k.n + '</div><div class="lbl">' + esc(k.l) + '</div>' +
+        '<div class="hint">' + esc(k.h) + "</div></button>";
+    }).join("");
+
+    var alerts = [];
+    if (pending) alerts.push("فيه " + pending + " طلب إجازة مستني قرار.");
+    if (ending.length) alerts.push(ending.length + " عقد قرب ينتهي: " + ending.slice(0, 3).map(function (e) { return e.name; }).join("، "));
+    if (!(S.hr.employees || []).length) alerts.push("لسه مفيش ملفات موظفين — ابدأ بإضافة أول موظف.");
+
+    var quick = '<div class="grid two" style="margin-top:14px">' +
+      '<div class="card"><div class="card-head"><h2>محتاج انتباهك</h2></div>' +
+        (alerts.length ? '<ul class="small" style="line-height:2">' + alerts.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ul>"
+          : '<p class="small muted">كل حاجة تحت السيطرة.</p>') +
+      "</div>" +
+      '<div class="card"><div class="card-head"><h2>اختصارات</h2></div>' +
+        '<div class="file-actions" style="justify-content:flex-start">' +
+          '<button class="btn small primary" data-act="new-employee">موظف جديد</button>' +
+          '<button class="btn small" data-act="go" data-id="attendance">تسجيل حضور النهاردة</button>' +
+          '<button class="btn small" data-act="go" data-id="candidates">مراجعة المرشحين</button>' +
+        "</div></div>" +
+      "</div>";
+
+    return { title: "نظرة عامة", crumb: D.fmtDateTime(new Date().toISOString()), html: hrGuard() + '<div class="grid kpis">' + kpiHTML + "</div>" + quick };
+  };
+
+  /* ---------------- الموظفين ---------------- */
+  function empFiltered() {
+    var f = S.empFilters || (S.empFilters = { q: "", dept: "", status: "" });
+    var q = f.q.trim().toLowerCase();
+    return (S.hr.employees || []).filter(function (e) {
+      if (f.dept && e.department !== f.dept) return false;
+      if (f.status && e.status !== f.status) return false;
+      if (q) {
+        var hay = [e.name, e.code, e.phone, e.email, e.jobTitle, deptName(e.department)].join(" ").toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    }).sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || ""), "ar"); });
+  }
+
+  VIEWS.employees = function () {
+    var list = empFiltered();
+    var f = S.empFilters || { q: "", dept: "", status: "" };
+    var deptOpts = '<option value="">كل الإدارات</option>' + (S.hr.departments || []).map(function (d) {
+      return '<option value="' + esc(d.id) + '"' + (f.dept === d.id ? " selected" : "") + ">" + esc(d.name) + "</option>";
+    }).join("");
+    var statusOpts = '<option value="">كل الحالات</option>' + Object.keys(EMP_STATUS).map(function (k) {
+      return '<option value="' + k + '"' + (f.status === k ? " selected" : "") + ">" + EMP_STATUS[k] + "</option>";
+    }).join("");
+
+    var rows = list.map(function (e) {
+      return '<tr data-act="open-employee" data-id="' + esc(e.id) + '">' +
+        '<td><div class="truncate" style="font-weight:700" title="' + esc(e.name) + '">' + esc(e.name) + '</div>' +
+          '<div class="cell-sub ltr">' + esc(e.code || "") + " · " + esc(e.phone || "") + "</div></td>" +
+        "<td>" + esc(e.jobTitle || "—") + "</td>" +
+        "<td>" + esc(deptName(e.department) || "—") + "</td>" +
+        "<td>" + (e.hireDate ? esc(D.fmtDate(e.hireDate)) : "—") + "</td>" +
+        "<td>" + (e.contractEnd ? esc(D.fmtDate(e.contractEnd)) : "—") + "</td>" +
+        '<td><span class="badge ' + (e.status === "active" ? "ok" : e.status === "on_leave" ? "warn" : "") + '">' + esc(EMP_STATUS[e.status] || e.status || "—") + "</span></td></tr>";
+    }).join("");
+
+    var cards = list.map(function (e) {
+      return '<div class="mobile-card" data-act="open-employee" data-id="' + esc(e.id) + '">' +
+        '<div class="mc-top"><div class="mc-name truncate">' + esc(e.name) + '</div><span class="spacer"></span>' +
+        '<span class="badge ' + (e.status === "active" ? "ok" : "") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span></div>" +
+        '<div class="cell-sub">' + esc(e.jobTitle || "") + " · " + esc(deptName(e.department) || "") + "</div>" +
+        '<div class="mc-meta"><span class="ltr">' + esc(e.phone || "") + "</span>" +
+        (e.hireDate ? "<span>من " + esc(D.fmtDate(e.hireDate)) + "</span>" : "") + "</div></div>";
+    }).join("");
+
+    return {
+      title: "الموظفين",
+      crumb: "",
+      html: hrGuard() + '<div class="card"><div class="toolbar">' +
+          '<div class="field grow"><label for="eq">بحث</label><input class="input" id="eq" type="search" value="' + esc(f.q) + '" placeholder="اسم، كود، موبايل…"></div>' +
+          '<div class="field"><label for="ed">الإدارة</label><select class="select" id="ed">' + deptOpts + "</select></div>" +
+          '<div class="field"><label for="es">الحالة</label><select class="select" id="es">' + statusOpts + "</select></div>" +
+        "</div>" +
+        '<div class="result-line" style="margin-top:12px"><span>' + list.length + " من " + (S.hr.employees || []).length + " موظف</span>" +
+          '<span class="spacer"></span>' +
+          '<button class="btn small primary" data-act="new-employee" type="button">موظف جديد</button></div>' +
+        "</div>" +
+        (list.length
+          ? '<div class="table-wrap" style="margin-top:14px"><table class="data"><thead><tr>' +
+              "<th>الموظف</th><th>المسمى</th><th>الإدارة</th><th>تاريخ التعيين</th><th>نهاية العقد</th><th>الحالة</th>" +
+            "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+            '<div class="mobile-cards" style="margin-top:14px">' + cards + "</div>"
+          : '<div class="empty" style="margin-top:14px"><strong>مفيش موظفين لسه</strong>ابدأ بإضافة أول ملف موظف.</div>'),
+      after: function () {
+        var q = document.getElementById("eq"), t;
+        q.addEventListener("input", function () {
+          clearTimeout(t);
+          t = setTimeout(function () {
+            S.empFilters.q = q.value; D.render();
+            var el = document.getElementById("eq");
+            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          }, 220);
+        });
+        document.getElementById("ed").addEventListener("change", function (e) { S.empFilters.dept = e.target.value; D.render(); });
+        document.getElementById("es").addEventListener("change", function (e) { S.empFilters.status = e.target.value; D.render(); });
+      }
+    };
+  };
+
+  /* ---------------- ملف الموظف ---------------- */
+  VIEWS.employee = function () {
+    var e = empById(S.sel);
+    if (!e) return { title: "ملف الموظف", html: '<div class="empty"><strong>الموظف مش موجود</strong></div>' };
+    var month = today().slice(0, 7);
+    var att = (S.hr.attendance || []).filter(function (r) { return r.employeeId === e.id && String(r.date).indexOf(month) === 0; });
+    var counts = {};
+    att.forEach(function (r) { counts[r.status] = (counts[r.status] || 0) + 1; });
+    var leaves = (S.hr.leaves || []).filter(function (l) { return l.employeeId === e.id; });
+    var annualUsed = leaves.filter(function (l) { return l.type === "annual" && l.status === "approved" && String(l.fromDate).indexOf(today().slice(0, 4)) === 0; })
+      .reduce(function (a, l) { return a + leaveDays(l); }, 0);
+
+    var kv = function (label, val) {
+      return "<dt>" + esc(label) + "</dt><dd>" + (val ? esc(val) : "—") + "</dd>";
+    };
+
+    var summary = '<div class="card"><div class="card-head"><h3>البيانات</h3></div><div class="kv">' +
+      kv("الكود", e.code) + kv("المسمى", e.jobTitle) + kv("الإدارة", deptName(e.department)) +
+      kv("الدرجة", e.grade) + kv("الموبايل", e.phone) + kv("الإيميل", e.email) +
+      kv("تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : "") +
+      kv("نوع العقد", e.contractType) + kv("نهاية العقد", e.contractEnd ? D.fmtDate(e.contractEnd) : "") +
+      kv("الراتب الأساسي", money(e.basicSalary)) + kv("البدلات", money(e.allowances)) +
+      kv("التأمينات", e.insuranceNo) +
+      "</div></div>" +
+      '<div class="card"><div class="card-head"><h3>إجازات السنة</h3></div>' +
+        '<div class="kv"><dt>سنوية مستخدمة</dt><dd>' + annualUsed + " يوم</dd>" +
+        "<dt>الرصيد التقديري</dt><dd>" + Math.max(0, 21 - annualUsed) + " يوم</dd></div>" +
+        '<p class="small muted" style="margin:8px 0 0">الرصيد محسوب على أساس 21 يوم سنويًا؛ هيتظبط من الإعدادات في المرحلة الثانية.</p></div>';
+
+    var monthName = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"][Number(month.slice(5, 7)) - 1] + " " + month.slice(0, 4);
+    var attCard = '<div class="card"><div class="card-head"><h3>حضور الشهر</h3><span class="hint">' + esc(monthName) + "</span></div>" +
+      '<div class="bars">' + Object.keys(STATUS).map(function (k) {
+        var n = counts[k] || 0;
+        var pct = att.length ? Math.round(n / att.length * 100) : 0;
+        return '<div class="bar-row"><span class="muted">' + STATUS[k] + '</span><span class="bar"><i style="width:' + pct + '%"></i></span><b class="small">' + n + "</b></div>";
+      }).join("") + "</div></div>";
+
+    var leavesCard = '<div class="card"><div class="card-head"><h3>الإجازات</h3><span class="spacer"></span>' +
+      '<button class="btn small" data-act="new-leave" data-id="' + esc(e.id) + '">طلب إجازة</button></div>' +
+      (leaves.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>من</th><th>إلى</th><th>أيام</th><th>الحالة</th></tr></thead><tbody>' +
+        leaves.map(function (l) {
+          return "<tr><td>" + esc(LEAVE_TYPE[l.type] || l.type) + "</td><td>" + esc(D.fmtDate(l.fromDate)) +
+            "</td><td>" + esc(D.fmtDate(l.toDate)) + "</td><td>" + leaveDays(l) + "</td><td>" +
+            '<span class="badge ' + (l.status === "approved" ? "ok" : l.status === "rejected" ? "bad" : "warn") + '">' +
+            esc(l.status === "approved" ? "معتمدة" : l.status === "rejected" ? "مرفوضة" : "معلقة") + "</span></td></tr>";
+        }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش إجازات مسجلة.</p>') + "</div>";
+
+    return {
+      title: e.name || "ملف الموظف",
+      crumb: (e.code || "") + (e.jobTitle ? " · " + e.jobTitle : ""),
+      html: '<div class="file-head">' +
+          '<button class="btn small" type="button" data-act="go" data-id="employees">رجوع</button>' +
+          '<div class="avatar" aria-hidden="true">' + esc((e.name || "؟").trim().charAt(0)) + "</div>" +
+          "<div><h2>" + esc(e.name) + "</h2><div class=\"meta\">" +
+            [e.jobTitle, deptName(e.department), e.code].filter(Boolean).map(esc).join(" · ") + "</div></div>" +
+          '<span class="badge ' + (e.status === "active" ? "ok" : "warn") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span>" +
+          '<div class="file-actions">' +
+            '<button class="btn small" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
+            '<button class="btn small danger" data-act="delete-employee" data-id="' + esc(e.id) + '">حذف</button>' +
+          "</div></div>" +
+        '<div class="file-layout"><div class="file-col">' + summary + "</div>" +
+          '<div class="file-col side-2">' + attCard + "</div>" +
+          '<div class="file-col">' + leavesCard + "</div></div>"
+    };
+  };
+
+  /* ---------------- الحضور والانصراف ---------------- */
+  VIEWS.attendance = function () {
+    var date = S.attDate || today();
+    var emps = activeEmployees();
+    var rows = emps.map(function (e) {
+      var rec = attOf(e.id, date);
+      var st = rec ? rec.status : "";
+      return '<tr data-act="open-employee" data-id="' + esc(e.id) + '">' +
+        '<td><div class="truncate" style="font-weight:700">' + esc(e.name) + '</div><div class="cell-sub">' + esc(e.jobTitle || "") + "</div></td>" +
+        "<td>" + esc(deptName(e.department) || "—") + "</td>" +
+        '<td class="nowrap">' + Object.keys(STATUS).map(function (k) {
+          return '<button class="btn small' + (st === k ? " primary" : "") + '" data-act="set-att" data-id="' + esc(e.id) + '" data-status="' + k +
+            '" aria-label="' + esc((e.name || "") + ": " + STATUS[k]) + '" title="' + esc(STATUS[k]) + '">' + STATUS[k] + "</button> ";
+        }).join("") + "</td></tr>";
+    }).join("");
+    var pending = pendingLeaves();
+    var counts = {};
+    (S.hr.attendance || []).filter(function (r) { return String(r.date).slice(0, 10) === date; })
+      .forEach(function (r) { counts[r.status] = (counts[r.status] || 0) + 1; });
+
+    var tabs = '<div class="file-actions" style="margin-bottom:12px">' +
+      '<button class="btn small' + (S.attTab !== "leaves" ? " primary" : "") + '" data-act="att-tab" data-id="day">حضور اليوم</button>' +
+      '<button class="btn small' + (S.attTab === "leaves" ? " primary" : "") + '" data-act="att-tab" data-id="leaves">الإجازات' +
+      (pending.length ? ' <span class="badge warn">' + pending.length + "</span>" : "") + "</button></div>";
+
+    var day = '<div class="card"><div class="card-head"><h2>حضور ' + esc(D.fmtDate(date)) + '</h2><span class="spacer"></span>' +
+        '<label class="hint" for="attDate" style="align-self:center">التاريخ</label>' +
+        '<input class="input" id="attDate" type="date" value="' + esc(date) + '" style="max-width:180px" aria-label="تاريخ الحضور">' +
+      "</div>" +
+      '<div class="result-line" style="margin-bottom:10px;justify-content:flex-start;gap:8px;flex-wrap:wrap">' + Object.keys(STATUS).map(function (k) {
+        return '<span class="badge">' + STATUS[k] + ": " + (counts[k] || 0) + "</span>";
+      }).join("") + "</div>" +
+      (emps.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>الإدارة</th><th>الحالة</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+        : '<div class="empty"><strong>مفيش موظفين</strong>ضيف موظفين الأول.</div>') +
+      "</div>";
+
+    var leavesList = '<div class="card"><div class="card-head"><h2>طلبات الإجازة</h2><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="new-leave">طلب جديد</button></div>' +
+      ((S.hr.leaves || []).length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>النوع</th><th>من</th><th>إلى</th><th>أيام</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        (S.hr.leaves || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).map(function (l) {
+          var e = empById(l.employeeId);
+          return "<tr><td>" + esc(e ? e.name : "—") + "</td><td>" + esc(LEAVE_TYPE[l.type] || l.type) +
+            "</td><td>" + esc(D.fmtDate(l.fromDate)) + "</td><td>" + esc(D.fmtDate(l.toDate)) +
+            "</td><td>" + leaveDays(l) + "</td><td>" +
+            '<span class="badge ' + (l.status === "approved" ? "ok" : l.status === "rejected" ? "bad" : "warn") + '">' +
+            esc(l.status === "approved" ? "معتمدة" : l.status === "rejected" ? "مرفوضة" : "معلقة") + "</span></td>" +
+            "<td>" + (l.status === "pending"
+              ? '<button class="btn small primary" data-act="leave-decide" data-id="' + esc(l.id) + '" data-decision="approved">موافقة</button> ' +
+                '<button class="btn small danger" data-act="leave-decide" data-id="' + esc(l.id) + '" data-decision="rejected">رفض</button>'
+              : "") + "</td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : '<div class="empty"><strong>مفيش طلبات إجازة</strong>الطلبات اللي بتتسجل هنا هي اللي بتتخصم من الرصيد.</div>') +
+      "</div>";
+
+    return {
+      title: "الحضور والانصراف",
+      crumb: "",
+      html: hrGuard() + tabs + (S.attTab === "leaves" ? leavesList : day),
+      after: function () {
+        var d = document.getElementById("attDate");
+        if (d) d.addEventListener("change", function () { S.attDate = d.value; D.render(); });
+      }
+    };
+  };
+
+  /* ---------------- المرحلة الثانية ---------------- */
+  VIEWS.payroll = function () {
+    return stageTwo("الرواتب", [
+      "دورة رواتب شهرية: أساسي + بدلات − خصومات − تأمينات",
+      "ربط الحضور والإجازات غير المدفوعة بالخصومات",
+      "كشف راتب قابل للطباعة لكل موظف وتصدير CSV",
+      "اعتماد الدورة وقفلها قبل الصرف"
+    ]);
+  };
+  VIEWS.performance = function () {
+    return stageTwo("التقييم والأداء", [
+      "دورات تقييم (ربع سنوية / سنوية) بمعايير وأوزان",
+      "تقييم ذاتي + تقييم المدير + مراجعة HR",
+      "أهداف SMART ومتابعة الإنجاز",
+      "ربط النتيجة بزيادات وترقيات"
+    ]);
+  };
+  VIEWS.requests = function () {
+    return stageTwo("الطلبات والشكاوى", [
+      "طلبات الموظفين: شهادة راتب، سلفة، تعديل بيانات",
+      "شكاوى بمسار تصعيد وسرية",
+      "حالة كل طلب ومسؤول عنه ومدة الاستجابة"
+    ]);
+  };
+  VIEWS.reports = function () {
+    return stageTwo("التقارير", [
+      "تقرير عدد الموظفين وتوزيعهم على الإدارات",
+      "معدل الغياب والإجازات شهريًا",
+      "دوران العمالة (Turnover) ومتوسط مدة الخدمة",
+      "تكلفة الرواتب مقابل الميزانية",
+      "تصدير CSV لكل تقرير"
+    ]);
+  };
+
+  /* ---------------- الإعدادات (إدارات + حالة النظام) ---------------- */
+  VIEWS.settings = function () {
+    var depts = (S.hr.departments || []);
+    var caps = S.hrCaps || {};
+    function capRow(name, label) {
+      return "<tr><td>" + esc(label) + "</td><td>" + (caps[name] ? '<span class="badge ok">مفعّل</span>' : '<span class="badge warn">محتاج المرحلة الثانية</span>') + "</td></tr>";
+    }
+    return {
+      title: "الإعدادات",
+      crumb: "",
+      html: hrGuard() + '<div class="grid two">' +
+        '<div class="card"><div class="card-head"><h2>الإدارات</h2><span class="spacer"></span>' +
+          '<button class="btn small primary" data-act="new-dept">إدارة جديدة</button></div>' +
+          (depts.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الإدارة</th><th>المدير</th><th></th></tr></thead><tbody>' +
+            depts.map(function (d) {
+              var mgr = empById(d.managerId);
+              return "<tr><td>" + esc(d.name) + "</td><td>" + esc(mgr ? mgr.name : "—") + "</td>" +
+                '<td><button class="btn small danger" data-act="delete-dept" data-id="' + esc(d.id) + '">حذف</button></td></tr>';
+            }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش إدارات مسجلة.</p>') +
+        "</div>" +
+        '<div class="card"><div class="card-head"><h2>حالة النظام</h2></div>' +
+          '<table class="data"><tbody>' +
+            "<tr><td>الموظفين والإدارات</td><td>" + (S.hrError ? '<span class="badge bad">مش متاح</span>' : '<span class="badge ok">شغال</span>') + "</td></tr>" +
+            capRow("payroll", "الرواتب") + capRow("performance", "التقييم والأداء") + capRow("requests", "الطلبات والشكاوى") +
+            "<tr><td>التوظيف</td><td><span class=\"badge ok\">شغال</span></td></tr>" +
+          "</tbody></table>" +
+          '<p class="small muted" style="margin-top:10px">الوحدات اللي مكتوب عليها «المرحلة الثانية» محتاجة جداولها في الباك-إند، وهتتفعّل بعد تركيب نسخة Code.gs الجديدة مرة واحدة.</p>' +
+        "</div></div>"
+    };
+  };
+
+  /* ---------------- actions ---------------- */
+  A["open-employee"] = function (id) { D.setView("employee", id); };
+  A["att-tab"] = function (id) { S.attTab = id; D.render(); };
+  A["go"] = function (id) { D.setView(id); };
+
+  A["new-employee"] = function () { employeeModal(null); };
+  A["edit-employee"] = function (id) { employeeModal(empById(id)); };
+  A["delete-employee"] = function (id) {
+    var e = empById(id);
+    if (!e || !window.confirm("تحذف ملف «" + e.name + "»؟")) return;
+    D.api({ action: "deleteEmployee", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف الملف");
+      S.sel = null; D.setView("employees"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (err) { D.toast(err.message || "تعذّر الحذف", true); });
+  };
+
+  A["new-dept"] = function () {
+    D.modal("<h2>إدارة جديدة</h2>" +
+      '<div class="field"><label for="deptName">اسم الإدارة</label><input class="input" id="deptName"></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-dept">حفظ</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["save-dept"] = function () {
+    var name = (document.getElementById("deptName") || {}).value || "";
+    if (!name.trim()) { D.toast("اكتب اسم الإدارة", true); return; }
+    D.api({ action: "saveDepartment", pin: S.pin, department: { name: name.trim() } }).then(function () {
+      D.closeModal(); D.toast("اتحفظت الإدارة");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["delete-dept"] = function (id) {
+    if (!window.confirm("تحذف الإدارة؟")) return;
+    D.api({ action: "deleteDepartment", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذفت"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  A["set-att"] = function (id, el) {
+    var status = el.getAttribute("data-status");
+    var date = S.attDate || today();
+    D.api({ action: "saveAttendance", pin: S.pin, record: { employeeId: id, date: date, status: status } })
+      .then(function () {
+        D.toast("اتسجل: " + STATUS[status]);
+        return D.loadHr().then(function () { D.render(); });
+      }).catch(function (e) { D.toast(e.message || "تعذّر التسجيل", true); });
+  };
+
+  A["new-leave"] = function (id) {
+    var emps = activeEmployees();
+    var opts = emps.map(function (e) {
+      return '<option value="' + esc(e.id) + '"' + (id === e.id ? " selected" : "") + ">" + esc(e.name) + "</option>";
+    }).join("");
+    D.modal("<h2>طلب إجازة</h2>" +
+      '<div class="field"><label for="lvEmp">الموظف</label><select class="select" id="lvEmp">' + opts + "</select></div>" +
+      '<div class="field" style="margin-top:10px"><label for="lvType">النوع</label><select class="select" id="lvType">' +
+        Object.keys(LEAVE_TYPE).map(function (k) { return '<option value="' + k + '">' + LEAVE_TYPE[k] + "</option>"; }).join("") + "</select></div>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="lvFrom">من</label><input class="input" id="lvFrom" type="date"></div>' +
+        '<div class="field"><label for="lvTo">إلى</label><input class="input" id="lvTo" type="date"></div></div>' +
+      '<div class="field" style="margin-top:10px"><label for="lvReason">السبب</label><input class="input" id="lvReason"></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-leave">حفظ</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["save-leave"] = function () {
+    var leave = {
+      employeeId: (document.getElementById("lvEmp") || {}).value || "",
+      type: (document.getElementById("lvType") || {}).value || "annual",
+      fromDate: (document.getElementById("lvFrom") || {}).value || "",
+      toDate: (document.getElementById("lvTo") || {}).value || "",
+      reason: (document.getElementById("lvReason") || {}).value || ""
+    };
+    if (!leave.fromDate || !leave.toDate) { D.toast("حدد التواريخ", true); return; }
+    D.api({ action: "saveLeave", pin: S.pin, leave: leave }).then(function () {
+      D.closeModal(); D.toast("اتسجل الطلب");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["leave-decide"] = function (id, el) {
+    var decision = el.getAttribute("data-decision");
+    D.api({ action: "saveLeave", pin: S.pin, leave: { id: id }, decision: decision }).then(function () {
+      D.toast(decision === "approved" ? "اتعتمدت الإجازة" : "اترفضت الإجازة");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر التحديث", true); });
+  };
+
+  /* ---------------- employee modal ---------------- */
+  function employeeModal(emp) {
+    var e = emp || {};
+    function f(label, id, type, val) {
+      return '<div class="field"><label for="' + id + '">' + label + "</label>" +
+        '<input class="input" id="' + id + '" type="' + (type || "text") + '" value="' + esc(val === undefined || val === null ? "" : val) + '"></div>';
+    }
+    var deptOpts = '<option value="">— بدون —</option>' + (S.hr.departments || []).map(function (d) {
+      return '<option value="' + esc(d.id) + '"' + (e.department === d.id ? " selected" : "") + ">" + esc(d.name) + "</option>";
+    }).join("");
+    D.modal("<h2>" + (emp ? "تعديل بيانات موظف" : "موظف جديد") + "</h2>" +
+      '<div class="grid two">' + f("الاسم *", "eName", "text", e.name) + f("الموبايل", "ePhone", "tel", e.phone) +
+        f("الإيميل", "eEmail", "email", e.email) + f("المسمى الوظيفي", "eJob", "text", e.jobTitle) +
+        '<div class="field"><label for="eDept">الإدارة</label><select class="select" id="eDept">' + deptOpts + "</select></div>" +
+        f("الدرجة", "eGrade", "text", e.grade) + f("تاريخ التعيين", "eHire", "date", (e.hireDate || "").slice(0, 10)) +
+        f("نوع العقد", "eCType", "text", e.contractType) + f("نهاية العقد", "eCEnd", "date", (e.contractEnd || "").slice(0, 10)) +
+        f("الراتب الأساسي", "eSalary", "number", e.basicSalary) + f("البدلات", "eAllow", "number", e.allowances) +
+        f("رقم التأمينات", "eIns", "text", e.insuranceNo) +
+        '<div class="field"><label for="eStatus">الحالة</label><select class="select" id="eStatus">' +
+          Object.keys(EMP_STATUS).map(function (k) {
+            return '<option value="' + k + '"' + ((e.status || "active") === k ? " selected" : "") + ">" + EMP_STATUS[k] + "</option>";
+          }).join("") + "</select></div></div>" +
+      '<div class="field" style="margin-top:10px"><label for="eNotes">ملاحظات</label><textarea class="textarea" id="eNotes">' + esc(e.notes || "") + "</textarea></div>" +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-employee"' + (emp ? ' data-id="' + esc(emp.id) + '"' : "") + ">حفظ</button>" +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  A["save-employee"] = function (id) {
+    function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
+    if (!v("eName")) { D.toast("اكتب اسم الموظف", true); return; }
+    var emp = {
+      name: v("eName"), phone: v("ePhone"), email: v("eEmail"), jobTitle: v("eJob"),
+      department: v("eDept"), grade: v("eGrade"), hireDate: v("eHire"), contractType: v("eCType"),
+      contractEnd: v("eCEnd"), basicSalary: v("eSalary"), allowances: v("eAllow"),
+      insuranceNo: v("eIns"), status: v("eStatus"), notes: v("eNotes")
+    };
+    if (id) emp.id = id;
+    D.api({ action: "saveEmployee", pin: S.pin, employee: emp }).then(function (res) {
+      D.closeModal(); D.toast("اتحفظ ملف الموظف");
+      return D.loadHr().then(function () {
+        if (!id && res && res.employee) D.setView("employee", res.employee.id);
+        else D.render();
+      });
+    }).catch(function (err) { D.toast(err.message || "تعذّر الحفظ", true); });
+  };
+
+  window.HRViews = VIEWS;
+})();
