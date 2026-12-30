@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>فريقي — مسار</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b5e52'/%3E%3Ctext x='16' y='23' font-size='19' font-family='Tahoma' font-weight='bold' fill='%23fff' text-anchor='middle'%3Eم%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/dashboard.css">
+<style>
+  body { background: #f4f7f6; }
+  .tm-top { background: #0b5e52; color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px; border-radius: 0 0 18px 18px; }
+  .tm-top .mark { width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.16); display: grid; place-items: center; font-weight: 800; }
+  .tm-top .who b { font-size: 15px; }
+  .tm-top .who span { display: block; font-size: 12px; opacity: .82; }
+  .tm-top .out { margin-inline-start: auto; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.3);
+    border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .tm-wrap { max-width: 980px; margin: 0 auto; padding: 16px 14px 80px; }
+  .tm-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 12px; }
+  .tm-card h2 { font-size: 15px; margin-bottom: 10px; }
+  .tm-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .tm-row:last-child { border-bottom: 0; }
+  .tm-empty { text-align: center; color: var(--muted); padding: 18px 8px; font-size: 13.5px; }
+  .tm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .tm-kpi { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .tm-kpi .n { font-size: 22px; font-weight: 800; color: #0b5e52; }
+  .tm-kpi .l { font-size: 12.5px; font-weight: 700; }
+</style>
+</head>
+<body>
+<header class="tm-top">
+  <div class="mark" aria-hidden="true">م</div>
+  <div class="who"><b id="tmName">—</b><span id="tmMeta">فريقي</span></div>
+  <button class="out" id="logoutBtn" type="button">خروج</button>
+</header>
+<div class="tm-wrap">
+  <div class="tm-kpis" id="kpis"></div>
+  <div class="tm-card"><h2>موافقات إجازات مستنية مني</h2><div id="leaves"></div></div>
+  <div class="tm-card"><h2>طلبات الفريق</h2><div id="requests"></div></div>
+  <div class="tm-card"><h2>فريقي</h2><div id="team"></div></div>
+</div>
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.MASAR_CONFIG || {};
+  var API = CFG.webAppUrl || "";
+  var KEY = "masar.session.v1";
+  var $ = function (id) { return document.getElementById(id); };
+  var LEAVE_TYPE = { annual: "سنوية", sick: "مرضية", unpaid: "بدون أجر", maternity: "أمومة", emergency: "عارضة" };
+
+  function esc(v) {
+    return String(v === undefined || v === null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function fmtDate(v) {
+    if (!v) return "—";
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return String(v).slice(0, 10);
+    var m = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    return d.getDate() + " " + m[d.getMonth()] + " " + d.getFullYear();
+  }
+  function session() {
+    try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; }
+  }
+  function api(payload) {
+    if (!API) return Promise.reject(new Error("الإعدادات مش مظبوطة."));
+    return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json(); });
+  }
+
+  function render(d) {
+    var pending = d.pendingLeaves || [];
+    var reqs = d.pendingRequests || [];
+    $("kpis").innerHTML =
+      '<div class="tm-kpi"><div class="n">' + (d.team || []).length + '</div><div class="l">أعضاء الفريق</div></div>' +
+      '<div class="tm-kpi"><div class="n">' + pending.length + '</div><div class="l">إجازات مستنية موافقتي</div></div>' +
+      '<div class="tm-kpi"><div class="n">' + reqs.length + '</div><div class="l">طلبات مفتوحة</div></div>';
+
+    $("leaves").innerHTML = pending.length ? pending.map(function (l) {
+      return '<div class="tm-row"><div><b>' + esc(l.employeeName || "") + "</b>" +
+        '<div class="small muted">' + esc(LEAVE_TYPE[l.type] || l.type) + " · " + esc(fmtDate(l.fromDate)) + " ← " + esc(fmtDate(l.toDate)) + " · " + esc(l.days) + " يوم</div></div>" +
+        '<div style="display:flex;gap:6px"><button class="btn small primary" data-decide="approved" data-id="' + esc(l.id) + '">موافقة</button>' +
+        '<button class="btn small danger" data-decide="rejected" data-id="' + esc(l.id) + '">رفض</button></div></div>';
+    }).join("") : '<div class="tm-empty">مفيش إجازات مستنية منك.</div>';
+
+    $("requests").innerHTML = reqs.length ? reqs.map(function (r) {
+      return '<div class="tm-row"><div><b>' + esc(r.subject) + "</b>" +
+        '<div class="small muted">' + esc(r.employeeName || "") + " · " + esc(fmtDate(r.createdAt)) + "</div></div>" +
+        '<span class="badge warn">' + esc(r.status === "in_progress" ? "شغال عليه" : "مفتوح") + "</span></div>";
+    }).join("") : '<div class="tm-empty">مفيش طلبات مفتوحة للفريق.</div>';
+
+    $("team").innerHTML = (d.team || []).length ? d.team.map(function (e) {
+      return '<div class="tm-row"><div><b>' + esc(e.name) + '</b><div class="small muted">' +
+        esc(e.jobTitle || "") + " · " + esc(e.code || "") + "</div></div></div>";
+    }).join("") : '<div class="tm-empty">مفيش أعضاء في الفريق.</div>';
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-decide]"), function (b) {
+      b.addEventListener("click", function () { decide(b.getAttribute("data-id"), b.getAttribute("data-decide"), b); });
+    });
+  }
+
+  function decide(id, decision, btn) {
+    var s = session();
+    if (!s) return;
+    btn.disabled = true;
+    api({ action: "decideLeave", token: s.token, id: id, decision: decision, level: "manager" }).then(function (res) {
+      btn.disabled = false;
+      if (!res || !res.ok) { alert((res && res.error) || "تعذّر تنفيذ القرار"); return; }
+      load();
+    }).catch(function (e) { btn.disabled = false; alert(e.message || "تعذّر الاتصال"); });
+  }
+
+  function load() {
+    var s = session();
+    if (!s || !s.token) { location.href = "login.html"; return; }
+    api({ action: "teamData", token: s.token }).then(function (res) {
+      if (!res || !res.ok) {
+        document.querySelector(".tm-wrap").innerHTML = '<div class="tm-card"><h2>تعذّر فتح بيانات الفريق</h2><p class="small muted">' +
+          esc((res && res.error) || "سجّل دخول تاني.") + '</p><p><a class="btn small" href="login.html">تسجيل الدخول</a></p></div>';
+        return;
+      }
+      $("tmName").textContent = (res.user && res.user.name) || "—";
+      $("tmMeta").textContent = "مدير — " + ((res.team || []).length) + " عضو";
+      render(res);
+    }).catch(function (e) {
+      document.querySelector(".tm-wrap").innerHTML = '<div class="tm-card"><h2>مشكلة في الاتصال</h2><p class="small muted">' + esc(e.message || "") + "</p></div>";
+    });
+  }
+
+  $("logoutBtn").addEventListener("click", function () {
+    try { sessionStorage.removeItem(KEY); } catch (e) {}
+    location.href = "login.html";
+  });
+  load();
+})();
+</script>
+</body>
+</html>
