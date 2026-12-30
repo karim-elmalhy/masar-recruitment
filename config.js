@@ -9,6 +9,6 @@
    ===================================================================== */
 window.MASAR_CONFIG = {
   companyName: "مسار – منصة التوظيف",
-  webAppUrl: "",
+  webAppUrl: "https://script.google.com/macros/s/AKfycbxENxbhCvUb7ljUlcElvybK91OkPK1W_lytGkuXjZc02CGoKONPtJKv8HESalkCtoZ6YQ/exec",
   demoPin: "1234"
 };
