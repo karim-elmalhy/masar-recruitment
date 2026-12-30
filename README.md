@@ -17,11 +17,12 @@
 | `dashboard.html` | اللوحة الجديدة (شل واحد + سايدبار) |
 | `assets/masar.css` + `assets/masar.js` | تصميم ومنطق صفحة المتقدمين |
 | `assets/dashboard.css` | تصميم اللوحة |
-| `assets/dash-core.js` | الشل، التنقل، الدخول، تحميل البيانات |
+| `assets/dash-core-v2.js` | الشل، التنقل، الدخول، تحميل البيانات |
 | `assets/dash-views.js` | شاشات التوظيف (مرشحين/وظائف/عروض/مقابلات) |
 | `assets/dash-file.js` | ملف المرشح |
-| `assets/dash-hr-v3.js` | شاشات HR (نظرة عامة، موظفين، ملف موظف، حضور، إجازات، رواتب، تقييم، طلبات، تقارير، إعدادات) |
-| `apps-script/Code.hr.gs` | **الباك-إند الكامل** (نسختك + جداول HR). تركيب مرة واحدة، التفاصيل تحت |
+| `assets/dash-hr-v4.js` | شاشات HR (نظرة عامة، موظفين، ملف موظف + أهداف، حضور، إجازات بمسارين، رواتب + كشف راتب للطباعة، تقييم + تقييم ذاتي، طلبات، تقارير، إعدادات) |
+| `self-review.html` | صفحة التقييم الذاتي للموظف (لينك بتوكن، مش محتاجة دخول) |
+| `apps-script/Code.hr.gs` | **الباك-إند الكامل** (نسختك + جداول HR + الأهداف + التقييم الذاتي + مسار الإجازات) — schemaVersion 5. تركيب مرة واحدة، التفاصيل تحت |
 | `config.js` / `apps-script/Code.gs` | **ما تلمسهوش** |
 
 ## وحدات النظام — كل واحدة بتقرا منين
@@ -31,11 +32,11 @@
 | نظرة عامة | `hrData` + `adminData` | **شغالة على التخزين** |
 | الموظفين (بحث/فلتر إدارة/فلتر حالة + ملف موظف) | جدول `Employees` | **شغالة على التخزين** |
 | الحضور والانصراف (يوم بيوم + تسجيل حالة) | جدول `Attendance` | **شغالة على التخزين** |
-| الإجازات (طلب/موافقة/رفض) | جدول `Leaves` | **شغالة على التخزين** |
+| الإجازات (طلب ← موافقة المدير ← اعتماد HR، بسجل كامل) | جدول `Leaves` | **شغالة على التخزين** |
 | الإعدادات (الإدارات + حالة النظام) | جدول `Departments` | **شغالة على التخزين** |
 | المرشحين / الوظائف / العروض / المقابلات / ملف المرشح | `adminData` + `saveCandidate` / `saveJob` | **شغالة زي الأول** |
-| الرواتب (دورة شهرية، خصم غياب، اعتماد، صرف، CSV) | جدول `Payroll` | **شغالة على التخزين** |
-| التقييم والأداء (5 بنود، درجة من 5، تقدير، مسودة/نهائي) | جدول `Reviews` | **شغالة على التخزين** |
+| الرواتب (دورة شهرية، خصم غياب، اعتماد، صرف، CSV، **كشف راتب قابل للطباعة**) | جدول `Payroll` | **شغالة على التخزين** |
+| التقييم والأداء (5 بنود، درجة من 5، تقدير، مسودة/نهائي، **تقييم ذاتي بلينك للموظف**) | جدول `Reviews` | **شغالة على التخزين** |
 | الطلبات والشكاوى (طلب/شكوى، أولوية، حالة، رد) | جدول `Requests` | **شغالة على التخزين** |
 | التقارير (توزيع الإدارات، الحضور، تكلفة الرواتب، تصدير) | محسوبة من نفس البيانات | **شغالة** |
 
@@ -60,6 +61,9 @@
 - **Employees**: `id, code, name, phone, email, nationalId, birthDate, gender, address, department, jobTitle, grade, managerId, hireDate, contractType, contractEnd, contractStatus, basicSalary, allowances, insuranceNo, status, documents, notes, createdAt, updatedAt`
 - **Attendance**: `id, employeeId, date, status, checkIn, checkOut, minutesLate, note, createdAt, updatedAt` — `status` واحد من: `present / late / absent / leave / holiday / remote`.
 - **Leaves**: `id, employeeId, type, fromDate, toDate, days, reason, status, decidedBy, decidedAt, note, createdAt` — `type`: `annual / sick / unpaid / maternity / emergency`، و`status`: `pending / approved / rejected`.
+- **Objectives**: `id, employeeId, employeeName, title, description, measure, target, weight, progress, dueDate, status, createdAt, updatedAt` — `status`: `not_started / in_progress / done / at_risk`.
+- **Reviews** فيها كمان: `selfToken, selfScore*, selfTotal, selfNote, selfSubmittedAt` (التقييم الذاتي).
+- **Leaves** فيها كمان: `managerStatus, managerBy, managerAt, hrStatus, hrBy, hrAt, history` (مسار الموافقة).
 - **Payroll**: `id, month, employeeId, employeeName, basic, allowances, overtime, bonus, absenceDeduction, insurance, tax, otherDeductions, net, status, note, createdAt, updatedAt` — `status`: `draft / approved / paid`.
 - **Reviews** و**Requests**: جداولهم جاهزة في `Code.hr.gs` (v4) وشاشاتهم جاية في المرحلة الثانية.
 - **Settings**: `key, value` (للمرحلة الثانية).
@@ -76,4 +80,4 @@
 
 ## اللي لسه جاي (المرحلة الثانية)
 
-الوحدات الثمانية كلها شغالة على التخزين دلوقتي. الباقي في المرحلة الجاية: أهداف SMART، تقييم ذاتي من الموظف، ومسارات موافقة متعددة المستويات.
+الوحدات الثمانية كلها شغالة على التخزين، وكمان: أهداف SMART لكل موظف، تقييم ذاتي بلينك للموظف، مسار موافقة إجازات على مستويين، وكشف راتب جاهز للطباعة.
