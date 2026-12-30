@@ -319,13 +319,180 @@
   };
 
   /* ---------------- المرحلة الثانية ---------------- */
+  /* ---------------- الرواتب ---------------- */
+  function payMonth() {
+    if (!S.payMonth) S.payMonth = today().slice(0, 7);
+    return S.payMonth;
+  }
+  function payLines(month) {
+    return (S.hr.payroll || []).filter(function (l) { return String(l.month) === month; });
+  }
+  function monthLabel(m) {
+    var names = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    return names[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4);
+  }
+  var PAY_STATUS = { draft: "مسودة", approved: "معتمدة", paid: "مصروفة" };
+
   VIEWS.payroll = function () {
-    return stageTwo("الرواتب", [
-      "دورة رواتب شهرية: أساسي + بدلات − خصومات − تأمينات",
-      "ربط الحضور والإجازات غير المدفوعة بالخصومات",
-      "كشف راتب قابل للطباعة لكل موظف وتصدير CSV",
-      "اعتماد الدورة وقفلها قبل الصرف"
-    ]);
+    var month = payMonth();
+    var lines = payLines(month);
+    var emps = activeEmployees();
+    var missing = emps.filter(function (e) {
+      return !lines.some(function (l) { return l.employeeId === e.id; });
+    });
+    var totals = { basic: 0, allowances: 0, overtime: 0, bonus: 0, absenceDeduction: 0, insurance: 0, tax: 0, otherDeductions: 0, net: 0 };
+    lines.forEach(function (l) {
+      Object.keys(totals).forEach(function (k) { totals[k] += num(l[k]); });
+    });
+    var anyPaid = lines.some(function (l) { return l.status === "paid"; });
+
+    var rows = lines.map(function (l) {
+      var e = empById(l.employeeId);
+      return '<tr data-act="pay-edit" data-id="' + esc(l.id) + '">' +
+        '<td><div class="truncate" style="font-weight:700">' + esc(l.employeeName || (e ? e.name : "—")) + "</div>" +
+          '<div class="cell-sub">' + esc(e ? (e.code || "") : "") + "</div></td>" +
+        "<td>" + esc(money(l.basic)) + "</td><td>" + esc(money(l.allowances)) + "</td>" +
+        "<td>" + esc(money(l.overtime)) + "</td><td>" + esc(money(l.absenceDeduction)) + "</td>" +
+        "<td>" + esc(money(l.insurance)) + "</td><td>" + esc(money(l.tax)) + "</td>" +
+        '<td style="font-weight:700">' + esc(money(l.net)) + "</td>" +
+        '<td><span class="badge ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' +
+          esc(PAY_STATUS[l.status] || l.status) + "</span></td></tr>";
+    }).join("");
+
+    var cards = lines.map(function (l) {
+      var e = empById(l.employeeId);
+      return '<div class="mobile-card" data-act="pay-edit" data-id="' + esc(l.id) + '">' +
+        '<div class="mc-top"><div class="mc-name truncate">' + esc(l.employeeName || (e ? e.name : "—")) + '</div><span class="spacer"></span>' +
+        '<span class="badge ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[l.status] || l.status) + "</span></div>" +
+        '<div class="cell-sub">الصافي: ' + esc(money(l.net)) + "</div>" +
+        '<div class="mc-meta"><span>أساسي ' + esc(money(l.basic)) + "</span><span>بدلات " + esc(money(l.allowances)) + "</span></div></div>";
+    }).join("");
+
+    var toolbar = '<div class="card"><div class="toolbar">' +
+      '<div class="field"><label for="payMonth">الشهر</label><input class="input" id="payMonth" type="month" value="' + esc(month) + '"></div>' +
+      '<div class="field grow" style="align-self:end"><span class="small muted">' + lines.length + " سطر · " + missing.length + " موظف لسه ملهمش سطر</span></div>" +
+      '<div class="field" style="align-self:end"><button class="btn small primary" data-act="pay-generate" type="button">توليد سطور الناقصين</button></div>' +
+      "</div>" +
+      '<div class="result-line" style="margin-top:12px"><span>' + esc(monthLabel(month)) + " · إجمالي الصافي: " + esc(money(totals.net)) + "</span>" +
+      '<span class="spacer"></span>' +
+      '<button class="btn small" data-act="pay-csv" type="button">تصدير CSV</button>' +
+      '<button class="btn small' + (anyPaid ? "" : " primary") + '" data-act="pay-approve" data-id="approved" type="button"' + (anyPaid ? " disabled" : "") + ">اعتماد الدورة</button>" +
+      '<button class="btn small" data-act="pay-approve" data-id="paid" type="button"' + (lines.length ? "" : " disabled") + ">تسجيل الصرف</button>" +
+      "</div></div>";
+
+    return {
+      title: "الرواتب",
+      crumb: monthLabel(month),
+      html: hrGuard() + toolbar +
+        (lines.length
+          ? '<div class="table-wrap" style="margin-top:14px"><table class="data"><thead><tr>' +
+              "<th>الموظف</th><th>الأساسي</th><th>بدلات</th><th>إضافي</th><th>خصم غياب</th><th>تأمينات</th><th>ضرايب</th><th>الصافي</th><th>الحالة</th>" +
+            "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+            '<div class="mobile-cards" style="margin-top:14px">' + cards + "</div>"
+          : '<div class="empty" style="margin-top:14px"><strong>مفيش دورة رواتب للشهر ده</strong>اضغط «توليد سطور الناقصين» عشان تبدأ من رواتب الموظفين المسجلة.</div>'),
+      after: function () {
+        var m = document.getElementById("payMonth");
+        if (m) m.addEventListener("change", function () { S.payMonth = m.value; D.render(); });
+      }
+    };
+  };
+
+  /* توليد سطور الشهر من ملفات الموظفين + خصم الغياب من الحضور */
+  A["pay-generate"] = function () {
+    var month = payMonth();
+    var lines = payLines(month);
+    var emps = activeEmployees().filter(function (e) {
+      return !lines.some(function (l) { return l.employeeId === e.id; });
+    });
+    if (!emps.length) { D.toast("كل الموظفين ليهم سطور في الشهر ده"); return; }
+    var absences = {};
+    (S.hr.attendance || []).forEach(function (r) {
+      if (String(r.date).indexOf(month) !== 0) return;
+      if (r.status === "absent") absences[r.employeeId] = (absences[r.employeeId] || 0) + 1;
+    });
+    var jobs = emps.map(function (e) {
+      var basic = num(e.basicSalary);
+      var dayRate = basic ? basic / 30 : 0;
+      var absent = absences[e.id] || 0;
+      return D.api({
+        action: "savePayroll", pin: S.pin,
+        line: {
+          month: month, employeeId: e.id, employeeName: e.name,
+          basic: basic, allowances: num(e.allowances), overtime: 0, bonus: 0,
+          absenceDeduction: Math.round(dayRate * absent), insurance: 0, tax: 0, otherDeductions: 0,
+          status: "draft", note: absent ? absent + " يوم غياب" : ""
+        }
+      });
+    });
+    Promise.all(jobs).then(function () {
+      D.toast("اتولّد " + emps.length + " سطر راتب");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (err) { D.toast(err.message || "تعذّر توليد الدورة", true); });
+  };
+
+  A["pay-approve"] = function (status) {
+    var month = payMonth();
+    var label = status === "paid" ? "تسجيل صرف" : "اعتماد";
+    if (!window.confirm(label + " دورة " + monthLabel(month) + "؟")) return;
+    D.api({ action: "approvePayroll", pin: S.pin, month: month, status: status }).then(function () {
+      D.toast("اتعمل " + label + " للدورة");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (err) { D.toast(err.message || "تعذّر تحديث الدورة", true); });
+  };
+
+  A["pay-edit"] = function (id) {
+    var l = (S.hr.payroll || []).filter(function (x) { return x.id === id; })[0];
+    if (!l) return;
+    function f(label, k, val) {
+      return '<div class="field"><label for="p_' + k + '">' + label + "</label>" +
+        '<input class="input" id="p_' + k + '" type="number" min="0" step="50" value="' + esc(val || 0) + '"></div>';
+    }
+    D.modal("<h2>" + esc(l.employeeName || "سطر راتب") + "</h2>" +
+      '<p class="small muted" style="margin-bottom:10px">' + esc(monthLabel(String(l.month))) + " · الحالة: " + esc(PAY_STATUS[l.status] || l.status) + "</p>" +
+      '<div class="grid two">' + f("الأساسي", "basic", l.basic) + f("البدلات", "allowances", l.allowances) +
+        f("إضافي", "overtime", l.overtime) + f("مكافأة", "bonus", l.bonus) +
+        f("خصم غياب", "absenceDeduction", l.absenceDeduction) + f("تأمينات", "insurance", l.insurance) +
+        f("ضرايب", "tax", l.tax) + f("خصومات أخرى", "otherDeductions", l.otherDeductions) + "</div>" +
+      '<div class="field" style="margin-top:10px"><label for="p_note">ملاحظة</label><input class="input" id="p_note" value="' + esc(l.note || "") + '"></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-payroll" data-id="' + esc(l.id) + '">حفظ</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+
+  A["save-payroll"] = function (id) {
+    var l = (S.hr.payroll || []).filter(function (x) { return x.id === id; })[0];
+    if (!l) return;
+    function v(k) { var el = document.getElementById("p_" + k); return el ? num(el.value) : 0; }
+    var line = {
+      id: id, month: l.month, employeeId: l.employeeId, employeeName: l.employeeName,
+      basic: v("basic"), allowances: v("allowances"), overtime: v("overtime"), bonus: v("bonus"),
+      absenceDeduction: v("absenceDeduction"), insurance: v("insurance"), tax: v("tax"),
+      otherDeductions: v("otherDeductions"), status: l.status,
+      note: (document.getElementById("p_note") || {}).value || ""
+    };
+    D.api({ action: "savePayroll", pin: S.pin, line: line }).then(function () {
+      D.closeModal(); D.toast("اتحفظ سطر الراتب");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (err) { D.toast(err.message || "تعذّر الحفظ", true); });
+  };
+
+  A["pay-csv"] = function () {
+    var month = payMonth();
+    var lines = payLines(month);
+    if (!lines.length) { D.toast("مفيش سطور للتصدير", true); return; }
+    var head = ["الموظف", "الأساسي", "البدلات", "إضافي", "مكافأة", "خصم غياب", "تأمينات", "ضرايب", "خصومات أخرى", "الصافي", "الحالة"];
+    var rows = lines.map(function (l) {
+      return [l.employeeName || "", l.basic, l.allowances, l.overtime, l.bonus,
+        l.absenceDeduction, l.insurance, l.tax, l.otherDeductions, l.net, PAY_STATUS[l.status] || l.status];
+    });
+    var csv = "\uFEFF" + [head].concat(rows).map(function (r) {
+      return r.map(function (v) { return '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
+    }).join("\n");
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "masar-payroll-" + month + ".csv";
+    a.click();
+    D.toast("اتصدّر كشف الرواتب");
   };
   VIEWS.performance = function () {
     return stageTwo("التقييم والأداء", [
