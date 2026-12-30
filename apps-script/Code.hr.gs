@@ -25,13 +25,18 @@ var SHEETS = {
     'department','jobTitle','grade','managerId','hireDate','contractType','contractEnd','contractStatus',
     'basicSalary','allowances','insuranceNo','status','documents','notes','createdAt','updatedAt'],
   Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
-  Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt'],
+  Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt',
+    'managerStatus','managerBy','managerAt','hrStatus','hrBy','hrAt','history'],
   Settings: ['key','value'],
   /* ===== المرحلة الثانية ===== */
   Payroll: ['id','month','employeeId','employeeName','basic','allowances','overtime','bonus',
     'absenceDeduction','insurance','tax','otherDeductions','net','status','note','createdAt','updatedAt'],
   Reviews: ['id','employeeId','employeeName','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
-    'scoreInitiative','scoreDiscipline','total','rating','strengths','improvements','status','reviewer','createdAt','updatedAt'],
+    'scoreInitiative','scoreDiscipline','total','rating','strengths','improvements','status','reviewer','createdAt','updatedAt',
+    'selfToken','selfScoreWork','selfScoreQuality','selfScoreTeamwork','selfScoreInitiative','selfScoreDiscipline',
+    'selfTotal','selfNote','selfSubmittedAt'],
+  Objectives: ['id','employeeId','employeeName','title','description','measure','target','weight','progress',
+    'dueDate','status','createdAt','updatedAt'],
   Requests: ['id','employeeId','employeeName','type','subject','details','status','priority',
     'assignedTo','response','createdAt','updatedAt']
 };
@@ -70,7 +75,11 @@ function doPost(e) {
       case 'saveDepartment':  requirePin_(body.pin); return json_({ ok: true, department: saveDepartment_(body.department || {}) });
       case 'deleteDepartment':requirePin_(body.pin); if (!deleteRow_('Departments', body.id)) throw new Error('الإدارة غير موجودة'); return json_({ ok: true });
       case 'saveAttendance':  requirePin_(body.pin); return json_({ ok: true, record: saveAttendance_(body.record || {}) });
-      case 'saveLeave':       requirePin_(body.pin); return json_({ ok: true, leave: saveLeave_(body.leave || {}, body.decision || '') });
+      case 'saveLeave':       requirePin_(body.pin); return json_({ ok: true, leave: saveLeave_(body.leave || {}, body.decision || '', body.level || 'hr') });
+      case 'publicReview':    return json_(publicReview_(body.token || ''));
+      case 'submitSelfReview':return json_(submitSelfReview_(body.token || '', body.scores || {}, body.note || ''));
+      case 'saveObjective':   requirePin_(body.pin); return json_({ ok: true, objective: saveObjective_(body.objective || {}) });
+      case 'deleteObjective': requirePin_(body.pin); if (!deleteRow_('Objectives', body.id)) throw new Error('الهدف غير موجود'); return json_({ ok: true });
       case 'deleteLeave':     requirePin_(body.pin); if (!deleteRow_('Leaves', body.id)) throw new Error('طلب الإجازة غير موجود'); return json_({ ok: true });
       case 'savePayroll':     requirePin_(body.pin); return json_({ ok: true, line: savePayroll_(body.line || {}) });
       case 'deletePayroll':   requirePin_(body.pin); if (!deleteRow_('Payroll', body.id)) throw new Error('سطر الراتب غير موجود'); return json_({ ok: true });
@@ -426,7 +435,7 @@ function json_(obj) {
    ===================================================================== */
 function hrData_() {
   return {
-    ok: true, schemaVersion: 4,
+    ok: true, schemaVersion: 5,
     employees: readAll_('Employees'),
     departments: readAll_('Departments'),
     attendance: readAll_('Attendance'),
@@ -434,11 +443,12 @@ function hrData_() {
     payroll: readAll_('Payroll'),
     reviews: readAll_('Reviews'),
     requests: readAll_('Requests'),
+    objectives: readAll_('Objectives'),
     settings: readAll_('Settings'),
     jobs: readAll_('Jobs'),
     candidates: readAll_('Candidates'),
     logs: readAll_('Logs'),
-    capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true }
+    capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true }
   };
 }
 
@@ -507,17 +517,36 @@ function saveAttendance_(record) {
   return rec;
 }
 
-function saveLeave_(leave, decision) {
+function saveLeave_(leave, decision, level) {
   var rec = merge_({}, leave);
   if (rec.id) {
     var current = findRow_('Leaves', rec.id);
     if (!current) throw new Error('طلب الإجازة غير موجود');
     rec = merge_(current, leave);
+    rec.history = parseHistory_(current.history);
     if (decision) {
       if (['approved', 'rejected'].indexOf(decision) < 0) throw new Error('قرار غير صحيح');
-      rec.status = decision;
-      rec.decidedAt = new Date().toISOString();
-      rec.decidedBy = leave.decidedBy || 'HR';
+      var lvl = (level === 'manager') ? 'manager' : 'hr';
+      var now = new Date().toISOString();
+      if (lvl === 'manager') {
+        rec.managerStatus = decision;
+        rec.managerBy = leave.decidedBy || 'المدير المباشر';
+        rec.managerAt = now;
+      } else {
+        /* اعتماد HR من غير مرور المدير: بنسجّل إنه اتخطى عشان المسار يفضل واضح */
+        if (!rec.managerStatus) {
+          rec.managerStatus = 'approved';
+          rec.managerBy = 'تخطّى المدير';
+          rec.managerAt = now;
+        }
+        rec.hrStatus = decision;
+        rec.hrBy = leave.decidedBy || 'HR';
+        rec.hrAt = now;
+      }
+      rec.history.push({ level: lvl, status: decision, by: (lvl === 'manager' ? rec.managerBy : rec.hrBy), at: now });
+      rec.status = leaveOverall_(rec);
+      rec.decidedAt = rec.hrAt || rec.managerAt || now;
+      rec.decidedBy = (rec.status === 'approved' ? (rec.hrBy || rec.managerBy) : (rec.managerStatus === 'rejected' ? rec.managerBy : rec.hrBy));
     }
     updateRow_('Leaves', rec);
     return rec;
@@ -527,11 +556,96 @@ function saveLeave_(leave, decision) {
   var from = new Date(rec.fromDate), to = new Date(rec.toDate);
   if (isNaN(from.getTime()) || isNaN(to.getTime()) || to < from) throw new Error('تواريخ الإجازة غير صحيحة');
   rec.days = rec.days || Math.round((to - from) / 86400000) + 1;
-  rec.status = rec.status || 'pending';
+  rec.status = 'pending';
+  rec.managerStatus = 'pending';
+  rec.hrStatus = 'pending';
+  rec.history = [{ level: 'request', status: 'pending', by: 'الموظف', at: new Date().toISOString() }];
   rec.id = uid_();
   rec.createdAt = new Date().toISOString();
   appendRow_('Leaves', rec);
   return rec;
+}
+
+function parseHistory_(v) {
+  if (!v) return [];
+  if (typeof v === 'object') return v;
+  try { var a = JSON.parse(String(v)); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+
+/* الحالة النهائية: أي رفض بيقفل الطلب، والموافقة محتاجة المستويين */
+function leaveOverall_(rec) {
+  if (rec.managerStatus === 'rejected' || rec.hrStatus === 'rejected') return 'rejected';
+  if (rec.managerStatus === 'approved' && rec.hrStatus === 'approved') return 'approved';
+  return 'pending';
+}
+
+/* ---------- الأهداف SMART ---------- */
+var OBJ_STATUS = ['not_started', 'in_progress', 'done', 'at_risk'];
+
+function saveObjective_(obj) {
+  if (!obj.employeeId) throw new Error('الموظف مطلوب');
+  if (!obj.title) throw new Error('عنوان الهدف مطلوب');
+  var rec = merge_({}, obj);
+  rec.weight = numOr0_(rec.weight === '' || rec.weight === undefined ? 0 : rec.weight);
+  rec.progress = numOr0_(rec.progress === '' || rec.progress === undefined ? 0 : rec.progress);
+  if (rec.weight < 0 || rec.weight > 100) throw new Error('الوزن لازم يكون بين 0 و100');
+  if (rec.progress < 0 || rec.progress > 100) throw new Error('نسبة الإنجاز لازم تكون بين 0 و100');
+  rec.status = rec.status || 'not_started';
+  if (OBJ_STATUS.indexOf(rec.status) < 0) throw new Error('حالة هدف غير صحيحة');
+  rec.updatedAt = new Date().toISOString();
+  if (rec.id) {
+    var current = findRow_('Objectives', rec.id);
+    if (!current) throw new Error('الهدف غير موجود');
+    rec = merge_(current, obj);
+    rec.updatedAt = new Date().toISOString();
+    updateRow_('Objectives', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Objectives', rec);
+  }
+  return rec;
+}
+
+/* ---------- التقييم الذاتي ---------- */
+function publicReview_(token) {
+  if (!token) return { ok: false, error: 'الرابط غير صحيح' };
+  var rv = readAll_('Reviews').filter(function (r) { return String(r.selfToken) === String(token); })[0];
+  if (!rv) return { ok: false, error: 'الرابط غير صحيح أو انتهى' };
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(rv.employeeId); })[0];
+  return {
+    ok: true,
+    employeeName: rv.employeeName || (emp ? emp.name : ''),
+    jobTitle: emp ? (emp.jobTitle || '') : '',
+    period: rv.period,
+    cycle: rv.cycle,
+    submitted: !!rv.selfSubmittedAt,
+    scores: {
+      scoreWork: rv.selfScoreWork, scoreQuality: rv.selfScoreQuality, scoreTeamwork: rv.selfScoreTeamwork,
+      scoreInitiative: rv.selfScoreInitiative, scoreDiscipline: rv.selfScoreDiscipline
+    },
+    note: rv.selfNote || ''
+  };
+}
+
+function submitSelfReview_(token, scores, note) {
+  if (!token) return { ok: false, error: 'الرابط غير صحيح' };
+  var rv = readAll_('Reviews').filter(function (r) { return String(r.selfToken) === String(token); })[0];
+  if (!rv) return { ok: false, error: 'الرابط غير صحيح أو انتهى' };
+  if (rv.selfSubmittedAt) return { ok: false, error: 'التقييم الذاتي اتسلّم بالفعل' };
+  var keys = ['scoreWork', 'scoreQuality', 'scoreTeamwork', 'scoreInitiative', 'scoreDiscipline'];
+  var sum = 0;
+  keys.forEach(function (k) {
+    var v = Number(scores[k]);
+    if (isNaN(v) || v < 0 || v > 5) throw new Error('كل بند لازم يكون من 0 لـ 5');
+    sum += v;
+    rv['self' + k.charAt(0).toUpperCase() + k.slice(1)] = v;
+  });
+  rv.selfTotal = Math.round((sum / keys.length) * 100) / 100;
+  rv.selfNote = String(note || '').slice(0, 2000);
+  rv.selfSubmittedAt = new Date().toISOString();
+  updateRow_('Reviews', rv);
+  return { ok: true, total: rv.selfTotal };
 }
 
 /* =====================================================================
@@ -605,6 +719,7 @@ function saveReview_(review) {
   rec.rating = rec.total >= 4.5 ? 'ممتاز' : rec.total >= 3.5 ? 'جيد جدًا' : rec.total >= 2.5 ? 'جيد' : 'محتاج تحسين';
   rec.status = rec.status === 'final' ? 'final' : 'draft';
   rec.updatedAt = new Date().toISOString();
+  rec.selfToken = rec.selfToken || (uid_() + uid_());
   if (rec.id) {
     var current = findRow_('Reviews', rec.id);
     if (!current) throw new Error('التقييم غير موجود');
