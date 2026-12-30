@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>بوابة الموظف — مسار</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b5e52'/%3E%3Ctext x='16' y='23' font-size='19' font-family='Tahoma' font-weight='bold' fill='%23fff' text-anchor='middle'%3Eم%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/dashboard.css">
+<style>
+  body { background: #f4f7f6; }
+  .me-top { background: #0b5e52; color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px;
+    border-radius: 0 0 18px 18px; }
+  .me-top .mark { width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.16);
+    display: grid; place-items: center; font-weight: 800; }
+  .me-top .who { line-height: 1.3; }
+  .me-top .who b { font-size: 15px; }
+  .me-top .who span { display: block; font-size: 12px; opacity: .82; }
+  .me-top .out { margin-inline-start: auto; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.3);
+    border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .me-wrap { max-width: 980px; margin: 0 auto; padding: 16px 14px 90px; }
+  .me-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 6px; }
+  .me-tabs button { flex: none; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px;
+    padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; min-height: 40px; }
+  .me-tabs button[aria-selected="true"] { background: #0b5e52; color: #fff; border-color: #0b5e52; }
+  .me-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 12px; }
+  .me-card h2 { font-size: 15px; margin-bottom: 10px; }
+  .me-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .me-kpi { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .me-kpi .n { font-size: 22px; font-weight: 800; color: #0b5e52; }
+  .me-kpi .l { font-size: 12.5px; font-weight: 700; }
+  .me-kpi .h { font-size: 11.5px; color: var(--muted); }
+  .me-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .me-row:last-child { border-bottom: 0; }
+  .me-empty { text-align: center; color: var(--muted); font-size: 13.5px; padding: 18px 8px; }
+  .me-badge { border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; }
+  .me-badge.ok { background: #e6f4f0; color: #0b5e52; }
+  .me-badge.warn { background: #fdf1dc; color: #8a5a00; }
+  .me-badge.bad { background: #fdeaea; color: #a12626; }
+  @media (max-width: 560px) { .me-wrap { padding: 12px 10px 90px; } }
+</style>
+</head>
+<body>
+<header class="me-top">
+  <div class="mark" aria-hidden="true">م</div>
+  <div class="who"><b id="meName">—</b><span id="meMeta">—</span></div>
+  <button class="out" id="logoutBtn" type="button">خروج</button>
+</header>
+
+<div class="me-wrap">
+  <div class="me-tabs" role="tablist" id="tabs"></div>
+  <div id="view"><div class="me-card"><p class="small muted">بيتم التحميل…</p></div></div>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.MASAR_CONFIG || {};
+  var API = CFG.webAppUrl || "";
+  var KEY = "masar.session.v1";
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { data: null, tab: "home" };
+
+  var TABS = [
+    ["home", "الرئيسية"], ["requests", "طلباتي"], ["leaves", "إجازاتي"],
+    ["attendance", "حضوري"], ["payslips", "مرتبي"], ["reviews", "تقييمي"], ["profile", "بياناتي"]
+  ];
+  var LEAVE_TYPE = { annual: "سنوية", sick: "مرضية", unpaid: "بدون أجر", maternity: "أمومة", emergency: "عارضة" };
+  var REQ_STATUS = { open: "مفتوح", in_progress: "شغال عليه", done: "خلص", rejected: "مرفوض" };
+  var LEAVE_STATUS = { pending: "معلقة", approved: "معتمدة", rejected: "مرفوضة" };
+  var ATT_STATUS = { present: "حاضر", late: "متأخر", absent: "غايب", leave: "إجازة", holiday: "عطلة", remote: "عن بُعد" };
+
+  function esc(v) {
+    return String(v === undefined || v === null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function money(v) {
+    var n = Number(v || 0);
+    return n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج.م";
+  }
+  function fmtDate(v) {
+    if (!v) return "—";
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return String(v).slice(0, 10);
+    var months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    return d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear();
+  }
+  function monthLabel(m) {
+    var months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    return months[Number(String(m).slice(5, 7)) - 1] + " " + String(m).slice(0, 4);
+  }
+  function badge(text, kind) { return '<span class="me-badge ' + (kind || "") + '">' + esc(text) + "</span>"; }
+  function session() {
+    try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; }
+  }
+
+  function api(payload) {
+    if (!API) return Promise.reject(new Error("الإعدادات مش مظبوطة."));
+    return fetch(API, {
+      method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); });
+  }
+
+  function renderTabs() {
+    $("tabs").innerHTML = TABS.map(function (t) {
+      return '<button role="tab" type="button" data-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + "</button>";
+    }).join("");
+    Array.prototype.forEach.call($("tabs").querySelectorAll("button"), function (b) {
+      b.addEventListener("click", function () { S.tab = b.getAttribute("data-tab"); render(); });
+    });
+  }
+
+  function viewHome(d) {
+    var e = d.employee || {};
+    var pendingLeaves = (d.leaves || []).filter(function (l) { return l.status === "pending"; }).length;
+    var openReq = (d.requests || []).filter(function (r) { return r.status === "open" || r.status === "in_progress"; }).length;
+    var lastPay = (d.payroll || []).slice().sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); })[0];
+    var pendingSelf = (d.reviews || []).filter(function (r) { return r.selfToken && !r.selfSubmittedAt; });
+    return '<div class="me-kpis">' +
+      '<div class="me-kpi"><div class="n">' + pendingLeaves + '</div><div class="l">طلبات إجازة معلقة</div><div class="h">مستنية قرار</div></div>' +
+      '<div class="me-kpi"><div class="n">' + openReq + '</div><div class="l">طلبات مفتوحة</div><div class="h">مع HR</div></div>' +
+      '<div class="me-kpi"><div class="n">' + (lastPay ? money(lastPay.net) : "—") + '</div><div class="l">آخر صافي راتب</div><div class="h">' + (lastPay ? esc(monthLabel(lastPay.month)) : "لسه مفيش") + '</div></div>' +
+      '<div class="me-kpi"><div class="n">' + (e.hireDate ? fmtDate(e.hireDate) : "—") + '</div><div class="l">تاريخ التعيين</div><div class="h">' + esc(e.jobTitle || "") + '</div></div>' +
+      "</div>" +
+      (pendingSelf.length ? '<div class="me-card"><h2>محتاج منك خطوة</h2>' + pendingSelf.map(function (r) {
+        return '<div class="me-row"><span>تقييم ذاتي لفترة ' + esc(r.period) + "</span>" +
+          '<a class="btn small primary" href="self-review.html?t=' + encodeURIComponent(r.selfToken) + '">املا التقييم</a></div>';
+      }).join("") + "</div>" : "") +
+      '<div class="me-card"><h2>آخر طلباتي</h2>' +
+      ((d.requests || []).length ? (d.requests || []).slice(0, 4).map(function (r) {
+        return '<div class="me-row"><span>' + esc(r.subject) + "</span>" + badge(REQ_STATUS[r.status] || r.status, r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "warn") + "</div>";
+      }).join("") : '<div class="me-empty">مفيش طلبات لسه.</div>') + "</div>";
+  }
+
+  function viewRequests(d) {
+    var list = (d.requests || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+    return '<div class="me-card"><h2>طلباتي (' + list.length + ")</h2>" +
+      (list.length ? list.map(function (r) {
+        return '<div class="me-row"><div><b>' + esc(r.subject) + "</b><div class=\"small muted\">" + esc(fmtDate(r.createdAt)) +
+          (r.response ? " · الرد: " + esc(r.response) : "") + "</div></div>" +
+          badge(REQ_STATUS[r.status] || r.status, r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "warn") + "</div>";
+      }).join("") : '<div class="me-empty">مفيش طلبات. اطلب من HR أي خدمة تحتاجها.</div>') + "</div>";
+  }
+
+  function viewLeaves(d) {
+    var list = (d.leaves || []).slice().sort(function (a, b) { return String(b.fromDate).localeCompare(String(a.fromDate)); });
+    var approved = list.filter(function (l) { return l.status === "approved"; })
+      .reduce(function (a, l) { return a + Number(l.days || 0); }, 0);
+    return '<div class="me-kpis">' +
+      '<div class="me-kpi"><div class="n">' + approved + '</div><div class="l">أيام معتمدة</div><div class="h">هذا العام</div></div>' +
+      '<div class="me-kpi"><div class="n">' + list.filter(function (l) { return l.status === "pending"; }).length + '</div><div class="l">معلقة</div><div class="h">مستنية موافقة</div></div>' +
+      "</div>" +
+      '<div class="me-card"><h2>سجل الإجازات</h2>' +
+      (list.length ? list.map(function (l) {
+        return '<div class="me-row"><div><b>' + esc(LEAVE_TYPE[l.type] || l.type) + "</b><div class=\"small muted\">" +
+          esc(fmtDate(l.fromDate)) + " ← " + esc(fmtDate(l.toDate)) + " · " + esc(l.days) + " يوم</div></div>" +
+          badge(LEAVE_STATUS[l.status] || l.status, l.status === "approved" ? "ok" : l.status === "rejected" ? "bad" : "warn") + "</div>";
+      }).join("") : '<div class="me-empty">مفيش إجازات مسجلة.</div>') + "</div>";
+  }
+
+  function viewAttendance(d) {
+    var list = (d.attendance || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    return '<div class="me-card"><h2>حضوري هذا الشهر</h2>' +
+      (list.length ? list.map(function (r) {
+        return '<div class="me-row"><span>' + esc(fmtDate(r.date)) + "</span>" + badge(ATT_STATUS[r.status] || r.status, r.status === "absent" ? "bad" : r.status === "late" ? "warn" : "ok") + "</div>";
+      }).join("") : '<div class="me-empty">مفيش سجلات حضور للشهر ده.</div>') + "</div>";
+  }
+
+  function viewPayslips(d) {
+    var list = (d.payroll || []).slice().sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
+    return '<div class="me-card"><h2>قسائم المرتب</h2>' +
+      (list.length ? list.map(function (l) {
+        return '<div class="me-row"><div><b>' + esc(monthLabel(l.month)) + "</b><div class=\"small muted\">الصافي " + esc(money(l.net)) +
+          " · " + esc(l.status === "paid" ? "مصروف" : l.status === "approved" ? "معتمد" : "مسودة") + "</div></div>" +
+          '<button class="btn small" type="button" data-slip="' + esc(l.id) + '">كشف الراتب</button></div>';
+      }).join("") + '<p class="small muted" style="margin-top:10px">الكشف بيطلع صفحة A4 جاهزة للطباعة أو الحفظ PDF من المتصفح.</p>'
+        : '<div class="me-empty">مفيش قسائم لسه.</div>') + "</div>";
+  }
+
+  function viewReviews(d) {
+    var list = (d.reviews || []).slice().sort(function (a, b) { return String(b.period).localeCompare(String(a.period)); });
+    return '<div class="me-card"><h2>تقييمي</h2>' +
+      (list.length ? list.map(function (r) {
+        var self = r.selfToken ? (r.selfSubmittedAt ? badge("تقييمك الذاتي اتسلّم", "ok")
+          : '<a class="btn small primary" href="self-review.html?t=' + encodeURIComponent(r.selfToken) + '">املا التقييم الذاتي</a>') : "";
+        return '<div class="me-row"><div><b>' + esc(r.period || "") + "</b><div class=\"small muted\">" +
+          (r.total ? "الدرجة " + esc(r.total) + " من 5 · " + esc(r.rating || "") : "لسه تحت المراجعة") + "</div></div>" +
+          (self || "") + "</div>";
+      }).join("") : '<div class="me-empty">مفيش تقييمات لسه.</div>') + "</div>";
+  }
+
+  function viewProfile(d) {
+    var e = d.employee || {};
+    function row(l, v) { return '<div class="me-row"><span class="muted">' + esc(l) + "</span><b>" + esc(v || "—") + "</b></div>"; }
+    return '<div class="me-card"><h2>بياناتي</h2>' +
+      row("الاسم", e.name) + row("الكود", e.code) + row("المسمى", e.jobTitle) +
+      row("الموبايل", e.phone) + row("الإيميل", e.email) + row("تاريخ التعيين", e.hireDate ? fmtDate(e.hireDate) : "") +
+      row("نوع العقد", e.contractType) + row("نهاية العقد", e.contractEnd ? fmtDate(e.contractEnd) : "") +
+      '<p class="small muted" style="margin-top:10px">لتعديل أي بيانات، اطلب من HR — التعديل بيتسجل باسم اللي عمله.</p></div>';
+  }
+
+  function render() {
+    renderTabs();
+    var d = S.data;
+    if (!d) return;
+    var map = { home: viewHome, requests: viewRequests, leaves: viewLeaves, attendance: viewAttendance,
+      payslips: viewPayslips, reviews: viewReviews, profile: viewProfile };
+    $("view").innerHTML = (map[S.tab] || viewHome)(d);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-slip]"), function (b) {
+      b.addEventListener("click", function () { printSlip(b.getAttribute("data-slip")); });
+    });
+  }
+
+  function printSlip(id) {
+    var l = (S.data.payroll || []).filter(function (x) { return String(x.id) === String(id); })[0];
+    var e = S.data.employee || {};
+    if (!l) return;
+    function line(a, b, strong) { return "<tr" + (strong ? " class='strong'" : "") + "><td>" + esc(a) + "</td><td>" + esc(money(b)) + "</td></tr>"; }
+    var brand = String(CFG.companyName || "مسار – منصة التوظيف").split(/\s*[–-]\s*/)[0];
+    var html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>كشف راتب — " +
+      esc(monthLabel(l.month)) + "</title><style>" +
+      "@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f}" +
+      ".head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:18px}" +
+      ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
+      ".meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:13px;margin-bottom:16px}" +
+      ".meta div{display:flex;justify-content:space-between;border-bottom:1px dotted #d8e3e0;padding:4px 0}" +
+      "table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px}" +
+      "th{background:#f1f7f5;text-align:right;padding:8px;border:1px solid #dbe7e4}td{padding:8px;border:1px solid #dbe7e4}" +
+      "tr.strong td{font-weight:800;background:#f8fbfa}" +
+      ".net{display:flex;justify-content:space-between;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-weight:800}" +
+      "</style></head><body>" +
+      "<div class='head'><div style='display:flex;gap:10px;align-items:center'><div class='mark'>م</div><b>" + esc(brand) + "</b></div>" +
+      "<div><b>كشف راتب — " + esc(monthLabel(l.month)) + "</b></div></div>" +
+      "<div class='meta'><div><span>الموظف</span><b>" + esc(e.name || "") + "</b></div>" +
+      "<div><span>الكود</span><b>" + esc(e.code || "") + "</b></div>" +
+      "<div><span>المسمى</span><b>" + esc(e.jobTitle || "") + "</b></div>" +
+      "<div><span>الحالة</span><b>" + esc(l.status === "paid" ? "مصروف" : l.status === "approved" ? "معتمد" : "مسودة") + "</b></div></div>" +
+      "<table><thead><tr><th colspan='2'>المستحقات</th></tr></thead><tbody>" +
+      line("الراتب الأساسي", l.basic) + line("البدلات", l.allowances) +
+      (Number(l.overtime) ? line("ساعات إضافية", l.overtime) : "") + (Number(l.bonus) ? line("مكافأة", l.bonus) : "") +
+      "</tbody></table><table><thead><tr><th colspan='2'>الاستقطاعات</th></tr></thead><tbody>" +
+      line("خصم غياب", l.absenceDeduction) + line("تأمينات", l.insurance) + line("ضرايب", l.tax) + line("خصومات أخرى", l.otherDeductions) +
+      "</tbody></table><div class='net'><span>الصافي</span><span>" + esc(money(l.net)) + "</span></div>" +
+      "<p style='font-size:11.5px;color:#6b7c79;margin-top:16px'>اتصدر من مسار — للاستفسار كلّم الموارد البشرية.</p>" +
+      "</body></html>";
+    var w = window.open("", "_blank");
+    if (!w) return;
+    w.document.open(); w.document.write(html); w.document.close();
+    setTimeout(function () { try { w.print(); } catch (e) {} }, 400);
+  }
+
+  function boot() {
+    var s = session();
+    if (!s || !s.token) { location.href = "login.html"; return; }
+    if (CFG.companyName) {
+      var parts = String(CFG.companyName).split(/\s*[–-]\s*/);
+      document.title = "بوابة الموظف — " + (parts[0] || "مسار");
+    }
+    $("logoutBtn").addEventListener("click", function () {
+      try { sessionStorage.removeItem(KEY); } catch (e) {}
+      location.href = "login.html";
+    });
+    api({ action: "meData", token: s.token }).then(function (res) {
+      if (!res || !res.ok) {
+        $("view").innerHTML = '<div class="me-card"><h2>تعذّر فتح بياناتك</h2><p class="small muted">' +
+          esc((res && res.error) || "حاول تسجيل الدخول تاني.") + '</p><p><a class="btn small" href="login.html">تسجيل الدخول</a></p></div>';
+        return;
+      }
+      S.data = res;
+      $("meName").textContent = (res.employee && res.employee.name) || (res.user && res.user.name) || "—";
+      $("meMeta").textContent = [(res.employee && res.employee.jobTitle), (res.employee && res.employee.code)].filter(Boolean).join(" · ") || "موظف";
+      render();
+    }).catch(function (e) {
+      $("view").innerHTML = '<div class="me-card"><h2>مشكلة في الاتصال</h2><p class="small muted">' + esc(e.message || "") + "</p></div>";
+    });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
