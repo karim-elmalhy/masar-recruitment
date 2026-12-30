@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>لوحة التحكم — مسار</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b5e52'/%3E%3Ctext x='16' y='23' font-size='19' font-family='Tahoma' font-weight='bold' fill='%23fff' text-anchor='middle'%3Eم%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/dashboard.css">
+<style>
+/* شبكة أمان: قواعد الشل اللي لازم تشتغل مهما كان كاش الملفات */
+.nav-group { font-size: 11px; letter-spacing: .04em; opacity: .7; padding: 12px 10px 4px; font-weight: 700; }
+.nav-toggle { display: none; }
+@media (max-width: 900px) {
+  .nav-group { display: none; }
+  .side-brand { flex-wrap: nowrap; }
+  .nav-toggle {
+    display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto;
+    min-height: 38px; padding: 8px 12px; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.12);
+    color: #fff; font: inherit; font-size: 13.5px; font-weight: 700;
+  }
+  .nav-toggle[aria-expanded="true"] { background: #fff; color: var(--brand, #0b5e52); border-color: #fff; }
+  .sidebar .nav { display: none; }
+  .sidebar.nav-open .nav { display: flex; flex-wrap: wrap; }
+  .sidebar.nav-open .nav-btn { flex: 1 1 44%; }
+}
+</style>
+</head>
+<body>
+<a class="sr-only" href="#main">تخطَّ إلى المحتوى</a>
+
+<!-- ===== Login ===== -->
+<div id="loginView" class="login-wrap">
+  <div class="login-card">
+    <div class="login-mark" aria-hidden="true">م</div>
+    <h1 id="loginTitle">دخول فريق الموارد البشرية</h1>
+    <p>اكتب رقم الدخول (PIN) للوصول للوحة.</p>
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="pin">رقم الدخول (PIN)</label>
+        <input class="input" id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••" dir="ltr" required>
+      </div>
+      <div class="error-box" id="loginError" role="alert" hidden></div>
+      <button class="btn primary" type="submit" id="loginBtn" style="width:100%;margin-top:14px;min-height:46px">دخول</button>
+    </form>
+    <div class="hint-box" id="loginHint" hidden></div>
+    <p class="small muted" style="margin-top:16px">متقدم على وظيفة؟ <a href="apply.html">افتح صفحة التقديم</a></p>
+  </div>
+</div>
+
+<!-- ===== App ===== -->
+<div id="appView" hidden>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="side-brand">
+        <div class="side-mark" aria-hidden="true">م</div>
+        <div>
+          <div class="side-name" id="sideName">مسار</div>
+          <div class="side-sub">لوحة التحكم</div>
+        </div>
+        <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="nav">☰ الأقسام</button>
+      </div>
+      <nav class="nav" id="nav" aria-label="أقسام اللوحة"></nav>
+      <div class="side-foot">
+        <button class="side-btn" type="button" id="openApply">صفحة التقديم</button>
+        <button class="side-btn" type="button" id="logoutBtn">خروج</button>
+        <div class="side-note" id="sideNote"></div>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <div class="topbar">
+        <div>
+          <h1 id="pageTitle">نظرة عامة</h1>
+          <div class="crumb" id="pageCrumb"></div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn small" type="button" id="refreshBtn">تحديث</button>
+        </div>
+      </div>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden><div></div></div>
+<div id="modalHost"></div>
+
+<script src="config.js"></script>
+<script src="assets/dash-core.js"></script>
+<script src="assets/dash-views.js"></script>
+<script src="assets/dash-hr.js"></script>
+<script src="assets/dash-file.js"></script>
+</body>
+</html>
