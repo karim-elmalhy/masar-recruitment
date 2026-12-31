@@ -465,8 +465,10 @@ table.data tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 680px) {
   body { font-size: 15.5px; }
   .container { padding-inline: 16px; }
-  .topnav a, .topnav button { font-size: 14px; padding: 8px 7px; }
-  .topnav a[href="#how"] { display: none; }
+  .topnav a, .topnav button { font-size: 13.5px; padding: 8px 6px; }
+  /* نفس وجهات التنقل على كل عرض — الأزرار بتصغر مش بتختفي */
+  .topnav { gap: 2px; flex-wrap: nowrap; }
+  .topnav a { white-space: nowrap; }
   .brand-name { font-size: 16px; }
   .hero h1 { margin-top: 14px; }
   .hero-stats { gap: 18px; }

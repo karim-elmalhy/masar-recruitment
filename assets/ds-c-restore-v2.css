@@ -61,3 +61,20 @@ html:root { --muted: #5b6470; }
   border-bottom: 0; border-inline: 0; border-radius: 0;
   background: transparent;
 }
+
+/* ملاحظة الخصوصية: إطار عادي مش متقطع (المتقطع بيقرأ كأنه منطقة رفع) */
+.hero .hero-note, .site-hero .hero-note, .privacy-notice {
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, .04);
+}
+.privacy-notice { border-color: var(--line); background: var(--surface-2, #f6f8f7); color: var(--ink-2); }
+.privacy-notice b { color: var(--ink); }
+/* أرقام الهيرو: مفيش خط تحتها — مش لينكات */
+.hero .stat-lbl, .site-hero .stat-lbl, .hero .stat-label, .site-hero .stat-label {
+  border-bottom: 0; text-decoration: none;
+}
+
+/* الأرقام في الهيرو: مفيش خط تحتها (كانت بتبان كلينكات) */
+.hero-stats > div, .site-hero .hero-stats > div { border-bottom: 0; }
