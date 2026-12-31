@@ -45,6 +45,7 @@
   <div class="tm-card"><h2>فريقي</h2><div id="team"></div></div>
 </div>
 <script src="config.js"></script>
+<script src="assets/demo-portal-v1.js"></script>
 <script>
 (function () {
   "use strict";
@@ -70,6 +71,7 @@
     try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; }
   }
   function api(payload) {
+    if (window.MasarDemo) return window.MasarDemo.answer(payload);
     if (!API) return Promise.reject(new Error("الإعدادات مش مظبوطة."));
     return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json(); });
@@ -118,6 +120,7 @@
   }
 
   function load() {
+    if (window.MasarDemo) { try { sessionStorage.setItem(KEY, JSON.stringify(window.MasarDemo.session)); } catch (e) {} }
     var s = session();
     if (!s || !s.token) { location.href = "login.html"; return; }
     api({ action: "teamData", token: s.token }).then(function (res) {
@@ -126,7 +129,7 @@
           esc((res && res.error) || "سجّل دخول تاني.") + '</p><p><a class="btn small" href="login.html">تسجيل الدخول</a></p></div>';
         return;
       }
-      $("tmName").textContent = (res.user && res.user.name) || "—";
+      $("tmName").textContent = (res.user && res.user.name) || (session() && session().user && session().user.name) || "—";
       $("tmMeta").textContent = "مدير — " + ((res.team || []).length) + " عضو";
       render(res);
     }).catch(function (e) {
