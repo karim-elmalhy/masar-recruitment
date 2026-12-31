@@ -78,8 +78,10 @@ function meData_(token) {
     payroll: mine(readAll_('Payroll')),
     objectives: mine(readAll_('Objectives')),
     reviews: mine(readAll_('Reviews')).map(function (r) {
-      return { id: r.id, period: r.period, cycle: r.cycle, total: r.total, rating: r.rating, status: r.status,
-        selfSubmittedAt: r.selfSubmittedAt, selfToken: r.selfToken };
+      return { id: r.id, period: r.period, cycle: r.cycle, cycleId: r.cycleId, total: r.total, rating: r.rating, status: r.status,
+        selfSubmittedAt: r.selfSubmittedAt, selfToken: r.selfToken, selfTotal: r.selfTotal,
+        managerSubmittedAt: r.managerSubmittedAt, managerNote: r.managerNote,
+        acknowledgedAt: r.acknowledgedAt, employeeComment: r.employeeComment };
     }),
     requests: mine(readAll_('Requests')),
     leaveTypes: leaveTypeRows_().filter(function (t) { return String(t.active) !== 'false'; }),
