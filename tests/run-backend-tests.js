@@ -507,5 +507,20 @@ function load(env) {
   ok('المرضية 360 يوم في السنة (شرائح)', Number(t('sick').daysPerYear) === 360);
 })();
 
+/* ---- كل مسار كتابة تحت قفل: doPost بياخد القفل وبيفكّه في finally ---- */
+(function testWriteLocking() {
+  console.log('\n[قفل الكتابة]');
+  var src = fs.readFileSync(FILE, 'utf8');
+  var start = src.indexOf('function doPost(');
+  var doPost = src.slice(start, src.indexOf('/* ---------- الأمان ---------- */', start));
+  ok('doPost بياخد ScriptLock', /LockService\.getScriptLock\(\)/.test(doPost));
+  ok('waitLock موجود', /waitLock\(/.test(doPost));
+  ok('releaseLock في finally جوه doPost', /finally\s*\{[\s\S]{0,200}releaseLock\(\)/.test(doPost));
+  var direct = (src.match(/function [a-zA-Z_]+\([^)]*\)\s*\{[^}]{0,400}SpreadsheetApp\.getActiveSpreadsheet/g) || [])
+    .map(function (m) { return (m.match(/function ([a-zA-Z_]+)/) || [])[1]; })
+    .filter(function (n) { return n !== 'sheet_'; });
+  ok('الشيت بيتفتح من مكان واحد بس (sheet_)', direct.length === 0, direct.join(' | '));
+})();
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);

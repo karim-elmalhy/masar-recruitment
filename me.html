@@ -862,7 +862,15 @@
   }
 
   function printSlip(id) {
-    var l = (S.data.payroll || []).filter(function (x) { return String(x.id) === String(id); })[0];
+    var ss = session();
+    /* القسيمة بتتفتح من السيرفر عشان فتحها يتسجل في سجل الوصول */
+    api({ action: "payslipDetail", token: ss && ss.token, id: id }).then(function (r) {
+      if (!r || !r.ok) { alert((r && r.error) || "تعذّر فتح القسيمة"); return; }
+      renderSlip(r.payslip);
+    }).catch(function (e) { alert(e.message || "تعذّر فتح القسيمة"); });
+  }
+
+  function renderSlip(l) {
     var e = S.data.employee || {};
     if (!l) return;
     function line(a, b, strong) { return "<tr" + (strong ? " class='strong'" : "") + "><td>" + esc(a) + "</td><td>" + esc(docMoney(b)) + "</td></tr>"; }
@@ -1025,6 +1033,10 @@
       S.data = res;
       api({ action: "serviceCatalog", token: s.token }).then(function (c) {
         if (c && c.ok) { S.catalog = c.services || []; if (S.tab === "new") render(); }
+      }).catch(function () {});
+      /* هوية الشركة مرة واحدة: كل مستند بيطبع باسمها مهما كان الترتيب اللي فتح بيه الموظف */
+      api({ action: "companyInfo", token: s.token }).then(function (ci) {
+        if (ci && ci.ok) { S.company = ci; render(); }
       }).catch(function () {});
       api({ action: "myDocuments", token: s.token }).then(function (dd) {
         if (dd && dd.ok) { S.docs = dd.documents || []; if (S.tab === "docs") render(); }
