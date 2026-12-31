@@ -74,7 +74,7 @@ var SHEETS = {
   Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
   /* بنود المرتب: مصدر واحد للإجمالي والتأمينات وحصة صاحب العمل */
   SalaryItems: ['id','employeeId','name','kind','amount','insurable','active','note','sortOrder','createdAt','updatedAt'],
-  Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt',
+  Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt','deliveryDate',
     'managerStatus','managerBy','managerAt','hrStatus','hrBy','hrAt','history','substitute','substituteName'],
   Settings: ['key','value','label','note','updatedAt'],
   /* ===== المرحلة الثانية ===== */
@@ -1835,7 +1835,7 @@ function saveLeave_(leave, decision, level) {
       rec.steps = chain.join('|');
       rec.history.push({ level: step, status: decision, by: actor, at: now, step: idx + 1 });
       updateRow_('Leaves', rec);
-      if (rec.status === 'approved') ensureLeaveMovement_(rec);
+      if (rec.status === 'approved') { ensureLeaveMovement_(rec); ensureCasualDeduction_(rec); }
       cacheClear_();
       return rec;
     }
@@ -1884,6 +1884,19 @@ function saveLeave_(leave, decision, level) {
     allowNegative: String(settingVal_('leave.allowNegative', 'false')) === 'true'
   });
   if (!gate.ok) throw new Error(gate.error);
+  /* الوضع: 45 يومًا على الأقل بعد الولادة — الطلب بيترفض لو النهاية قبل كده */
+  if (String(type.code) === 'maternity') {
+    var postMin = numOr0_(type.postDeliveryMinDays) || settingNum_('leave.maternity.postDeliveryMinDays', 45);
+    var delivery = String(rec.deliveryDate || '').slice(0, 10);
+    if (delivery) {
+      var minEnd = addDays_(delivery, postMin - 1);
+      if (String(rec.toDate).slice(0, 10) < minEnd) {
+        throw new Error('الوضع لازم يستمر ' + postMin + ' يومًا على الأقل بعد الولادة — آخر يوم مسموح من ' + minEnd + ' ولو مش ممكن، عدّل تاريخ النهاية');
+      }
+    } else if (counted < postMin) {
+      throw new Error('مدة الوضع لازم تكون ' + postMin + ' يومًا على الأقل (المدة الحالية ' + counted + ')');
+    }
+  }
   /* مسار الاعتماد بيتحدد من جدول ApprovalSteps حسب النوع وعدد الأيام */
   var chain = approvalChain_('leave', type.code, calc.days);
   rec.steps = chain.steps.join('|');
@@ -2465,6 +2478,32 @@ function deleteLeaveMovement_(id) {
 }
 
 /* كل إجازة معتمدة بتسجل حركة خصم مرة واحدة بس */
+/* العارضة بتتخصم من الرصيد السنوي: حركة تانية مربوطة بنفس الطلب.
+   المفتاح refId = 'casual:' + id الطلب، فتشغيلها مرتين ما بيكرّرش الخصم. */
+function ensureCasualDeduction_(leave) {
+  if (!leave || leave.status !== 'approved') return null;
+  var type = leaveTypeOf_(leave.type);
+  if (!type || String(type.deductFrom) !== 'annual') return null;
+  if (String(settingVal_('leave.casual.deductFromAnnual', 'true')) !== 'true') return null;
+  var refId = 'casual:' + String(leave.id);
+  var existing = readAll_('LeaveMovements').filter(function (m) { return String(m.refId) === refId; })[0];
+  if (existing) return existing;
+  var emp = findEmp_(leave.employeeId);
+  var days = numOr0_(leave.workDays || leave.days);
+  if (!days) return null;
+  var rec = {
+    id: uid_(), employeeId: leave.employeeId, employeeName: emp ? emp.name : (leave.employeeName || ''),
+    year: String(leave.fromDate || '').slice(0, 4), typeCode: 'annual', kind: 'leave',
+    days: -Math.abs(days),
+    effectiveDate: String(leave.fromDate || '').slice(0, 10),
+    note: 'خصم عارضة من السنوي (' + (leave.fromDate || '') + ' → ' + (leave.toDate || '') + ')',
+    refId: refId, createdAt: new Date().toISOString()
+  };
+  appendRow_('LeaveMovements', rec);
+  cacheClear_();
+  return rec;
+}
+
 function ensureLeaveMovement_(leave) {
   if (!leave || leave.status !== 'approved') return null;
   var existing = readAll_('LeaveMovements').filter(function (m) { return String(m.refId) === String(leave.id); })[0];

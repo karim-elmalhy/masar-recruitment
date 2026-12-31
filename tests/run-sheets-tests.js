@@ -117,7 +117,8 @@ function load(env) {
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
     ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, saveTraining_: saveTraining_, enrollTraining_: enrollTraining_, setEnrollmentStatus_: setEnrollmentStatus_, saveCustody_: saveCustody_, returnCustody_: returnCustody_, saveOnboardingTask_: saveOnboardingTask_, onboardingData_: onboardingData_, mySpace_: mySpace_, orgTree_: orgTree_, ACTION_GROUP: ACTION_GROUP, ROLE_GROUPS: ROLE_GROUPS, saveCv_: saveCv_, login_: login_, hashPass_: hashPass_, runPayroll_: runPayroll_,' +
-    ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
+    ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; },' +
+    ' saveLeave_: saveLeave_, ensureCasualDeduction_: ensureCasualDeduction_, leaveTypeRows_: leaveTypeRows_, leaveTypeOf_: leaveTypeOf_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -673,6 +674,53 @@ function load(env) {
     var hdr = us.getRange(1, 1, 1, us.getLastColumn()).getValues()[0].map(String);
     return hdr.indexOf('grants') >= 0;
   })(), JSON.stringify(us.getRange(1, 1, 1, us.getLastColumn()).getValues()[0]));
+})();
+
+/* ---- العارضة بتتخصم من السنوي عند الاعتماد ---- */
+(function testCasualDeduction() {
+  console.log('\n[خصم العارضة من السنوي]');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.insertSheet('Employees');
+  sh.appendRow(T.SHEETS.Employees);
+  sh.appendRow(T.SHEETS.Employees.map(function (h) {
+    return ({ id: 'emp_1', code: 'MSR-001', name: 'سلمى فتحي', status: 'active', hireDate: '2020-01-01', gender: 'female' })[h] || '';
+  }));
+  T.leaveTypeRows_();
+  ok('أنواع الإجازات الافتراضية اتزرعت', T.leaveTypeRows_().length >= 6, String(T.leaveTypeRows_().length));
+  T.saveLeave_({ employeeId: 'emp_1', type: 'casual', fromDate: '2026-03-02', toDate: '2026-03-03', substitute: 'زميل' });
+  var lv = T.readAll_('Leaves')[0];
+  T.saveLeave_({ id: lv.id, decidedBy: 'HR' }, 'approved', 'manager');
+  T.saveLeave_({ id: lv.id, decidedBy: 'HR' }, 'approved', 'hr');
+  var approved = T.readAll_('Leaves').filter(function (l) { return l.id === lv.id; })[0];
+  ok('الطلب بقى معتمد', approved.status === 'approved', approved.status);
+  var moves = T.readAll_('LeaveMovements');
+  ok('حركة إجازة العارضة اتسجلت', moves.some(function (m) { return String(m.refId) === lv.id; }));
+  var deduct = moves.filter(function (m) { return String(m.refId) === 'casual:' + lv.id; })[0];
+  ok('حركة خصم على السنوي اتسجلت', !!deduct && deduct.typeCode === 'annual' && deduct.days < 0, deduct ? JSON.stringify(deduct) : 'مفيش');
+  T.ensureCasualDeduction_(approved);
+  ok('تشغيل الخصم تاني ما بيكرّرش الحركة',
+    T.readAll_('LeaveMovements').filter(function (m) { return String(m.refId) === 'casual:' + lv.id; }).length === 1);
+})();
+
+/* ---- الوضع: 45 يومًا بعد الولادة ---- */
+(function testMaternityFloor() {
+  console.log('\n[الوضع — 45 يومًا بعد الولادة]');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.insertSheet('Employees');
+  sh.appendRow(T.SHEETS.Employees);
+  sh.appendRow(T.SHEETS.Employees.map(function (h) {
+    return ({ id: 'emp_1', code: 'MSR-001', name: 'سلمى فتحي', status: 'active', hireDate: '2020-01-01', gender: 'female' })[h] || '';
+  }));
+  T.leaveTypeRows_();
+  function trySave(l) { try { T.saveLeave_(l); return 'OK'; } catch (e) { return String(e.message || e); } }
+  var shortOne = trySave({ employeeId: 'emp_1', type: 'maternity', fromDate: '2026-03-01', toDate: '2026-03-20', substitute: 'x' });
+  ok('وضع 20 يوم اترفض', shortOne !== 'OK' && shortOne.indexOf('45') > -1, shortOne);
+  var badEnd = trySave({ employeeId: 'emp_1', type: 'maternity', fromDate: '2026-03-01', toDate: '2026-04-10', deliveryDate: '2026-04-01', substitute: 'x' });
+  ok('نهاية قبل 45 يوم من الولادة اترفضت', badEnd !== 'OK' && badEnd.indexOf('45') > -1, badEnd);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
