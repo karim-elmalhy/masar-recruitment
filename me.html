@@ -44,7 +44,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/ds-c-v1.css">
 <script src="assets/masar-icons-v1.js" defer></script>
-<link rel="stylesheet" href="assets/ds-c-portal-v1.css">
+<link rel="stylesheet" href="assets/ds-c-portal-v2.css">
 </head>
 <body>
 <header class="me-top">
@@ -142,7 +142,42 @@
       '<div class="me-card"><h2>آخر طلباتي</h2>' +
       ((d.requests || []).length ? (d.requests || []).slice(0, 4).map(function (r) {
         return '<div class="me-row"><span>' + esc(r.subject) + "</span>" + badge(REQ_STATUS[r.status] || r.status, r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "warn") + "</div>";
-      }).join("") : '<div class="me-empty">مفيش طلبات لسه.</div>') + "</div>";
+      }).join("") : '<div class="me-empty">مفيش طلبات لسه.</div>') + "</div>" +
+      '<div class="me-card"><h2>رصيد إجازاتي</h2>' + leaveBalanceHTML(d) + "</div>" +
+      '<div class="me-card"><h2>حضوري الشهر ده</h2>' + attendSummaryHTML(d) + "</div>" +
+      '<div class="me-card"><h2>إجراءات سريعة</h2><div class="me-actions">' +
+        '<button class="btn small primary" type="button" data-goto="new">طلب جديد</button>' +
+        '<button class="btn small" type="button" data-goto="leaves">إجازاتي</button>' +
+        '<button class="btn small" type="button" data-goto="payslips">مرتبي</button>' +
+        '<button class="btn small" type="button" data-goto="docs">مستنداتي</button>' +
+        '<button class="btn small" type="button" data-goto="attendance">حضوري</button>' +
+        '<button class="btn small" type="button" data-goto="profile">بياناتي</button>' +
+      "</div></div>";
+  }
+
+  function leaveBalanceHTML(d) {
+    var list = d.leaves || [];
+    var approved = list.filter(function (l) { return l.status === "approved"; }).reduce(function (a, l) { return a + Number(l.days || 0); }, 0);
+    var pending = list.filter(function (l) { return l.status === "pending"; }).reduce(function (a, l) { return a + Number(l.days || 0); }, 0);
+    var rejected = list.filter(function (l) { return l.status === "rejected"; }).length;
+    var total = approved + pending || 1;
+    return '<div class="me-bal"><div class="me-bal-n"><bdi dir="ltr">' + approved + '</bdi><span>يوم معتمد</span></div>' +
+      '<div class="me-bal-n"><bdi dir="ltr">' + pending + '</bdi><span>يوم معلق</span></div>' +
+      '<div class="me-bal-n"><bdi dir="ltr">' + rejected + '</bdi><span>طلب مرفوض</span></div></div>' +
+      '<div class="me-bar" role="img" aria-label="نسبة الإجازات المعتمدة"><span style="width:' + Math.round((approved / total) * 100) + '%"></span></div>' +
+      '<p class="small muted" style="margin-top:8px">الرصيد السنوي بيتظبط من إعدادات HR — الأرقام هنا من سجلك الفعلي.</p>';
+  }
+
+  function attendSummaryHTML(d) {
+    var list = d.attendance || [];
+    var c = { present: 0, late: 0, absent: 0 };
+    list.forEach(function (r) { if (c[r.status] !== undefined) c[r.status]++; });
+    if (!list.length) return '<div class="me-empty">مفيش سجلات حضور للشهر ده.</div>';
+    return '<div class="me-bal">' +
+      '<div class="me-bal-n"><bdi dir="ltr">' + c.present + '</bdi><span>حاضر</span></div>' +
+      '<div class="me-bal-n"><bdi dir="ltr">' + c.late + '</bdi><span>متأخر</span></div>' +
+      '<div class="me-bal-n"><bdi dir="ltr">' + c.absent + '</bdi><span>غايب</span></div></div>' +
+      '<p class="small muted" style="margin-top:8px">آخر ' + list.length + ' سجل مسجل على ملفك.</p>';
   }
 
   function noticesCard() {
@@ -398,6 +433,9 @@
         S.service = (S.catalog || []).filter(function (x) { return x.code === code; })[0] || null;
         render();
       });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-goto]"), function (b) {
+      b.addEventListener("click", function () { S.tab = b.getAttribute("data-goto"); S.service = null; render(); });
     });
     var back = document.getElementById("backToCatalog");
     if (back) back.addEventListener("click", function () { S.service = null; render(); });
