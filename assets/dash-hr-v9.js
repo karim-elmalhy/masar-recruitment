@@ -1331,7 +1331,30 @@
     var list = (S.hr.reviews || []).slice().sort(function (a, b) {
       return String(b.period || "").localeCompare(String(a.period || "")) || String(b.createdAt).localeCompare(String(a.createdAt));
     });
-    var avg = list.length ? Math.round(list.reduce(function (a, r) { return a + num(r.total); }, 0) / list.length * 100) / 100 : 0;
+    var scored = list.filter(function (r) { return r.total !== "" && r.total != null; });
+    var avg = scored.length ? Math.round(scored.reduce(function (a, r) { return a + num(r.total); }, 0) / scored.length * 100) / 100 : 0;
+
+    /* تقدّم الدورة: مين خلّص تقييمه الذاتي ومين المدير لسه — من cycleProgress_ */
+    var cycles = (S.hr.reviewCycles || []);
+    var progressCards = cycles.map(function (c) {
+      var pr = c.progress || {};
+      return '<div class="card" style="margin-bottom:10px"><div class="card-head"><h2>' + esc(c.name || c.id) + "</h2>" +
+        '<span class="spacer"></span><span class="badge ' + (String(c.status) === "open" ? "ok" : "") + '">' +
+        (String(c.status) === "open" ? "مفتوحة" : String(c.status) === "closed" ? "مقفولة" : "مسودة") + "</span></div>" +
+        (c.selfFrom || c.managerFrom
+          ? '<div class="cell-sub" style="margin:-2px 0 10px">' +
+              (c.selfFrom ? "التقييم الذاتي من " + D.fmtDate(c.selfFrom) + (c.selfTo ? " لـ " + D.fmtDate(c.selfTo) : "") : "") +
+              (c.managerFrom ? (c.selfFrom ? " · " : "") + "تقييم المدير من " + D.fmtDate(c.managerFrom) + (c.managerTo ? " لـ " + D.fmtDate(c.managerTo) : "") : "") +
+            "</div>"
+          : "") +
+        '<div class="kpi-strip">' +
+          '<div class="kpi"><div class="n">' + num(pr.total) + '</div><div class="l">تقييم</div></div>' +
+          '<div class="kpi"><div class="n">' + num(pr.selfDone) + '</div><div class="l">تقييم ذاتي خلص</div></div>' +
+          '<div class="kpi"><div class="n">' + num(pr.managerDone) + '</div><div class="l">تقييم المدير</div></div>' +
+          '<div class="kpi"><div class="n">' + num(pr.final) + '</div><div class="l">نهائي</div></div>' +
+          '<div class="kpi"><div class="n">' + num(pr.acknowledged) + '</div><div class="l">إقرار الموظف</div></div>' +
+        "</div></div>";
+    }).join("");
 
     var rows = list.map(function (r) {
       var e = empById(r.employeeId);
@@ -1339,7 +1362,7 @@
         '<td><div class="truncate" style="font-weight:700">' + esc(r.employeeName || (e ? e.name : "—")) + "</div>" +
           '<div class="cell-sub">' + esc(e ? (e.jobTitle || "") : "") + "</div></td>" +
         '<td><bdi dir="ltr">' + esc(r.period) + "</bdi></td>" +
-        '<td style="font-weight:700">' + esc(r.total) + " / 5</td>" +
+        '<td style="font-weight:700">' + (r.total === "" || r.total == null ? "—" : esc(r.total) + " من 5") + "</td>" +
         '<td><span class="badge ' + (RATING_BADGE[r.rating] || "") + '">' + esc(r.rating || "—") + "</span></td>" +
         '<td><span class="badge ' + (r.status === "final" ? "ok" : "") + '">' + (r.status === "final" ? "نهائي" : "مسودة") + "</span></td></tr>";
     }).join("");
@@ -1349,14 +1372,16 @@
       return '<div class="mobile-card" data-act="open-review" data-id="' + esc(r.id) + '">' +
         '<div class="mc-top"><div class="mc-name truncate">' + esc(r.employeeName || (e ? e.name : "—")) + '</div><span class="spacer"></span>' +
         '<span class="badge ' + (RATING_BADGE[r.rating] || "") + '">' + esc(r.rating || "—") + "</span></div>" +
-        '<div class="cell-sub"><bdi dir="ltr">' + esc(r.period) + "</bdi> · " + esc(r.total) + " من 5</div></div>";
+        '<div class="cell-sub">' + esc(r.period) + (r.total === "" || r.total == null ? "" : " · " + esc(r.total) + " من 5") +
+        " · " + (r.status === "final" ? "نهائي" : "مسودة") + "</div></div>";
     }).join("");
 
     return {
       title: "التقييم والأداء",
-      crumb: list.length ? "متوسط " + avg + " من 5" : "",
-      html: hrGuard() + '<div class="card"><div class="result-line"><span>' + D.pl(list.length, "تقييم") +
-          (list.length ? " · متوسط الفريق " + avg + " من 5" : "") + '</span><span class="spacer"></span>' +
+      crumb: scored.length ? "متوسط " + avg + " من 5" : "",
+      html: hrGuard() + progressCards +
+        '<div class="card"><div class="result-line"><span>' + D.pl(list.length, "تقييم") +
+          (scored.length ? " · متوسط الفريق " + avg + " من 5" : "") + '</span><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="new-review" type="button">تقييم جديد</button></div></div>' +
         (list.length
           ? '<div class="table-wrap" style="margin-top:14px"><table class="data"><thead><tr>' +

@@ -1153,7 +1153,8 @@ function hrDataAll_() {
     loans: readAll_('Loans'),
     letterTemplates: letterTemplateRows_(),
     letters: readAll_('Letters'),
-    reviewCycles: reviewCycleRows_(),
+    /* كل دورة ومعاها تقدّمها — الشاشة بتعرضه بدل ما تحسبه في المتصفح */
+    reviewCycles: reviewCycleRows_().map(function (c) { return merge_(c, { progress: cycleProgress_(c.id) }); }),
     settings: settingRows_(),
     shifts: readAll_('Shifts'),
     permissions: readAll_('Permissions'),
