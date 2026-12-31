@@ -2502,6 +2502,7 @@ function ensureCasualDeduction_(leave) {
   var refId = 'casual:' + String(leave.id);
   var existing = readAll_('LeaveMovements').filter(function (m) { return String(m.refId) === refId; })[0];
   if (existing) return existing;
+  ensureYearOpening_(leave.employeeId, String(leave.fromDate || '').slice(0, 4), 'annual');
   var emp = findEmp_(leave.employeeId);
   var days = numOr0_(leave.workDays || leave.days);
   if (!days) return null;
@@ -2518,10 +2519,45 @@ function ensureCasualDeduction_(leave) {
   return rec;
 }
 
+/* استحقاق السنة كحركة افتتاحية: من غيره أي خصم إجازة بيخلي الرصيد يبدأ من صفر
+   ويطلع بالسالب. مرة واحدة لكل موظف/سنة/نوع (refId ثابت)، وما بيتسجلش لو النوع
+   بيتسجل له استحقاق شهري — عشان ما نضاعفش الاستحقاق. */
+function ensureYearOpening_(empId, year, typeCode) {
+  var y = String(year || '');
+  var code = String(typeCode || '');
+  if (!empId || !y || !code) return null;
+  var rows = readAll_('LeaveMovements').filter(function (m) {
+    return String(m.employeeId) === String(empId) && String(m.year) === y && String(m.typeCode) === code;
+  });
+  var hasOpening = false, hasAccrual = false;
+  rows.forEach(function (m) {
+    if (String(m.kind) === 'opening') hasOpening = true;
+    if (String(m.kind) === 'accrual') hasAccrual = true;
+  });
+  if (hasOpening || hasAccrual) return null;
+  var emp = findEmp_(empId);
+  if (!emp) return null;
+  var type = leaveTypeOf_(code);
+  if (!type) return null;
+  var days = code === 'annual' ? annualEntitlement_(emp, y + '-12-31').days : numOr0_(type.daysPerYear);
+  if (!days) return null;
+  var rec = {
+    id: uid_(), employeeId: empId, employeeName: emp.name, year: y, typeCode: code,
+    kind: 'opening', days: days, effectiveDate: y + '-01-01',
+    note: 'استحقاق سنة ' + y + ' (' + days + ' يوم) — اتسجل أول ما اتعملت حركة على النوع ده',
+    refId: 'open:' + y + ':' + code, createdAt: new Date().toISOString()
+  };
+  appendRow_('LeaveMovements', rec);
+  cacheClear_();
+  return rec;
+}
+
 function ensureLeaveMovement_(leave) {
   if (!leave || leave.status !== 'approved') return null;
   var existing = readAll_('LeaveMovements').filter(function (m) { return String(m.refId) === String(leave.id); })[0];
   if (existing) return existing;
+  /* الاستحقاق قبل الخصم: الرصيد = استحقاق السنة − المستخدم، مش −المستخدم لوحده */
+  ensureYearOpening_(leave.employeeId, String(leave.fromDate || '').slice(0, 4), leave.type);
   var emp = findEmp_(leave.employeeId);
   var rec = {
     id: uid_(), employeeId: leave.employeeId, employeeName: emp ? emp.name : (leave.employeeName || ''),
@@ -2596,6 +2632,12 @@ function runMonthlyAccrual_(month) {
       if (String(t.code) === 'annual') perYear = annualEntitlement_(e, m + '-01').days;
       var amount = monthlyAccrualAmount_(perYear);
       if (!amount) return;
+      /* لو فيه استحقاق افتتاحي للسنة دي، الشهر ما بيتسجلش تاني */
+      var opened = readAll_('LeaveMovements').some(function (mv) {
+        return String(mv.employeeId) === String(e.id) && String(mv.year) === y &&
+          String(mv.typeCode) === String(t.code) && String(mv.kind) === 'opening';
+      });
+      if (opened) { skipped++; return; }
       var refId = 'accr:' + m + ':' + t.code;
       var exists = readAll_('LeaveMovements').some(function (mv) {
         return String(mv.employeeId) === String(e.id) && String(mv.refId) === refId;
@@ -2636,10 +2678,22 @@ function seedLeaveMovements_(year) {
     made += 1;
     has[key] = true;
   });
+  /* شيت قديم فيه خصومات من غير استحقاق مرحّل: بنسجّل الاستحقاق للحركات الموجودة */
+  readAll_('Employees').filter(function (e) { return String(e.status) !== 'ended'; }).forEach(function (e) {
+    var codes = {};
+    readAll_('LeaveMovements').forEach(function (m) {
+      if (String(m.employeeId) === String(e.id) && String(m.year) === y) codes[String(m.typeCode)] = true;
+    });
+    Object.keys(codes).forEach(function (code) {
+      if (ensureYearOpening_(e.id, y, code)) made += 1;
+    });
+  });
   readAll_('Leaves').filter(function (l) {
     return l.status === 'approved' && String(l.fromDate).slice(0, 4) === y;
   }).forEach(function (l) {
-    if (ensureLeaveMovement_(l)) made += 1;
+    /* ensureLeaveMovement_ بترجّع الصف الموجود كمان — بنعد الجديد بس */
+    var had = readAll_('LeaveMovements').some(function (m) { return String(m.refId) === String(l.id); });
+    if (ensureLeaveMovement_(l) && !had) made += 1;
   });
   cacheClear_();
   return { ok: true, created: made, year: y };
