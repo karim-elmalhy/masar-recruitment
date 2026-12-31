@@ -60,6 +60,7 @@ var SHEETS = {
   Letters: ['id','serial','employeeId','employeeName','templateId','templateCode','subject','body',
     'issuedAt','issuedBy','status','note','createdAt'],
   /* ===== المرحلة السابعة: دورات التقييم ===== */
+  DemoRequests: ['id','name','company','phone','email','employees','message','source','status','createdAt'],
   ReviewCycles: ['id','name','year','type','startDate','endDate','selfFrom','selfTo','managerFrom','managerTo',
     'status','note','openedAt','closedAt','createdAt']
 };
@@ -154,6 +155,7 @@ function doPost(e) {
       case 'expiryAlerts':    requirePin_(body.pin); return json_(expiryAlerts_(body.days || 60));
       case 'myLetters':       return json_(myLetters_(body.token || ''));
       /* ===== المرحلة السابعة: دورات التقييم والأهداف ===== */
+      case 'requestDemo':     return json_(requestDemo_(body.demo || {}));
       case 'cyclesData':      requirePin_(body.pin); return json_(cyclesData_());
       case 'saveReviewCycle': requirePin_(body.pin); return json_({ ok: true, cycle: saveReviewCycle_(body.cycle || {}) });
       case 'openCycle':       requirePin_(body.pin); return json_(openReviewCycle_(body.id || ''));
