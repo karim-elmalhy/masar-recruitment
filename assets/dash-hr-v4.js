@@ -960,9 +960,45 @@
       return D.loadHr().then(function () { D.render(); });
     }).catch(function (err) { D.toast(err.message || "تعذّر الحذف", true); });
   };
+  function reportMonths() {
+    var set = {};
+    set[today().slice(0, 7)] = 1;
+    (S.hr.attendance || []).forEach(function (r) { var m = String(r.date || "").slice(0, 7); if (m.length === 7) set[m] = 1; });
+    (S.hr.payroll || []).forEach(function (l) { var m = String(l.month || "").slice(0, 7); if (m.length === 7) set[m] = 1; });
+    return Object.keys(set).sort().reverse();
+  }
+  function reportMonth() {
+    var months = reportMonths();
+    return S.reportMonth && months.indexOf(S.reportMonth) >= 0 ? S.reportMonth : months[0];
+  }
+  function perEmployeeAttendance(month) {
+    return activeEmployees().map(function (e) {
+      var c = { present: 0, late: 0, absent: 0, leave: 0, remote: 0, holiday: 0 };
+      (S.hr.attendance || []).forEach(function (r) {
+        if (r.employeeId !== e.id) return;
+        if (String(r.date || "").slice(0, 7) !== month) return;
+        if (c[r.status] !== undefined) c[r.status]++;
+      });
+      var total = c.present + c.late + c.absent + c.leave + c.remote + c.holiday;
+      var worked = c.present + c.late + c.remote;
+      return { emp: e, c: c, total: total, rate: total ? Math.round(worked / total * 100) : 0 };
+    }).sort(function (a, b) { return b.total - a.total; });
+  }
+  function csvDownload(filename, rows) {
+    var csv = "\uFEFF" + rows.map(function (r) {
+      return r.map(function (v) { return '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
+    }).join("\n");
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    D.toast("اتصدّر " + filename);
+  }
+
   VIEWS.reports = function () {
     var emps = activeEmployees();
-    var month = today().slice(0, 7);
+    var month = reportMonth();
     var att = (S.hr.attendance || []).filter(function (r) { return String(r.date).indexOf(month) === 0; });
     var attCounts = {};
     att.forEach(function (r) { attCounts[r.status] = (attCounts[r.status] || 0) + 1; });
@@ -987,6 +1023,7 @@
     });
     var payRows = Object.keys(payByMonth).sort().reverse().slice(0, 6);
 
+    var perEmp = perEmployeeAttendance(month);
     var reviews = S.hr.reviews || [];
     var avgReview = reviews.length ? Math.round(reviews.reduce(function (a, r) { return a + num(r.total); }, 0) / reviews.length * 100) / 100 : 0;
     var openReq = (S.hr.requests || []).filter(function (r) { return r.status === "open" || r.status === "in_progress"; }).length;
@@ -1026,19 +1063,76 @@
     return {
       title: "التقارير",
       crumb: monthLabel(month),
-      html: hrGuard() + '<div class="grid kpis">' + kpiHTML + "</div>" +
+      html: hrGuard() +
+        '<div class="file-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
+          reportMonths().slice(0, 12).map(function (m) {
+            return '<button class="btn small' + (m === month ? " primary" : "") + '" data-act="report-month" data-id="' + esc(m) + '" type="button">' + esc(monthLabel(m)) + "</button>";
+          }).join("") +
+        "</div>" +
+        '<div class="grid kpis">' + kpiHTML + "</div>" +
         '<div class="grid two" style="margin-top:14px">' + deptTable + attTable + "</div>" +
+        '<div class="card" style="margin-top:14px"><div class="card-head"><h3>حضور الموظفين — ' + esc(monthLabel(month)) + "</h3></div>" +
+          (perEmp.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>حاضر</th><th>متأخر</th><th>غائب</th><th>إجازة</th><th>عن بعد</th><th>إجمالي</th><th>نسبة الحضور</th></tr></thead><tbody>' +
+            perEmp.map(function (r) {
+              return "<tr><td>" + esc(r.emp.name) + '</td><td>' + r.c.present + "</td><td>" + r.c.late + "</td><td>" + r.c.absent +
+                "</td><td>" + r.c.leave + "</td><td>" + r.c.remote + "</td><td>" + r.total + "</td><td>" +
+                (r.total ? r.rate + "%" : "—") + "</td></tr>";
+            }).join("") + "</tbody></table></div>"
+            : '<p class="small muted">مفيش موظفين على رأس العمل.</p>') + "</div>" +
         '<div class="grid two" style="margin-top:14px">' + payTable +
           '<div class="card"><div class="card-head"><h3>تصدير</h3></div>' +
-            '<p class="small muted">تصدير ملخص الشهر (الموظفين + الحضور + الرواتب) كملف CSV يفتح في Excel.</p>' +
-            '<div class="file-actions" style="justify-content:flex-start;margin-top:10px">' +
-              '<button class="btn small primary" data-act="report-csv" type="button">تصدير ملخص الشهر</button></div></div>' +
+            '<p class="small muted">كل ملف CSV بيفتح في Excel بترميز عربي سليم. التصدير بياخد الشهر المختار فوق.</p>' +
+            '<div class="file-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:10px">' +
+              '<button class="btn small primary" data-act="report-csv" type="button">ملخص الشهر</button>' +
+              '<button class="btn small" data-act="report-csv-emp" type="button">الموظفين</button>' +
+              '<button class="btn small" data-act="report-csv-att" type="button">الحضور</button>' +
+              '<button class="btn small" data-act="report-csv-pay" type="button">الرواتب</button>' +
+            "</div></div>" +
         "</div>"
     };
   };
 
+  A["report-month"] = function (id) {
+    if (!id) return;
+    S.reportMonth = id;
+    render();
+  };
+
+  A["report-csv-emp"] = function () {
+    var month = reportMonth();
+    var rows = [["الكود", "الاسم", "المسمى", "الإدارة", "حاضر", "متأخر", "غائب", "إجازة", "عن بعد", "إجمالي السجلات", "نسبة الحضور %"]];
+    perEmployeeAttendance(month).forEach(function (r) {
+      rows.push([r.emp.code || "", r.emp.name || "", r.emp.jobTitle || "", deptName(r.emp.department) || "",
+        r.c.present, r.c.late, r.c.absent, r.c.leave, r.c.remote, r.total, r.total ? r.rate : ""]);
+    });
+    csvDownload("masar-employees-" + month + ".csv", rows);
+  };
+
+  A["report-csv-att"] = function () {
+    var month = reportMonth();
+    var rows = [["التاريخ", "الكود", "الاسم", "الحالة", "ملاحظات"]];
+    (S.hr.attendance || []).filter(function (r) { return String(r.date || "").slice(0, 7) === month; })
+      .slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })
+      .forEach(function (r) {
+        var e = empById(r.employeeId) || {};
+        rows.push([String(r.date || "").slice(0, 10), e.code || "", e.name || "—", STATUS[r.status] || r.status, r.note || ""]);
+      });
+    csvDownload("masar-attendance-" + month + ".csv", rows);
+  };
+
+  A["report-csv-pay"] = function () {
+    var month = reportMonth();
+    var rows = [["الكود", "الاسم", "الشهر", "الأساسي", "البدلات", "الخصومات", "الصافي", "الحالة"]];
+    (S.hr.payroll || []).filter(function (l) { return String(l.month || "").slice(0, 7) === month; }).forEach(function (l) {
+      var e = empById(l.employeeId) || {};
+      rows.push([e.code || "", e.name || "—", month, num(l.basic), num(l.allowances), num(l.deductions), num(l.net),
+        l.status === "paid" ? "مصروف" : l.status === "approved" ? "معتمد" : "مسودة"]);
+    });
+    csvDownload("masar-payroll-" + month + ".csv", rows);
+  };
+
   A["report-csv"] = function () {
-    var month = today().slice(0, 7);
+    var month = reportMonth();
     var emps = activeEmployees();
     var att = (S.hr.attendance || []).filter(function (r) { return String(r.date).indexOf(month) === 0; });
     var attCounts = {};
