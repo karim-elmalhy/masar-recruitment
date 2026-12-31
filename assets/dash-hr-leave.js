@@ -301,11 +301,13 @@
                 var b = byKey[e.id + "|" + t.code] || localBalance(e.id, t.code, balYear());
                 if (b) { total += Number(b.available) || 0; counted++; }
               });
+              /* رقم واحد في مكان واحد: الشارة هي رصيد السنوي، والسنوي بيتشال من الشرائح */
               var head = annualBal
-                ? '<span class="badge ' + (annualBal.available < 0 ? "bad" : annualBal.available === 0 ? "warn" : "ok") + '">سنوي ' + num(annualBal.available) + "</span>"
-                : (counted ? '<span class="badge ok">إجمالي ' + num(total) + "</span>" : '<span class="badge">—</span>');
+                ? '<button class="btn small" data-act="open-balance" data-id="' + esc(e.id) + '" data-type="annual" title="رصيد الإجازة السنوية">' +
+                  'الإجازة السنوية <span class="badge ' + (annualBal.available < 0 ? "bad" : annualBal.available === 0 ? "" : "ok") + '">' + num(annualBal.available) + "</span></button>"
+                : (counted ? '<span class="badge">' + num(total) + " يوم إجمالي</span>" : '<span class="badge">—</span>');
               return '<div class="mc-meta">' + head +
-                mine.map(function (t) {
+                mine.filter(function (t) { return String(t.code) !== "annual"; }).map(function (t) {
                   var b = byKey[e.id + "|" + t.code] || localBalance(e.id, t.code, balYear());
                   var val = b ? Number(b.available) : null;
                   /* الصفر مش إنذار: لون محايد، والأحمر للنقص بس */
