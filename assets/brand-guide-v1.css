@@ -1,0 +1,284 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap");
+/* ============================================================
+   مسار — طبقة الهوية الرسمية · دليل الهوية البصرية 1.0
+   آخر طبقة بتتحمّل في كل صفحة، فبتغلب كل اللي قبلها.
+   مبنيّة حرفيًا على الدليل:
+     ص3  استراتيجية العلامة (نسخة الموقع في index.html)
+     ص4  الشعار: مربع زيتوني 64×64 بزوايا 16، خط متعرّج أبيض 6، نقطة ليموني
+     ص6  الألوان: #F4F5F6 · #EEF1EA · #A3E635 · #4D7C0F · #14171C
+     ص7  الخط: IBM Plex Sans Arabic — 36/700 · 22/700 · 16/400 · 13/400
+     ص9  نبرة الصوت: واضحة · ودودة · مباشرة
+     ص10 واجهة المنصة: أزرار 12px، بطاقات 16px، مسافات مضاعفات 8، أقل مس 44px
+   ============================================================ */
+
+:root {
+  --bg: #F4F5F6;
+  --soft: #EEF1EA;
+  --lime: #A3E635;
+  --brand: #4D7C0F;
+  --brand-2: #3F6212;
+  --dark: #14171C;
+  --ink: #14171C;
+  --ink-2: #3A3F47;
+  --muted: #5B6470;   /* 5.49:1 على الخلفية و6:1 على الأبيض — يعدّي WCAG AA */
+  --line: #E4E6E9;
+  --line-2: #D3D7DC;
+  --surface: #FFFFFF;
+  --surface-2: #FAFBFC;
+
+  --font: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* مسافات بمضاعفات 8 (ص10) */
+  --sp-1: 8px;
+  --sp-2: 16px;
+  --sp-3: 24px;
+  --sp-4: 32px;
+  --sp-5: 40px;
+  --sp-6: 48px;
+  --sp-8: 64px;
+
+  /* شكل (ص10) */
+  --r-btn: 12px;
+  --r-card: 16px;
+  --tap: 44px;
+
+  --shadow: 0 1px 2px rgba(20, 23, 28, .06);
+  --shadow-pop: 0 16px 40px -16px rgba(20, 23, 28, .32);
+  --ring: 0 0 0 3px rgba(77, 124, 15, .22);
+
+  --ease: cubic-bezier(.2, .7, .3, 1);
+  --t: 150ms;
+  color-scheme: light;
+}
+
+/* ---------- 1) الخط: IBM Plex Sans Arabic هو الخط الفعلي في كل صفحة ---------- */
+html, body, button, input, select, textarea, table, .btn, .nav-btn, .side-btn,
+.tb-btn, .me-tabs button, .chip, .badge, .field label, .tab, kbd {
+  font-family: var(--font) !important;
+}
+body { font-size: 16px; line-height: 1.65; color: var(--ink); background: var(--bg); }
+
+/* ---------- 2) مقياس الخط (ص7) ---------- */
+h1, .page-head h1, .hero h1, .site-hero h1 {
+  font-size: 36px !important; font-weight: 700 !important; line-height: 1.25 !important;
+  letter-spacing: -.01em; color: var(--ink);
+}
+h2, .card-head h2 { font-size: 22px !important; font-weight: 700 !important; line-height: 1.35 !important; }
+h3 { font-size: 18px; font-weight: 700; line-height: 1.4; }
+body, p, td, th, li, label, .lede { font-size: 16px; }
+.small, .muted, .hint, .note, .crumbs, .side-note, .brand-sub, .eyebrow,
+table.data thead th, .kpi .lbl, .field .hint, .me-kpi .h, .me-row .h {
+  font-size: 13px;
+}
+/* الأرقام: خط جدولي واضح */
+.kpi .num, .kpi .n, .stat-num, .bar-num, .num, .mono, .me-kpi .n,
+table.data td.num, .hero-stats b, .me-bal-n {
+  font-family: var(--mono) !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+/* في جداول كتيرة الأعمدة بننزل نص درجة عشان الصف يفضل مقروء (ص7: 16 أساسي / 13 ملاحظات) */
+table.data td { font-size: 15px; }
+
+/* ---------- 3) الشعار (ص4): مربع زيتوني + خط متعرّج أبيض + نقطة ليموني ---------- */
+/* بنكرر الكلاس مرتين عشان نغلب قواعد أقدم بنفس الاسم في الطبقات السابقة */
+.brand-mark.brand-mark, .side-mark.side-mark, .login-mark.login-mark, .sr-mark.sr-mark,
+.me-top .mark.me-top .mark, .tm-top .mark.tm-top .mark, .hero-card .mark.hero-card .mark {
+  background-color: transparent !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234D7C0F'/%3E%3Cpath d='M21 16H40a8 8 0 0 1 0 16H24a8 8 0 0 0 0 16H44' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='15' cy='16' r='5.5' fill='%23A3E635'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: contain !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  width: 40px; height: 40px; min-width: 24px;
+  display: inline-block;
+  vertical-align: middle;
+}
+.brand-mark.brand-mark > *, .side-mark.side-mark > *, .login-mark.login-mark > *, .sr-mark.sr-mark > *,
+.me-top .mark.me-top .mark > *, .tm-top .mark.tm-top .mark > * { display: none !important; }
+.brand-mark.brand-mark::after, .side-mark.side-mark::after, .login-mark.login-mark::after,
+.sr-mark.sr-mark::after, .me-top .mark.me-top .mark::after, .tm-top .mark.tm-top .mark::after { content: none !important; }
+/* مساحة الأمان: نصف ارتفاع الرمز من كل الجهات (ص5) */
+.brand { gap: var(--sp-2) !important; }
+
+/* ---------- 4) الشكل: 12px أزرار · 16px بطاقات · 44px أقل مس ---------- */
+.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn.btn-primary, .btn.btn-secondary,
+.side-btn, .tb-btn, .nav-toggle, .drawer-close, .me-top .out, .me-tabs button,
+.nav-btn, .nav-grp-btn {
+  border-radius: var(--r-btn) !important;
+  min-height: var(--tap);
+}
+.btn, .btn-primary, .btn-secondary, .btn-ghost { padding-inline: 20px; font-size: 15px; font-weight: 600; }
+.card, .panel, .kpi, .me-card, .me-kpi, .app-card, .drawer, .empty-state, .empty,
+.login-card, .price-card, .step-card, .hero-card, .modal, .table-wrap, .hero-note {
+  border-radius: var(--r-card) !important;
+}
+input, select, textarea, .input, .field input, .field select, .tb-search input {
+  border-radius: var(--r-btn) !important;
+  min-height: var(--tap);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  font-size: 16px;
+  padding-inline: 12px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible,
+.btn:focus-visible, button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.chip, .count-chip, .tag, .badge, .pill { border-radius: 999px; font-size: 13px; font-weight: 600; }
+.chip, .count-chip, .tag { background: var(--soft); color: var(--brand-2); border: 1px solid #DDE3D6; }
+
+/* ---------- 5) أسطح ---------- */
+body { background: var(--bg); }
+.card, .panel, .kpi, .me-card, .me-kpi, .app-card, .price-card, .step-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.sidebar, .side, .app-side, .admin-topbar, .topbar-dark, .me-top, .tm-top {
+  background: var(--dark) !important;
+  color: #E6E9EC;
+}
+.topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
+
+/* السايدبار: عنصر نشط واضح بالليموني على الفحمي (ص6: الليموني مش نص على أبيض) */
+.sidebar .nav-btn, .sidebar .nav-grp-btn { border-radius: var(--r-btn) !important; }
+.sidebar .nav-btn[aria-current="page"], .sidebar .nav-btn.active {
+  background: #242A33 !important;
+  color: var(--lime) !important;
+  box-shadow: inset 2px 0 0 var(--lime);
+}
+.sidebar .nav-grp-name { font-size: 15px; font-weight: 600; }
+.sidebar .nav-icon svg { width: 18px; height: 18px; }
+.sidebar .count, .sidebar .count-chip { background: rgba(163, 230, 53, .16); color: var(--lime); border: 0; }
+
+/* ---------- 6) مسافات على شبكة 8 ---------- */
+.page-head { margin-bottom: var(--sp-3); }
+.content { padding: var(--sp-3); }
+.card, .panel, .me-card, .app-card { padding: var(--sp-3); }
+.card-head, .card > h2, .me-card h2 { margin-bottom: var(--sp-2); }
+.me-card h2 { font-size: 18px !important; }
+.kpi { padding: var(--sp-2) var(--sp-3); }
+.grid, .cards, .kpi-grid, .mod-grid, .me-kpis { gap: var(--sp-2); }
+table.data td { padding-block: 10px; padding-inline: 12px; }
+table.data thead th { padding-block: 10px; padding-inline: 12px; font-weight: 600; }
+.section { padding-block: var(--sp-8); }
+.container { padding-inline: var(--sp-3); }
+
+/* ---------- 7) البوابة: شيل التيل القديم وخليها هوية مسار ---------- */
+.me-top, .tm-top { border-radius: 0 0 var(--r-card) var(--r-card) !important; }
+.me-kpi .n { color: var(--brand) !important; font-size: 24px; }
+.me-tabs button[aria-selected="true"] {
+  background: var(--brand) !important; border-color: var(--brand) !important; color: #fff !important;
+}
+.me-badge.ok { background: var(--soft) !important; color: var(--brand-2) !important; border: 1px solid #DDE3D6; }
+.me-badge.warn { background: #FFFBEB !important; color: #92400E !important; border: 1px solid #FDE68A; }
+.me-badge.bad { background: #FEF2F2 !important; color: #B42318 !important; border: 1px solid #FECACA; }
+.me-row { font-size: 15px; padding-block: 10px; }
+
+/* ---------- 8) الحالات الفاضية والأخطاء — بنبرة ص9 ---------- */
+.empty, .empty-state, .me-empty {
+  background: var(--surface);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-card);
+  padding: var(--sp-4) var(--sp-3);
+  text-align: center;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+.empty strong, .empty-state strong { display: block; color: var(--ink); font-size: 18px; font-weight: 700; margin-bottom: var(--sp-1); }
+.error-box, .error, .notice {
+  border-radius: var(--r-btn) !important;
+  font-size: 14px;
+  line-height: 1.7;
+  padding: 12px 16px;
+}
+.error-box { background: #FEF2F2; border: 1px solid #FECACA; color: #B42318; }
+
+/* ---------- 9) الحركة: قصيرة وبتحترم تقليل الحركة ---------- */
+.btn, .nav-btn, .card, .chip, .me-tabs button, a {
+  transition: background-color var(--t) var(--ease), border-color var(--t) var(--ease),
+    color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 10) الموبايل ---------- */
+@media (max-width: 640px) {
+  h1, .page-head h1, .hero h1, .site-hero h1 { font-size: 28px !important; }
+  .content { padding: var(--sp-2); }
+  .card, .panel, .me-card { padding: var(--sp-2); }
+}
+
+/* ---------- 11) الطباعة: كشف الراتب والخطابات ---------- */
+@media print {
+  body { background: #fff; }
+  .sidebar, .topbar, .side-foot, .tb-actions, .no-print, .btn { display: none !important; }
+  .card, .panel { border: 0; box-shadow: none; padding: 0; }
+  .content { padding: 0; }
+  h1 { font-size: 24px !important; }
+}
+
+/* ---------- 12) مكوّنات أساسية (كانت في طبقة «ج» واتنقلت هنا) ---------- */
+a { color: var(--brand-2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* أزرار */
+.btn.primary, .btn-primary, button.primary {
+  background: var(--brand) !important; border: 1px solid var(--brand) !important; color: #fff !important;
+}
+.btn.primary:hover, .btn-primary:hover, button.primary:hover {
+  background: var(--brand-2) !important; border-color: var(--brand-2) !important; color: #fff !important;
+}
+.btn, .btn-secondary, .btn-ghost, button.btn {
+  background: var(--surface); border: 1px solid var(--line-2); color: var(--ink);
+}
+.btn:hover, .btn-secondary:hover { background: var(--surface-2); border-color: var(--line-2); }
+.hero .btn-ghost, .site-hero .btn-ghost {
+  background: transparent !important; color: #fff !important; border: 1px solid #2B313A !important;
+}
+.hero .btn-ghost:hover, .site-hero .btn-ghost:hover { background: #242A33 !important; border-color: #242A33 !important; }
+
+/* الهيرو على الفحمي */
+.hero, .site-hero { background: var(--dark); color: #E6E9EC; }
+.hero .eyebrow, .site-hero .eyebrow, .hero .hl, .hero .stat-num, .hero .dot { color: var(--lime); }
+.hero .lede, .site-hero .lede, .hero .stat-label, .hero .stat-l, .hero .sub { color: #A9B0BA; }
+.hero-card, .site-hero .hero-card { background: #1C2027; border: 1px solid #2B313A; color: #E6E9EC; }
+.hero-stats > div, .site-hero .hero-stats > div { border-bottom: 1px solid #2B313A; color: #A9B0BA; }
+.site-hero .hero-note { border-top: 1px solid #2B313A; color: #6D7581; }
+
+/* جداول */
+table.data thead th { background: var(--surface-2); color: var(--muted); border-bottom: 1px solid var(--line); }
+table.data td { border-bottom: 1px solid var(--line); color: var(--ink); }
+table.data tbody tr:hover { background: var(--surface-2); }
+
+/* شارات */
+.badge.ok { background: #F0FDF4; color: #15803D; border: 1px solid #BBF7D0; }
+.badge.warn { background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A; }
+.badge.bad { background: #FEF2F2; color: #B42318; border: 1px solid #FECACA; }
+.ico { background: var(--soft); color: var(--brand-2); border: 1px solid #DDE3D6; }
+
+/* عنوان كارت الدخول: مش عنوان صفحة، فبينزل لـ28px بدل 36 */
+.login-card h1, .login-wrap h1 { font-size: 28px !important; line-height: 1.3 !important; }
+
+/* ---------- 13) تباين ولينكات (نتايج axe/pa11y على الموقع الحقيقي) ---------- */
+/* أي لينك جوه نص لازم يكون معرّف بخط تحت، مش باللون بس */
+p a, li a, td a, .small a, .muted a, .lede a, .site-footer a, .hint a {
+  text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px;
+}
+.site-footer, .site-footer .small { color: #4F5860; }
+/* نص فاتح على الفحمي لازم يفضل مقروء */
+.sidebar .side-note, .sidebar .side-sub, .hero .small, .site-hero .small { color: #A9B0BA; }
