@@ -126,6 +126,7 @@
       '<div class="me-kpi"><div class="n">' + (lastPay ? money(lastPay.net) : "—") + '</div><div class="l">آخر صافي راتب</div><div class="h">' + (lastPay ? esc(monthLabel(lastPay.month)) : "لسه مفيش") + '</div></div>' +
       '<div class="me-kpi"><div class="n">' + (e.hireDate ? fmtDate(e.hireDate) : "—") + '</div><div class="l">تاريخ التعيين</div><div class="h">' + esc(e.jobTitle || "") + '</div></div>' +
       "</div>" +
+      noticesCard() +
       (pendingSelf.length ? '<div class="me-card"><h2>محتاج منك خطوة</h2>' + pendingSelf.map(function (r) {
         return '<div class="me-row"><span>تقييم ذاتي لفترة ' + esc(r.period) + "</span>" +
           '<a class="btn small primary" href="self-review.html?t=' + encodeURIComponent(r.selfToken) + '">املا التقييم</a></div>';
@@ -134,6 +135,33 @@
       ((d.requests || []).length ? (d.requests || []).slice(0, 4).map(function (r) {
         return '<div class="me-row"><span>' + esc(r.subject) + "</span>" + badge(REQ_STATUS[r.status] || r.status, r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "warn") + "</div>";
       }).join("") : '<div class="me-empty">مفيش طلبات لسه.</div>') + "</div>";
+  }
+
+  function noticesCard() {
+    var list = S.notices || [];
+    var unread = list.filter(function (n) { return !n.readAt; });
+    if (!list.length) return "";
+    var rows = list.slice(0, 6).map(function (n) {
+      return '<div class="me-row"><span>' + (n.readAt ? "" : '<b style="color:var(--brand)">• </b>') +
+        esc(n.title) + (n.body ? '<div class="small muted">' + esc(n.body) + "</div>" : "") + "</span>" +
+        (n.readAt ? '<span class="badge">مقروء</span>' : '<button class="btn small" type="button" data-notice="' + esc(n.id) + '">علّم مقروء</button>') + "</div>";
+    }).join("");
+    return '<div class="me-card"><h2>إشعاراتي' + (unread.length ? " (" + unread.length + " جديد)" : "") + "</h2>" + rows + "</div>";
+  }
+
+  function markNotice(id, btn) {
+    var s = session();
+    if (!s || !s.token) return;
+    btn.disabled = true;
+    api({ action: "readNotification", token: s.token, id: id }).then(function (res) {
+      if (res && res.ok) {
+        (S.notices || []).forEach(function (n) { if (String(n.id) === String(id)) n.readAt = res.readAt || "1"; });
+        render();
+      } else {
+        btn.disabled = false;
+        alert((res && res.error) || "تعذّر التعليم");
+      }
+    }).catch(function (e) { btn.disabled = false; alert(e.message || "تعذّر التعليم"); });
   }
 
   function viewNew(d) {
@@ -373,6 +401,9 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-ack]"), function (b) {
       b.addEventListener("click", function () { acknowledge(b.getAttribute("data-ack"), b); });
     });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-notice]"), function (b) {
+      b.addEventListener("click", function () { markNotice(b.getAttribute("data-notice"), b); });
+    });
   }
 
   function printSlip(id) {
@@ -442,6 +473,9 @@
       }).catch(function () {});
       api({ action: "myDocuments", token: s.token }).then(function (dd) {
         if (dd && dd.ok) { S.docs = dd.documents || []; if (S.tab === "docs") render(); }
+      }).catch(function () {});
+      api({ action: "myNotifications", token: s.token, params: { limit: 30 } }).then(function (nn) {
+        if (nn && nn.ok) { S.notices = nn.rows || []; S.noticesUnread = nn.unread || 0; render(); }
       }).catch(function () {});
       $("meName").textContent = (res.employee && res.employee.name) || (res.user && res.user.name) || "—";
       $("meMeta").textContent = [(res.employee && res.employee.jobTitle), (res.employee && res.employee.code)].filter(Boolean).join(" · ") || "موظف";
