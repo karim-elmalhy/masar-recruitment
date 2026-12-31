@@ -856,22 +856,40 @@ function myAttendance_(token, month) {
   var m = String(month || new Date().toISOString().slice(0, 7)).slice(0, 7);
   if (!/^\d{4}-\d{2}$/.test(m)) throw new Error('الشهر مطلوب بصيغة YYYY-MM');
   var shift = readAll_('Shifts').filter(function (sh) { return String(sh.id) === String(emp.shiftId); })[0] || null;
-  var rows = readAll_('Attendance')
-    .filter(function (r) { return String(r.employeeId) === empId && String(r.date).slice(0, 7) === m; })
-    .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })
-    .map(function (r) {
-      return {
-        date: String(r.date).slice(0, 10), status: r.status || '',
-        checkIn: r.checkIn || '', checkOut: r.checkOut || '',
-        minutesLate: numOr0_(r.minutesLate), note: r.note || ''
-      };
-    });
-  var counts = { present: 0, late: 0, absent: 0, leave: 0, other: 0 };
+  var raw = {};
+  readAll_('Attendance').forEach(function (r) {
+    if (String(r.employeeId) !== empId) return;
+    if (String(r.date).slice(0, 7) !== m) return;
+    raw[String(r.date).slice(0, 10)] = r;
+  });
+  /* كل أيام الشهر: اللي ملهوش بصمة بياخد حالته الحقيقية (راحة أسبوعية/عطلة/مفيش سجل) */
+  var hm = holidayMap_();
+  var ww = String(settingVal_('leave.workWeek', 'sun-thu'));
+  var y0 = Number(m.slice(0, 4)), mo0 = Number(m.slice(5, 7));
+  var lastDay = new Date(Date.UTC(y0, mo0, 0)).getUTCDate();
+  var rows = [];
+  for (var d = 1; d <= lastDay; d++) {
+    var iso = m + '-' + (d < 10 ? '0' : '') + d;
+    var rec = raw[iso];
+    if (rec) {
+      rows.push({
+        date: iso, status: rec.status || '', checkIn: rec.checkIn || '', checkOut: rec.checkOut || '',
+        minutesLate: numOr0_(rec.minutesLate), note: rec.note || ''
+      });
+      continue;
+    }
+    var dt = new Date(iso + 'T00:00:00Z');
+    if (hm[iso]) rows.push({ date: iso, status: 'holiday', checkIn: '', checkOut: '', minutesLate: 0, note: hm[iso] });
+    else if (isWeekend_(dt, ww)) rows.push({ date: iso, status: 'weekly_off', checkIn: '', checkOut: '', minutesLate: 0 });
+    else rows.push({ date: iso, status: 'no_record', checkIn: '', checkOut: '', minutesLate: 0 });
+  }
+  var counts = { present: 0, late: 0, absent: 0, leave: 0, off: 0, other: 0 };
   rows.forEach(function (r) {
     if (r.status === 'present') counts.present++;
     else if (r.status === 'late') counts.late++;
     else if (r.status === 'absent') counts.absent++;
     else if (r.status === 'leave') counts.leave++;
+    else if (r.status === 'weekly_off' || r.status === 'holiday') counts.off++;
     else counts.other++;
   });
   return {

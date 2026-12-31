@@ -20,12 +20,17 @@
   .me-top .out { margin-inline-start: auto; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.3);
     border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; }
   .me-wrap { max-width: 980px; margin: 0 auto; padding: 16px 14px 90px; }
-  .me-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 6px; }
+  .me-tabs { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden;
+    padding-bottom: 8px; margin-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; max-width: 100%; }
   .me-tabs button { flex: none; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px;
     padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; min-height: 40px; }
   .me-tabs button[aria-selected="true"] { background: #0b5e52; color: #fff; border-color: #0b5e52; }
   /* شارة الحالة في صف الحضور: ارتفاع ثابت ومحاذاة وسط عشان الصف ما يبقاش مربع كبير */
-  #view .me-row > .badge, #view .me-row > span.badge { align-self: center; height: 26px; min-height: 0; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 999px; }
+  /* صف الحضور: الحالة شريحة على نفس سطر التاريخ مش مربع لوحده */
+  #view .att-row { display: block; }
+  #view .att-row .att-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #view .att-row .badge { height: 24px; min-height: 0; padding: 0 10px; display: inline-flex; align-items: center;
+    border-radius: 999px; font-size: 12px; line-height: 1; align-self: center; }
   .me-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 12px; }
   .me-card h2 { font-size: 15px; margin-bottom: 10px; }
   .me-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
@@ -123,6 +128,8 @@
     Array.prototype.forEach.call($("tabs").querySelectorAll("button"), function (b) {
       b.addEventListener("click", function () { S.tab = b.getAttribute("data-tab"); render(); });
     });
+    var active = $("tabs").querySelector('button[aria-selected="true"]');
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
   function viewHome(d) {
@@ -359,7 +366,8 @@
     }).catch(function (e) { S.att = { ok: false, error: e.message || "تعذّر تحميل الحضور" }; render(); });
   }
 
-  var ATT_LABEL = { present: "حاضر", late: "متأخر", absent: "غائب", leave: "إجازة", holiday: "عطلة", remote: "عن بعد", permission: "إذن", mission: "مأمورية" };
+  var ATT_LABEL = { present: "حاضر", late: "متأخر", absent: "غائب", leave: "إجازة", holiday: "عطلة رسمية",
+    weekly_off: "راحة أسبوعية", no_record: "مفيش سجل", remote: "عن بعد", permission: "إذن", mission: "مأمورية" };
   var DAY_NAMES = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 
   function viewAttendance(d) {
@@ -379,7 +387,8 @@
     var c = att.counts || {};
     var summary = '<div class="me-row" style="flex-wrap:wrap;gap:6px">' +
       badge("حضور " + (c.present || 0), "ok") + badge("تأخير " + (c.late || 0), (c.late ? "warn" : "ok")) +
-      badge("غياب " + (c.absent || 0), (c.absent ? "bad" : "ok")) + badge("إجازة " + (c.leave || 0), "ok") + "</div>";
+      badge("غياب " + (c.absent || 0), (c.absent ? "bad" : "ok")) + badge("إجازة " + (c.leave || 0), "ok") +
+      badge("راحة/عطلة " + (c.off || 0), "") + "</div>";
     var shiftLine = att.shift
       ? '<div class="small muted">ورديتك: ' + esc(att.shift.name || "") + " " + esc(att.shift.startTime || "") + "–" + esc(att.shift.endTime || "") +
         (att.shift.graceMinutes ? " · سماح " + att.shift.graceMinutes + " دقيقة" : "") + "</div>"
@@ -388,12 +397,13 @@
       var dow = new Date(String(r.date) + "T00:00:00Z").getUTCDay();
       var punches = (r.checkIn || r.checkOut)
         ? "دخول " + esc(r.checkIn || "—") + " · خروج " + esc(r.checkOut || "—")
-        : "مفيش بصمات";
+        : (r.status === "weekly_off" ? "يوم راحة" : r.status === "holiday" ? "عطلة رسمية" : "مفيش بصمات");
       var late = r.minutesLate ? " · متأخر " + r.minutesLate + " د" : "";
-      return '<div class="me-row"><div><b>' + esc(fmtDate(r.date)) + "</b> " +
+      var kind = r.status === "absent" ? "bad" : r.status === "late" ? "warn" : (r.status === "weekly_off" || r.status === "holiday" || r.status === "no_record") ? "" : "ok";
+      return '<div class="me-row att-row"><div class="att-head"><b>' + esc(fmtDate(r.date)) + "</b>" +
         '<span class="small muted">' + esc(DAY_NAMES[dow] || "") + "</span>" +
-        '<div class="small muted">' + punches + late + "</div></div>" +
-        badge(ATT_LABEL[r.status] || r.status || "—", r.status === "absent" ? "bad" : r.status === "late" ? "warn" : "ok") + "</div>";
+        badge(ATT_LABEL[r.status] || r.status || "—", kind) + "</div>" +
+        '<div class="small muted">' + punches + late + "</div></div>";
     }).join("");
     return '<div class="me-card"><h2>حضوري — ' + esc(monthLabel2(month)) + "</h2>" + head + shiftLine + summary +
       (rows || '<div class="me-empty">مفيش سجلات حضور للشهر ده.</div>') +
