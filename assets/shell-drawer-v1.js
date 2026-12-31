@@ -54,6 +54,14 @@
     var t = document.getElementById("sideToggle");
     if (t) t.setAttribute("aria-expanded", "false");
   }
+  /* على الموبايل الزرار بيفتح الدرج، فالوصف لازم يقول «فتح» مش «طي» */
+  function syncLabel() {
+    var t = document.getElementById("sideToggle");
+    if (!t) return;
+    if (isMobile()) { t.setAttribute("aria-label", "فتح القائمة"); t.setAttribute("title", "فتح القائمة"); }
+    else { t.setAttribute("aria-label", "طي القائمة الجانبية"); t.setAttribute("title", "طي القائمة"); }
+  }
+
   function toggle() {
     var sh = shell();
     if (!sh) return;
@@ -61,6 +69,8 @@
   }
 
   function wire() {
+    syncLabel();
+    window.addEventListener("resize", syncLabel);
     var t = document.getElementById("sideToggle");
     if (t && !t.__drawerWired) {
       t.__drawerWired = true;
