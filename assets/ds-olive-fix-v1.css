@@ -1,0 +1,61 @@
+/* ============================================================
+   مسار — تصحيح ألوان الهوية (v1)
+   ملف مولَّد: بياخد أي لون قديم (تيل/أزرق/بنفسجي/ليموني) في ملفات
+   النظام القديمة ويحوّله لأقرب لون من بالِت «أوليف».
+   بيتحمّل آخر ملف في كل صفحة عشان يغلب.
+   ============================================================ */
+.side-mark { background:rgba(255, 255, 255, .16) !important }
+.modal-back { background:rgba(35, 39, 42, .5) !important }
+.row-new td { background:#eef1ea !important }
+.nav-toggle { border:1px solid rgba(255, 255, 255, .28) !important; background:rgba(255, 255, 255, .12) !important }
+.input::placeholder { color:#8fa383 !important }
+.input[aria-invalid="true"], .select[aria-invalid="true"] { box-shadow:0 0 0 3px rgba(156, 59, 49, .12) !important }
+table.data tbody tr:hover { background:#eef1ea !important }
+.overlay { background:rgba(51, 82, 107, .5) !important }
+.skel { background:linear-gradient(90deg, #eef3f7 25%, #eef3f7 37%, #eef3f7 63%) !important }
+.dp-grid button:disabled { color:#c2c6b7 !important }
+.skeleton { background:linear-gradient(90deg, #eef3f7 25%, #eef3f7 37%, #eef3f7 63%) !important }
+.modal-back, .drawer-backdrop { background:rgba(51, 82, 107, .5) !important }
+.me-top .mark, .tm-top .mark { color:#33526b !important }
+:focus-visible { outline:3px solid #8fa383 !important }
+.brand-mark { box-shadow:0 6px 14px -8px rgba(63, 82, 51, .9) !important }
+.eyebrow .dot { background:#3f5233 !important }
+.input:focus, .select:focus, .textarea:focus { box-shadow:0 0 0 3px rgba(63, 82, 51, .14) !important }
+.dropzone { background:#eef1ea !important }
+.dropzone[aria-invalid="true"] { background:#fbf0ee !important }
+.ref-box { background:#eef1ea !important }
+.toast { background:#3f5233 !important; box-shadow:0 14px 30px -12px rgba(35, 39, 42, .45) !important }
+.toast.error { background:#9c3b31 !important }
+.demo-banner { background:#f6f1e5 !important; border-bottom:1px solid #b99b5c !important; color:#8a6410 !important }
+.admin-body { background:#f7f5f0 !important }
+table.data thead th { background:#eef1ea !important }
+table.data tbody tr:hover { background:#eef1ea !important }
+.status-new { color:#33526b !important; background:#eef3f7 !important; border-color:#eef3f7 !important }
+.status-reviewed { color:#8a6410 !important; background:#f6f1e5 !important; border-color:#b99b5c !important }
+.status-interview { color:#33526b !important; background:#eef3f7 !important; border-color:#eef3f7 !important }
+.status-offer { color:#3f5233 !important; background:#eef1ea !important; border-color:#eef1ea !important }
+.status-rejected { color:#9c3b31 !important; background:#fbf0ee !important; border-color:#fbf0ee !important }
+.drawer-backdrop { background:rgba(63, 82, 51, .38) !important }
+.drawer { box-shadow:-20px 0 50px -30px rgba(35, 39, 42, .5) !important }
+.detail-block .body-text { background:#eef1ea !important }
+.note-item { background:#eef1ea !important }
+.drawer-foot { background:#eef1ea !important }
+.skeleton { background:linear-gradient(90deg, #eef1ea 25%, #eef1ea 37%, #eef1ea 63%) !important }
+.job-details { background:#eef1ea !important }
+.error-box { border:1px solid #fbf0ee !important }
+
+/* أزرار وشارات: قواعد صريحة بدل التوليد */
+.btn-primary, .btn.primary { background: #3f5233 !important; border-color: #3f5233 !important; color: #fff !important; }
+.btn-primary:hover, .btn.primary:hover { background: #33422a !important; border-color: #33422a !important; color: #fff !important; }
+.btn-secondary, .btn { background: #fff !important; border: 1px solid #d7d2c6 !important; color: #23272a !important; }
+.btn-secondary:hover, .btn:hover { background: #fbfaf7 !important; border-color: #d5ddcd !important; }
+.btn-ghost { background: transparent !important; color: #3f5233 !important; }
+.btn-danger { background: #fbf0ee !important; border-color: #ecd2cc !important; color: #9c3b31 !important; }
+.chip, .count-chip, .me-badge { background: #eef1ea !important; color: #3f5233 !important; border-color: #d5ddcd !important; }
+.badge.ok, .badge.good { background: #eff5ee !important; color: #3d6b46 !important; border-color: #cddfc9 !important; }
+.badge.warn { background: #fbf4e2 !important; color: #8a6410 !important; border-color: #ecdcb2 !important; }
+.badge.bad, .badge.danger { background: #fbf0ee !important; color: #9c3b31 !important; border-color: #ecd2cc !important; }
+.badge.info { background: #eef3f7 !important; color: #33526b !important; border-color: #cfdde7 !important; }
+a { color: #3f5233; }
+a:hover { color: #33422a; }
+::selection { background: #d5ddcd; color: #23272a; }
