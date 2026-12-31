@@ -750,8 +750,9 @@
             "</td><td>" + esc(x.minutes || 0) + "</td><td>" + statusBadge(x.status) + "</td><td>" +
             (x.status === "pending"
               ? '<button class="btn small primary" data-act="decide-permission" data-id="' + esc(x.id) + '" data-decision="approved">موافقة</button> ' +
-                '<button class="btn small danger" data-act="decide-permission" data-id="' + esc(x.id) + '" data-decision="rejected">رفض</button>'
-              : '<button class="btn small" data-act="delete-permission" data-id="' + esc(x.id) + '">حذف</button>') +
+                '<button class="btn small danger" data-act="decide-permission" data-id="' + esc(x.id) + '" data-decision="rejected">رفض</button> '
+              : '<button class="btn small" data-act="delete-permission" data-id="' + esc(x.id) + '">حذف</button> ') +
+            '<button class="btn small" data-act="form-for" data-id="permission|' + esc(x.id) + '|' + esc(x.employeeId) + '">نموذج</button>' +
             "</td></tr>";
         }).join("") + "</tbody></table></div>"
         : '<div class="empty"><strong>مفيش أذونات</strong>سجّل إذن تأخير أو انصراف مبكر، ولما يتعتمد بيتسجل حضور.</div>') +
@@ -767,8 +768,9 @@
             '</td><td class="nowrap">' + esc(D.fmtDate(x.toDate)) + "</td><td>" + esc(missionDays(x)) + "</td><td>" + statusBadge(x.status) + "</td><td>" +
             (x.status === "pending"
               ? '<button class="btn small primary" data-act="decide-mission" data-id="' + esc(x.id) + '" data-decision="approved">موافقة</button> ' +
-                '<button class="btn small danger" data-act="decide-mission" data-id="' + esc(x.id) + '" data-decision="rejected">رفض</button>'
-              : '<button class="btn small" data-act="delete-mission" data-id="' + esc(x.id) + '">حذف</button>') +
+                '<button class="btn small danger" data-act="decide-mission" data-id="' + esc(x.id) + '" data-decision="rejected">رفض</button> '
+              : '<button class="btn small" data-act="delete-mission" data-id="' + esc(x.id) + '">حذف</button> ') +
+            '<button class="btn small" data-act="form-for" data-id="mission|' + esc(x.id) + '|' + esc(x.employeeId) + '">نموذج</button>' +
             "</td></tr>";
         }).join("") + "</tbody></table></div>"
         : '<div class="empty"><strong>مفيش مأموريات</strong>المأمورية المعتمدة بتتسجل حضور «مأمورية» لكل يوم.</div>') +
@@ -2224,7 +2226,9 @@
         (x.status === "pending"
           ? '<button class="btn small primary" data-act="decide-permission" data-id="' + esc(x.id) + '" data-decision="approved">موافقة</button> ' +
             '<button class="btn small danger" data-act="decide-permission" data-id="' + esc(x.id) + '" data-decision="rejected">رفض</button>'
-          : '<span class="small muted">' + esc(x.decidedBy || "") + "</span>") + "</td></tr>";
+          : '<span class="small muted">' + esc(x.decidedBy || "") + "</span>") +
+        ' <button class="btn small" data-act="form-for" data-id="permission|' + esc(x.id) + '|' + esc(x.employeeId) + '">نموذج</button>' +
+        "</td></tr>";
     }).join("");
     var misRows = missions.map(function (x) {
       var e = empById(x.employeeId);
@@ -2234,7 +2238,9 @@
         (x.status === "pending"
           ? '<button class="btn small primary" data-act="decide-mission" data-id="' + esc(x.id) + '" data-decision="approved">موافقة</button> ' +
             '<button class="btn small danger" data-act="decide-mission" data-id="' + esc(x.id) + '" data-decision="rejected">رفض</button>'
-          : '<span class="small muted">' + esc(x.decidedBy || "") + "</span>") + "</td></tr>";
+          : '<span class="small muted">' + esc(x.decidedBy || "") + "</span>") +
+        ' <button class="btn small" data-act="form-for" data-id="mission|' + esc(x.id) + '|' + esc(x.employeeId) + '">نموذج</button>' +
+        "</td></tr>";
     }).join("");
     return {
       title: "الأذونات والمأموريات",

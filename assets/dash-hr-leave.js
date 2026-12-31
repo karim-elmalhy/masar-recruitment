@@ -209,7 +209,8 @@
     return '<button class="btn small primary" data-act="leave-decide" data-id="' + esc(l.id) + '" data-decision="approved" data-level="' +
       esc(s.current) + '">' + label + "</button> " +
       '<button class="btn small danger" data-act="leave-decide" data-id="' + esc(l.id) + '" data-decision="rejected" data-level="' +
-      esc(s.current) + '">رفض</button>';
+      esc(s.current) + '">رفض</button>' +
+      ' <button class="btn small" data-act="form-for" data-id="leave|' + esc(l.id) + '|' + esc(l.employeeId) + '">نموذج</button>';
   }
 
   /* ================== الأرصدة ================== */

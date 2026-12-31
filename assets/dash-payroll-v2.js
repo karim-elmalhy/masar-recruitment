@@ -144,7 +144,8 @@
           "<td>" + esc(money(l.monthlyDeduction)) + "</td><td>" + num(l.paidInstallments) + "</td>" +
           "<td>" + esc(money(l.remaining)) + "</td><td>" + esc(l.startMonth || "—") + "</td>" +
           '<td><span class="badge ' + (String(l.status) === "active" ? "warn" : "ok") + '">' + (String(l.status) === "active" ? "شغالة" : "خلصت") + "</span></td>" +
-          '<td><button class="btn small danger" data-act="del-loan" data-id="' + esc(l.id) + '">حذف</button></td></tr>';
+          '<td><button class="btn small danger" data-act="del-loan" data-id="' + esc(l.id) + '">حذف</button> ' +
+            '<button class="btn small" data-act="form-for" data-id="loan|' + esc(l.id) + '|' + esc(l.employeeId) + '">نموذج</button></td></tr>';
       }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش سلف مسجلة.</p>';
     var cards = '<div class="mobile-cards">' + rows.map(function (l) {
       return '<div class="mobile-card"><div class="mc-top"><span class="mc-name">' + esc(l.employeeName || "") + "</span>" +
