@@ -240,14 +240,49 @@ function doPost(e) {
 
 /* ---------- الأمان ---------- */
 
+/* ---- حماية كلمة مرور اللوحة: عدّاد محاولات + قفل مؤقت ----
+   المحاولات الفاشلة تتسجّل في Script Properties، وبعد PIN_MAX_TRIES
+   محاولة يتقفل الدخول PIN_LOCK_MINUTES دقيقة. المحاولة الناجحة تصفّر العدّاد. */
+var PIN_MAX_TRIES = 5;
+var PIN_LOCK_MINUTES = 15;
+
+function pinProps_() { return PropertiesService.getScriptProperties(); }
+
+function pinLockLeftMs_() {
+  var until = Number(pinProps_().getProperty('PIN_LOCK_UNTIL') || 0);
+  var left = until - Date.now();
+  return left > 0 ? left : 0;
+}
+
 function requirePin_(pin) {
-  var expected = PropertiesService.getScriptProperties().getProperty('ADMIN_PIN');
+  var props = pinProps_();
+  var expected = props.getProperty('ADMIN_PIN');
   if (!expected) throw new Error('لم يتم ضبط ADMIN_PIN في Script Properties بعد. راجع دليل الإعداد.');
   if (String(expected).length < 8) throw new Error('كلمة مرور لوحة التحكم قصيرة جدًا؛ اجعل ADMIN_PIN ثمانية أحرف على الأقل ويفضل ألا تكون أرقامًا فقط.');
-  if (String(pin || '') !== String(expected)) {
-    Utilities.sleep(1500); // إبطاء محاولات التخمين المتتالية
-    throw new Error('كلمة المرور غير صحيحة');
+
+  var leftMs = pinLockLeftMs_();
+  if (leftMs > 0) {
+    var mins = Math.ceil(leftMs / 60000);
+    throw new Error('الدخول مقفول مؤقتًا بعد محاولات خاطئة متكررة. جرّب تاني بعد ' + mins + ' دقيقة.');
   }
+
+  if (String(pin || '') !== String(expected)) {
+    var fails = Number(props.getProperty('PIN_FAILS') || 0) + 1;
+    if (fails >= PIN_MAX_TRIES) {
+      props.setProperty('PIN_FAILS', '0');
+      props.setProperty('PIN_LOCK_UNTIL', String(Date.now() + PIN_LOCK_MINUTES * 60000));
+      Utilities.sleep(1500); // إبطاء محاولات التخمين المتتالية
+      throw new Error('الدخول اتقفل ' + PIN_LOCK_MINUTES + ' دقيقة بعد ' + PIN_MAX_TRIES + ' محاولات خاطئة.');
+    }
+    props.setProperty('PIN_FAILS', String(fails));
+    Utilities.sleep(1500);
+    var rem = PIN_MAX_TRIES - fails;
+    var remTxt = rem === 1 ? 'باقي محاولة واحدة' : rem === 2 ? 'باقي محاولتان' : 'باقي ' + rem + ' محاولات';
+    throw new Error('كلمة المرور غير صحيحة (' + remTxt + ' قبل القفل)');
+  }
+
+  props.setProperty('PIN_FAILS', '0');
+  props.deleteProperty('PIN_LOCK_UNTIL');
 }
 
 function sheet_(name) {

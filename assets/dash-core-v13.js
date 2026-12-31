@@ -10,15 +10,17 @@
   "use strict";
 
   var cfg = window.MASAR_CONFIG || {};
-  var apiUrl = cfg.webAppUrl || "";
+  var cfgUrl = cfg.webAppUrl || "";
+  var apiUrl = cfgUrl;
+  /* ?api= و ?demo= للتجربة المحلية بس. لو فيه webAppUrl مضبوط في الإعدادات،
+     مفيش أي طريقة من اللينك تغيّر الوجهة أو تفتح وضع تجريبي —
+     يعني مفيش PIN تجريبي بيفتح اللوحة على النسخة الحقيقية. */
   try {
     var qp = new URLSearchParams(window.location.search);
-    if (qp.has("api")) apiUrl = qp.get("api");
+    if (!cfgUrl && qp.has("api")) apiUrl = qp.get("api");
   } catch (e) {}
-  /* وضع العرض التجريبي: ?demo=1 بيفتح اللوحة ببيانات تجريبية من غير ما يلمس
-     الباك-إند الحقيقي — مفيد للعرض على عميل أو لمراجعة الشكل. */
   var FORCE_DEMO = false;
-  try { FORCE_DEMO = new URLSearchParams(window.location.search).has("demo"); } catch (e) {}
+  try { FORCE_DEMO = !cfgUrl && new URLSearchParams(window.location.search).has("demo"); } catch (e) {}
   var DEMO = !apiUrl || FORCE_DEMO;
   var DEMO_KEY = "masar.dash.demo.v1";
 
