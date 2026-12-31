@@ -60,7 +60,7 @@
             '<td><span class="badge ' + (g.status === "accepted" ? "ok" : "") + '">' + esc(G_STATUS[g.status] || g.status || "—") + "</span></td>" +
             "<td>" + esc(g.decision || "—") + "</td>" +
             "<td>" + esc(g.decidedBy || "—") + "</td>" +
-            "<td>" + esc(String(g.createdAt || "").slice(0, 10)) + "</td>" +
+            "<td>" + esc(g.createdAt ? D.fmtDate(g.createdAt) : "—") + "</td>" +
             '<td class="nowrap"><button class="btn small" data-act="grievance-edit" data-id="' + esc(g.id) + '">تعديل</button> ' +
             '<button class="btn small" data-act="grievance-decide" data-id="' + esc(g.id) + '">قرار</button> ' +
             '<button class="btn small" data-act="form-for" data-id="grievance|' + esc(g.id) + '|' + esc(g.employeeId) + '">نموذج</button></td></tr>';
@@ -71,7 +71,7 @@
       var e = empById(g.employeeId);
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(g.subject || "—") + '</div><span class="spacer"></span>' +
         '<span class="badge ' + (g.status === "accepted" ? "ok" : "") + '">' + esc(G_STATUS[g.status] || g.status || "—") + "</span></div>" +
-        '<div class="cell-sub">' + esc(g.employeeName || (e && e.name) || "—") + " · " + esc(String(g.createdAt || "").slice(0, 10)) + "</div>" +
+        '<div class="cell-sub">' + esc(g.employeeName || (e && e.name) || "—") + (g.createdAt ? " · " + esc(D.fmtDate(g.createdAt)) : "") + "</div>" +
         (g.decision ? '<div class="mc-meta"><span>القرار: ' + esc(g.decision) + "</span></div>" : "") +
         '<div class="approval-actions">' +
           '<button class="btn small" data-act="grievance-edit" data-id="' + esc(g.id) + '">تعديل</button>' +
@@ -128,18 +128,21 @@
 
   /* ---------------- التدريب ---------------- */
   var T_STATUS = { planned: "مخطط", open: "مفتوح", running: "جاري", done: "منتهي", cancelled: "ملغي" };
+  /* نوع البرنامج: القيم الداخلية إنجليزي واللي بيظهر عربي */
+  var T_MODE = { in_person: "حضوري", online: "أونلاين", blended: "مدمج" };
+  var C_TYPE = { laptop: "لابتوب", phone: "موبايل", keys: "مفاتيح", car: "سيارة", uniform: "زي رسمي", other: "أخرى" };
   var E_STATUS = { nominated: "مرشّح", enrolled: "مسجّل", attended: "حضر", completed: "أتم", dropped: "انسحب" };
   function trainings() { return arr("trainings"); }
   function enrollments() { return arr("trainingEnrollments"); }
   VIEWS.training = function () {
     var trs = trainings(), ens = enrollments();
     var trTable = trs.length
-      ? '<div class="table-wrap"><table class="data"><thead><tr><th>البرنامج</th><th>الجهة</th><th>من</th><th>إلى</th><th>ساعات</th><th>تكلفة</th><th>الحالة</th><th>مرشحين</th><th></th></tr></thead><tbody>' +
+      ? '<div class="table-wrap"><table class="data"><thead><tr><th>البرنامج</th><th>الجهة</th><th>من</th><th>إلى</th><th>ساعات</th><th>تكلفة</th><th>الحالة</th><th>المرشحون</th><th></th></tr></thead><tbody>' +
         trs.map(function (t) {
           var n = ens.filter(function (e) { return String(e.trainingId) === String(t.id); }).length;
           return "<tr><td>" + esc(t.title || "—") + "</td><td>" + esc(t.provider || "—") + "</td>" +
-            "<td>" + esc(t.startDate || "—") + "</td><td>" + esc(t.endDate || "—") + "</td>" +
-            "<td>" + (num(t.hours) || "—") + "</td><td>" + (num(t.cost) ? num(t.cost).toLocaleString("ar-EG") : "—") + "</td>" +
+            "<td>" + esc(t.startDate ? D.fmtDate(t.startDate) : "—") + "</td><td>" + esc(t.endDate ? D.fmtDate(t.endDate) : "—") + "</td>" +
+            "<td>" + (num(t.hours) || "—") + "</td><td>" + (num(t.cost) ? D.money(num(t.cost)) : "—") + "</td>" +
             '<td><span class="badge">' + esc(T_STATUS[t.status] || t.status || "—") + "</span></td>" +
             "<td>" + n + "</td>" +
             '<td class="nowrap"><button class="btn small" data-act="training-edit" data-id="' + esc(t.id) + '">تعديل</button> ' +
@@ -153,16 +156,19 @@
           return "<tr><td>" + esc(e.employeeName || "—") + "</td><td>" + esc(t.title || "—") + "</td>" +
             '<td><span class="badge">' + esc(E_STATUS[e.status] || e.status || "—") + "</span></td>" +
             "<td>" + (e.score === undefined || e.score === "" ? "—" : esc(e.score)) + "</td>" +
-            '<td><button class="btn small" data-act="enroll-status" data-id="' + esc(e.id) + '">تحديث</button></td></tr>';
+            '<td class="nowrap">' + (e.certificateUrl
+              ? '<a class="btn small" href="' + esc(e.certificateUrl) + '" target="_blank" rel="noopener">الشهادة</a> '
+              : "") +
+              '<button class="btn small" data-act="enroll-status" data-id="' + esc(e.id) + '">تحديث</button></td></tr>';
         }).join("") + "</tbody></table></div>"
       : '<p class="small muted">مفيش ترشيحات لسه.</p>';
     var trCards = trs.map(function (t) {
       var n2 = ens.filter(function (e) { return String(e.trainingId) === String(t.id); }).length;
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(t.title || "—") + '</div><span class="spacer"></span>' +
         '<span class="badge">' + esc(T_STATUS[t.status] || t.status || "—") + "</span></div>" +
-        '<div class="cell-sub">' + esc(t.provider || "بدون جهة") + (t.startDate ? " · " + esc(t.startDate) + (t.endDate ? " → " + esc(t.endDate) : "") : "") + "</div>" +
-        '<div class="mc-meta"><span>' + (num(t.hours) ? D.pl(num(t.hours), "ساعة") : "—") + "</span>" +
-          "<span>" + (num(t.cost) ? num(t.cost).toLocaleString("ar-EG") + " جنيه" : "بدون تكلفة") + "</span>" +
+        '<div class="cell-sub">' + esc(t.provider || "بدون جهة") + (t.startDate ? " · " + esc(D.fmtDate(t.startDate)) + (t.endDate ? " ← " + esc(D.fmtDate(t.endDate)) : "") : "") + "</div>" +
+        '<div class="mc-meta"><span>' + (num(t.hours) ? D.pl(num(t.hours), "ساعة") : "ساعاته مش محددة") + "</span>" +
+          "<span>" + (num(t.cost) ? D.money(num(t.cost)) : "بدون تكلفة") + "</span>" +
           "<span>" + D.pl(n2, "مرشح") + "</span></div>" +
         '<div class="approval-actions">' +
           '<button class="btn small" data-act="training-edit" data-id="' + esc(t.id) + '">تعديل</button>' +
@@ -175,7 +181,9 @@
         '<span class="badge">' + esc(E_STATUS[e.status] || e.status || "—") + "</span></div>" +
         '<div class="cell-sub">' + esc(t.title || "—") + "</div>" +
         '<div class="mc-meta"><span>' + (e.score === undefined || e.score === "" ? "بدون درجة" : "الدرجة " + esc(e.score)) + "</span></div>" +
-        '<div class="approval-actions"><button class="btn small" data-act="enroll-status" data-id="' + esc(e.id) + '">تحديث الحضور والدرجة</button></div>' +
+        '<div class="approval-actions">' +
+          (e.certificateUrl ? '<a class="btn small" href="' + esc(e.certificateUrl) + '" target="_blank" rel="noopener">الشهادة</a>' : "") +
+          '<button class="btn small" data-act="enroll-status" data-id="' + esc(e.id) + '">تحديث الحضور والدرجة</button></div>' +
         "</div>";
     }).join("");
     return {
@@ -199,7 +207,10 @@
       '<div class="field"><label for="trTitle">اسم البرنامج</label><input class="input" id="trTitle" value="' + esc(t.title || "") + '"></div>' +
       '<div class="grid two">' +
         '<div class="field"><label for="trProvider">الجهة</label><input class="input" id="trProvider" value="' + esc(t.provider || "") + '"></div>' +
-        '<div class="field"><label for="trMode">النوع</label><input class="input" id="trMode" value="' + esc(t.mode || "") + '" placeholder="online / حضوري"></div>' +
+        '<div class="field"><label for="trMode">النوع</label><select class="input" id="trMode">' +
+          Object.keys(T_MODE).map(function (k) {
+            return '<option value="' + k + '"' + ((t.mode || "in_person") === k ? " selected" : "") + ">" + T_MODE[k] + "</option>";
+          }).join("") + "</select></div>" +
         '<div class="field"><label for="trStart">من</label><input class="input" id="trStart" type="date" value="' + esc(t.startDate || "") + '"></div>' +
         '<div class="field"><label for="trEnd">إلى</label><input class="input" id="trEnd" type="date" value="' + esc(t.endDate || "") + '"></div>' +
         '<div class="field"><label for="trHours">الساعات</label><input class="input" id="trHours" type="number" min="0" value="' + esc(t.hours === undefined ? "" : t.hours) + '"></div>' +
@@ -270,8 +281,8 @@
         rows.map(function (c) {
           return "<tr><td>" + esc(c.employeeName || "—") + "</td><td>" + esc(c.itemName || "—") + "</td>" +
             '<td dir="ltr">' + esc(c.serial || "—") + "</td>" +
-            "<td>" + (num(c.value) ? num(c.value).toLocaleString("ar-EG") : "—") + "</td>" +
-            "<td>" + esc(c.handedAt || "—") + "</td><td>" + esc(c.returnedAt || "—") + "</td>" +
+            "<td>" + (num(c.value) ? D.money(num(c.value)) : "—") + "</td>" +
+            "<td>" + esc(c.handedAt ? D.fmtDate(c.handedAt) : "—") + "</td><td>" + esc(c.returnedAt ? D.fmtDate(c.returnedAt) : "—") + "</td>" +
             '<td><span class="badge ' + (c.status === "returned" ? "ok" : "") + '">' + esc(C_STATUS[c.status] || c.status || "—") + "</span></td>" +
             '<td class="nowrap"><button class="btn small" data-act="custody-edit" data-id="' + esc(c.id) + '">تعديل</button>' +
             (String(c.status) === "handed" ? ' <button class="btn small" data-act="custody-return" data-id="' + esc(c.id) + '">استرداد</button>' : "") +
@@ -283,9 +294,9 @@
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(c.itemName || "—") + '</div><span class="spacer"></span>' +
         '<span class="badge ' + (c.status === "returned" ? "ok" : "") + '">' + esc(C_STATUS[c.status] || c.status || "—") + "</span></div>" +
         '<div class="cell-sub">' + esc(c.employeeName || "—") + (c.serial ? ' · <span dir="ltr">' + esc(c.serial) + "</span>" : "") + "</div>" +
-        '<div class="mc-meta"><span>' + (num(c.value) ? num(c.value).toLocaleString("ar-EG") + " جنيه" : "بدون قيمة") + "</span>" +
-          "<span>تسليم " + esc(c.handedAt || "—") + "</span>" +
-          (c.returnedAt ? "<span>استرداد " + esc(c.returnedAt) + "</span>" : "") + "</div>" +
+        '<div class="mc-meta"><span>' + (num(c.value) ? D.money(num(c.value)) : "بدون قيمة") + "</span>" +
+          "<span>" + (c.handedAt ? "تسليم " + esc(D.fmtDate(c.handedAt)) : "من غير تاريخ تسليم") + "</span>" +
+          (c.returnedAt ? "<span>استرداد " + esc(D.fmtDate(c.returnedAt)) + "</span>" : "") + "</div>" +
         '<div class="approval-actions">' +
           '<button class="btn small" data-act="custody-edit" data-id="' + esc(c.id) + '">تعديل</button>' +
           (String(c.status) === "handed" ? '<button class="btn small primary" data-act="custody-return" data-id="' + esc(c.id) + '">استرداد</button>' : "") +
@@ -295,7 +306,7 @@
     return {
       title: "العهد والأصول", crumb: "تسليم واسترداد العهد",
       html: '<div class="page-head"><div>' +
-        '<p class="small muted">العهد المُسلّمة دلوقتي قيمتها <b>' + value.toLocaleString("ar-EG") + "</b> جنيه — دي اللي لسه في إيد الموظفين.</p></div>" +
+        '<p class="small muted">العهد المُسلّمة دلوقتي قيمتها <b>' + D.money(value) + "</b> جنيه — دي اللي لسه في إيد الموظفين.</p></div>" +
         '<div class="file-actions"><button class="btn primary" data-act="custody-edit">تسليم عهدة</button></div></div>' +
         (rows.length ? '<p class="approval-count">' + D.pl(rows.length, "عهدة") + " · منها " + D.pl(open.length, "عهدة") + " لسه مُسلّمة" + "</p>" : "") +
         (rows.length ? '<div class="mobile-cards">' + cards + "</div>" : "") +
@@ -311,7 +322,10 @@
       '<input type="hidden" id="cuId" value="' + esc(c.id || "") + '">' +
       '<div class="field"><label for="cuEmp">الموظف</label><select class="input" id="cuEmp">' + empOptions(c.employeeId) + "</select></div>" +
       '<div class="grid two">' +
-        '<div class="field"><label for="cuType">النوع</label><input class="input" id="cuType" value="' + esc(c.itemType || "") + '" placeholder="laptop / phone / keys"></div>' +
+        '<div class="field"><label for="cuType">النوع</label><select class="input" id="cuType">' +
+          Object.keys(C_TYPE).map(function (k) {
+            return '<option value="' + k + '"' + ((c.itemType || "other") === k ? " selected" : "") + ">" + C_TYPE[k] + "</option>";
+          }).join("") + "</select></div>" +
         '<div class="field"><label for="cuName">اسم العهدة</label><input class="input" id="cuName" value="' + esc(c.itemName || "") + '"></div>' +
         '<div class="field"><label for="cuSerial">السيريال</label><input class="input" id="cuSerial" dir="ltr" value="' + esc(c.serial || "") + '"></div>' +
         '<div class="field"><label for="cuValue">القيمة</label><input class="input" id="cuValue" type="number" min="0" value="' + esc(c.value === undefined ? "" : c.value) + '"></div>' +
