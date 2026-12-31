@@ -279,12 +279,27 @@
             "</td></tr>";
         }).join("") + "</tbody></table></div>"
       : '<p class="small muted">مفيش عهد مسجّلة. سجّل عهدة من الزرار فوق.</p>';
+    var cards = rows.map(function (c) {
+      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(c.itemName || "—") + '</div><span class="spacer"></span>' +
+        '<span class="badge ' + (c.status === "returned" ? "ok" : "") + '">' + esc(C_STATUS[c.status] || c.status || "—") + "</span></div>" +
+        '<div class="cell-sub">' + esc(c.employeeName || "—") + (c.serial ? ' · <span dir="ltr">' + esc(c.serial) + "</span>" : "") + "</div>" +
+        '<div class="mc-meta"><span>' + (num(c.value) ? num(c.value).toLocaleString("ar-EG") + " جنيه" : "بدون قيمة") + "</span>" +
+          "<span>تسليم " + esc(c.handedAt || "—") + "</span>" +
+          (c.returnedAt ? "<span>استرداد " + esc(c.returnedAt) + "</span>" : "") + "</div>" +
+        '<div class="approval-actions">' +
+          '<button class="btn small" data-act="custody-edit" data-id="' + esc(c.id) + '">تعديل</button>' +
+          (String(c.status) === "handed" ? '<button class="btn small primary" data-act="custody-return" data-id="' + esc(c.id) + '">استرداد</button>' : "") +
+          '<button class="btn small" data-act="form-for" data-id="custody|' + esc(c.id) + '|' + esc(c.employeeId) + '">نموذج</button>' +
+        "</div></div>";
+    }).join("");
     return {
-      title: "العهد والأصول", crumb: "العهد والأصول",
-      html: '<div class="page-head"><div><h1>العهد والأصول</h1>' +
-        '<p class="small muted">عهد مُسلّمة: <b>' + open.length + "</b> بقيمة <b>" + value.toLocaleString("ar-EG") + "</b> جنيه.</p></div>" +
+      title: "العهد والأصول", crumb: "تسليم واسترداد العهد",
+      html: '<div class="page-head"><div>' +
+        '<p class="small muted">العهد المُسلّمة دلوقتي قيمتها <b>' + value.toLocaleString("ar-EG") + "</b> جنيه — دي اللي لسه في إيد الموظفين.</p></div>" +
         '<div class="file-actions"><button class="btn primary" data-act="custody-edit">تسليم عهدة</button></div></div>' +
-        '<div class="card">' + body + "</div>"
+        (rows.length ? '<p class="approval-count">' + D.pl(rows.length, "عهدة") + " · منها " + D.pl(open.length, "عهدة") + " لسه مُسلّمة" + "</p>" : "") +
+        (rows.length ? '<div class="mobile-cards">' + cards + "</div>" : "") +
+        '<div class="card desk-only" style="margin-top:12px">' + body + "</div>"
     };
   };
   A["custody-edit"] = function (id, act, ev) {
