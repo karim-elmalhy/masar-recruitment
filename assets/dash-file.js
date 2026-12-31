@@ -225,7 +225,7 @@
         '<div class="file-bar">' +
           '<button class="btn primary small" data-act="log-contact" data-id="' + esc(c.id) + '">تسجيل تواصل</button>' +
           '<button class="btn small" data-act="move-interview" data-id="' + esc(c.id) + '">نقلة المقابلة</button>' +
-          '<button class="btn danger small" data-act="reject" data-id="' + esc(c.id) + '">رفض</button>' +
+          '<button class="btn danger small" data-act="do-reject" data-id="' + esc(c.id) + '">رفض</button>' +
           (wa ? '<a class="btn small" href="https://wa.me/' + wa + "?text=" + encodeURIComponent(waText(c)) + '" target="_blank" rel="noopener">واتساب</a>' : "") +
           (c.phone ? '<a class="btn small" href="tel:+' + wa + '">اتصال</a>' : "") +
         "</div>" +
@@ -444,4 +444,21 @@
   };
 
   window.DashFile = { waText: waText };
+
+  /* نجمة التقييم: بتثبت القيمة على المجموعة، و"حفظ التقييم" بيقراها من data-picked */
+  A["score"] = function (id, act, ev) {
+    var el = (ev && (ev.currentTarget || ev.target));
+    if (!el || !el.closest) return;
+    var btn = el.closest(".star");
+    var grp = btn && btn.parentNode;
+    if (!grp) return;
+    var val = btn.getAttribute("data-value");
+    grp.setAttribute("data-picked", val);
+    Array.prototype.forEach.call(grp.querySelectorAll(".star"), function (b) {
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
+    var row = grp.parentNode;
+    var out = row ? row.querySelector(".score-val") : null;
+    if (out) out.textContent = val;
+  };
 })();
