@@ -123,3 +123,20 @@ OnboardingTasks: ['id','employeeId','candidateId','employeeName','task','owner',
 - **مفتوح:** شاشة الدخول في اللوحة لسه بتدخل بالـ PIN بس، فالمستخدمون بالأدوار مايقدروش
   يدخلوا اللوحة لحد ما الواجهة تاخد بريد/كلمة سر وتخزّن التوكن وتستخدمه في كل أكشن.
   كمان `hrData` بيرجع كل الجداول لكل من يدخل، فلازم يتقلّم حسب الدور.
+
+## 10) حالة التنفيذ — إغلاق v10
+
+**اتعمل:** الجداول الستة، و14 أكشن (`savePenalty`, `deletePenalty`, `saveGrievance`, `decideGrievance`,
+`saveTraining`, `deleteTraining`, `enrollTraining`, `setEnrollmentStatus`, `saveCustody`, `returnCustody`,
+`saveOnboardingTask`, `onboardingData`, `mySpace`, `orgTree`)، و`schemaVersion = 10`، وتتبّع
+`appliedMonth` / `appliedRunId` على الجزاءات و`runId` على سطور الرواتب، وخصم الجزاء المعتمد
+في المسير مرة واحدة لكل شهر، وشاشات: الجزاءات، التظلمات، التدريب، العهد، التأهيل.
+
+**الأدوار:** المالك بالـ PIN = كل حاجة. `hr_manager` = 51 أكشن (كل النطاقات ما عدا الرواتب
+والإعدادات والمستخدمين وسجل التغييرات). `payroll_officer` = 10 أكشن. `recruiter` = 7 أكشن.
+`manager` / `employee` = صفر أكشن إداري (خدمة ذاتية بتوكن).
+
+**الاختبارات:** `node tests/run-backend-tests.js` (26) + `node tests/run-sheets-tests.js` (127) = 153.
+
+**لسه مفتوح:** مصفوفة صلاحيات أدق من النطاقات لو احتجنا (دلوقتي النطاق بيفتح كل أكشنز النطاق)،
+وتسجيل محاولات الدخول الفاشلة في `AuditLog`، وحدود رفع الـ CV (نوع/حجم).

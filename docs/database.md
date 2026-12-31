@@ -36,6 +36,28 @@ python3 tools/make-database-xlsx.py masar-database-starter.xlsx
 - التواريخ بتتخزن نص بصيغة `YYYY-MM-DD`، والتواريخ/الأوقات بصيغة ISO كاملة.
 - أي عمود نصي ممكن يبدأ بـ `=` أو `+` أو `-` أو `@` بيتخزن كنص آمن (حماية من حقن الصيغ).
 
+## جداول v10 (ديسمبر 2026)
+
+اتضافت ست جداول، والمخطط بيقراها من `SHEETS` زي الباقي:
+
+| الجدول | الغرض | أعمدة | حالات مسموحة |
+| --- | --- | --- | --- |
+| `Penalties` | الجزاءات | 15 | `draft / approved / applied / cancelled` |
+| `Grievances` | التظلمات | 12 | `open / under_review / accepted / rejected` |
+| `Trainings` | البرامج التدريبية | 14 | `planned / open / running / done / cancelled` |
+| `TrainingEnrollments` | ترشيح الموظفين للتدريب | 11 | `nominated / enrolled / attended / completed / dropped` |
+| `Custody` | العهد والأصول | 14 | `handed / returned / lost` |
+| `OnboardingTasks` | مهام استقبال الجدد | 12 | `done` بوليان |
+
+أعمدة اتضافت على جداول موجودة (في آخر الصف، زي القاعدة):
+
+- `Penalties.appliedMonth` و`Penalties.appliedRunId`: الشهر ورقم المسير اللي خصموا الجزاء.
+  الحالة تفضل `approved` — العمودين هما اللي بيمنعوا الخصم مرتين في نفس الشهر.
+- `Payroll.runId`: المسير اللي أنشأ السطر.
+
+قاعدة الجزاءات في الرواتب: بيتخصم الجزاء **المعتمد** اللي تاريخ سريانه في نفس شهر المسير،
+مرة واحدة. الجزاء اللي عليه `appliedMonth` يساوي الشهر الحالي بيتخطى حتى لو المسير اتعمل تاني.
+
 ## علاقة الواجهة بالشيت
 
 - **الإدارة**: الشيت بيخزن `department` كـ **id**، والواجهة بتعرض الاسم عبر دالة واحدة
