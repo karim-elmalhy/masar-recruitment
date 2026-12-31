@@ -66,3 +66,20 @@ body, .kpi-label, .kpi-value, .kpi .kpi-value, .kpi .num, .btn, .input, .select,
   font-family: "Noto Sans Arabic", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif !important;
 }
 .mono, bdi, .amt { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+/* ===== كثافة الديسكتوب: شريط مؤشرات واحد + جداول مضغوطة ===== */
+.kpi-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.kpi-strip .kpi { padding: 10px 12px; min-height: 0; }
+.kpi-strip .kpi-label { font-size: 11.5px; line-height: 1.5; }
+.kpi-strip .kpi-value { font-size: 17px; margin-top: 2px; }
+@media (max-width: 1100px) { .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 720px)  { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-strip .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+table.data.dense th, table.data.dense td { padding: 7px 9px; }
+table.data .money { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.data .money.strong { font-weight: 700; }
+table.data .cell-name { font-weight: 700; }
+table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.pill { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 9px; border-radius: 999px; background: #eef1ee; color: #22322b; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.pill.ok { background: #e7f4ec; color: #14532d; }
+.pill.warn { background: #fdf3e3; color: #7a4a06; }

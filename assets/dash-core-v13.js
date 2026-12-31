@@ -350,7 +350,8 @@
         var martyrs = Math.round(gross * 0.002);
         payroll.push({ id: "pay_" + m + "_" + i, employeeId: e.id, employeeName: e.name, month: m,
           basic: basic, allowances: allow, overtime: 0, bonus: 0,
-          gross: gross, employeeInsurance: ins, insurance: ins, tax: tax, martyrsFund: martyrs,
+          gross: gross, employeeInsurance: ins, insurance: ins, employerInsurance: Math.round(gross * 0.1875),
+          tax: tax, martyrsFund: martyrs,
           loanDeduction: 0, absenceDeduction: ded, otherDeductions: 0,
           net: gross - ins - tax - martyrs - ded, status: mi === 0 ? "draft" : "paid" });
       });

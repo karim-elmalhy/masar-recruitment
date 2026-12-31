@@ -43,35 +43,45 @@
     var rows = lines(m);
     var active = emps();
     var missing = active.filter(function (e) { return !rows.some(function (l) { return String(l.employeeId) === String(e.id); }); });
-    var t = { gross: 0, insurance: 0, tax: 0, martyrs: 0, loan: 0, net: 0, absence: 0 };
+    var t = { gross: 0, insurance: 0, tax: 0, martyrs: 0, loan: 0, net: 0, absence: 0, other: 0, employer: 0, deduct: 0 };
     rows.forEach(function (l) {
-      t.gross += num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus));
+      var g = num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus));
+      t.gross += g;
       t.insurance += num(l.employeeInsurance || l.insurance);
       t.tax += num(l.tax);
       t.martyrs += num(l.martyrsFund);
       t.loan += num(l.loanDeduction);
       t.absence += num(l.absenceDeduction);
+      t.other += num(l.otherDeductions);
       t.net += num(l.net);
+      t.employer += num(l.employerInsurance) || Math.round((num(l.insuranceBase) || num(l.basic) || g) * 18.75 / 100);
     });
+    t.deduct = t.insurance + t.tax + t.martyrs + t.loan + t.absence + t.other;
+    t.employer += t.gross;
     var status = rows.length && rows.every(function (l) { return l.status === "paid"; }) ? "paid"
       : rows.length && rows.every(function (l) { return l.status === "approved" || l.status === "paid"; }) ? "approved" : "draft";
 
-    var table = rows.length ? '<div class="table-wrap"><table class="data"><thead><tr>' +
-      "<th>الموظف</th><th>أساسي</th><th>بدلات</th><th>إضافي</th><th>إجمالي</th><th>غياب</th>" +
-      "<th>تأمينات</th><th>ضريبة</th><th>شهداء</th><th>سلفة</th><th>خصم آخر</th><th>الصافي</th><th></th>" +
+    var table = rows.length ? '<div class="table-wrap"><table class="data dense"><thead><tr>' +
+      "<th>الموظف</th><th class=\"money\">الأساسي</th><th class=\"money\">البدلات</th><th class=\"money\">الإضافي</th>" +
+      "<th class=\"money\">الإجمالي</th><th class=\"money\">الخصومات</th><th class=\"money\">التأمينات</th><th class=\"money\">الضريبة</th>" +
+      "<th class=\"money\">الصافي</th><th>الحالة</th><th></th>" +
       "</tr></thead><tbody>" +
       rows.map(function (l) {
         var e = empById(l.employeeId);
+        var ded = (num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.absenceDeduction) + num(l.otherDeductions));
         return '<tr data-act="pay-edit" data-id="' + esc(l.id) + '">' +
-          '<td><div class="truncate" style="font-weight:700">' + esc(l.employeeName || (e ? e.name : "—")) + "</div>" +
-            '<div class="cell-sub">' + esc(e ? (e.code || "") : "") + " · " + esc(PAY_STATUS[l.status] || l.status) + "</div></td>" +
-          "<td>" + esc(money(l.basic)) + "</td><td>" + esc(money(l.allowances)) + "</td><td>" + esc(money(l.overtime)) + "</td>" +
-          '<td style="font-weight:700">' + esc(money(num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus)))) + "</td>" +
-          "<td>" + esc(money(l.absenceDeduction)) + "</td><td>" + esc(money(l.employeeInsurance || l.insurance)) + "</td>" +
-          "<td>" + esc(money(l.tax)) + "</td><td>" + esc(money(l.martyrsFund)) + "</td><td>" + esc(money(l.loanDeduction)) + "</td>" +
-          "<td>" + esc(money(l.otherDeductions)) + "</td>" +
-          '<td style="font-weight:800">' + esc(money(l.net)) + "</td>" +
-          '<td class="nowrap"><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">كشف</button></td></tr>';
+          '<td><div class="cell-name">' + esc(l.employeeName || (e ? e.name : "—")) + "</div>" +
+            '<div class="cell-sub">' + esc(e ? (e.jobTitle || e.code || "") : "") + "</div></td>" +
+          '<td class="money">' + esc(money(l.basic)) + "</td>" +
+          '<td class="money">' + esc(money(l.allowances)) + "</td>" +
+          '<td class="money">' + esc(money(l.overtime)) + "</td>" +
+          '<td class="money strong">' + esc(money(num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus)))) + "</td>" +
+          '<td class="money">' + esc(money(ded)) + "</td>" +
+          '<td class="money">' + esc(money(l.employeeInsurance || l.insurance)) + "</td>" +
+          '<td class="money">' + esc(money(l.tax)) + "</td>" +
+          '<td class="money strong">' + esc(money(l.net)) + "</td>" +
+          '<td><span class="pill ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[l.status] || l.status || "مسودة") + "</span></td>" +
+          '<td class="nowrap"><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">التفاصيل</button></td></tr>';
       }).join("") + "</tbody></table></div>"
       : '<div class="empty"><strong>مفيش سطور رواتب لـ' + esc(monthLabel(m)) + "</strong>اضغط «تشغيل رواتب الشهر» وهيتولّد سطر لكل موظف نشط.</div>";
 
@@ -108,13 +118,14 @@
         '<span class="badge ' + (status === "paid" ? "ok" : status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[status]) + "</span>" +
         (missing.length ? '<span class="badge warn">' + D.pl(missing.length, "موظف") + " لسه ملوش سطر</span>" : "") +
       "</div>" +
-      '<div class="grid kpis" style="margin-top:12px">' +
-        kpi("إجمالي المستحقات", m0(t.gross), "") +
-        kpi("تأمينات (حصة العامل)", m0(t.insurance), "subtle") +
-        kpi("ضريبة الدخل", m0(t.tax), "subtle") +
-        kpi("صندوق الشهداء", m0(t.martyrs), "subtle") +
-        kpi("سلف", m0(t.loan), "subtle") +
-        kpi("الصافي للصرف", m0(t.net), "ok") +
+      '<div class="kpi-strip">' +
+        kpi("الموظفين", String(rows.length), "") +
+        kpi("إجمالي الاستحقاق", m0(t.gross), "") +
+        kpi("الخصومات", m0(t.deduct), "") +
+        kpi("التأمينات", m0(t.insurance), "") +
+        kpi("الضرائب", m0(t.tax), "") +
+        kpi("صافي الرواتب", m0(t.net), "ok") +
+        kpi("التكلفة على الشركة", m0(t.employer), "") +
       "</div>" +
       '<p class="small muted" style="margin-top:10px">العملة: <bdi dir="ltr">' + esc(currency()) + '</bdi> · الحساب على السيرفر: تأمينات على الأجر التأميني المحصور، ضريبة بشرائح سنوية بعد الإعفاء، وخصم الغياب من أيام العمل.</p>' +
       "</div>";
