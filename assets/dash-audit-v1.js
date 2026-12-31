@@ -222,18 +222,22 @@
   };
 
   (function registerNav() {
+    /* القائمة بقت مجموعات موديولات: كل عنصر {id,name,icon,items:[[view,label],...]} */
     var NAV = D.NAV;
     if (!Array.isArray(NAV)) return;
     var has = {};
-    NAV.forEach(function (n) { if (!n.group) has[n[0]] = true; });
-    var idx = -1;
-    for (var i = 0; i < NAV.length; i++) { if (!NAV[i].group && NAV[i][0] === "settings") { idx = i; break; } }
-    var add = [];
-    if (!has.audit) add.push(["audit", "سجل التغييرات", "📜"]);
-    if (!has.notices) add.push(["notices", "الإشعارات", "🔔"]);
-    if (!add.length) return;
-    if (idx < 0) { NAV.push.apply(NAV, add); return; }
-    NAV.splice.apply(NAV, [idx, 0].concat(add));
+    NAV.forEach(function (g) {
+      (g.items || []).forEach(function (it) { has[it[0]] = true; });
+    });
+    function groupFor(id) {
+      for (var i = 0; i < NAV.length; i++) if (NAV[i].id === id) return NAV[i];
+      return null;
+    }
+    var settings = groupFor("settings");
+    if (settings && settings.items) {
+      if (!has.audit) settings.items.push(["audit", "سجل التغييرات"]);
+      if (!has.notices) settings.items.push(["notices", "الإشعارات"]);
+    }
   })();
 
   window.AuditViews = VIEWS;
