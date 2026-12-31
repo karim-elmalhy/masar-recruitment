@@ -1,19 +1,23 @@
 # الوحدات
 
-## الباك-إند (`apps-script/`)
+## الباك-إند (`apps-script/masar-backend.js`)
 
-| الملف | المسؤولية |
+الملف الواحد ده هو الباك-إند كامل: كل الأقسام جواه بترتيب، وكلهم بيشاركوا نفس النطاق العام.
+
+| القسم جوه الملف | المسؤولية |
 | --- | --- |
-| `masar-core.js` | `SHEETS` (تعريف كل الجداول وأعمدتها)، طبقة الشيت (`readAll_`, `appendRow_`, `updateRow_`, `deleteRow_`)، الأمان (`requirePin_`, `makeToken_`, `requireUser_`)، الأدوار، `hrData_`، والراوتر `doPost` اللي بيوجّه كل action |
-| `masar-people.js` | الموظفين، الإدارات، الحضور، `meData_` (بوابة الموظف)، `teamData_` (فريق المدير) |
-| `masar-leave.js` | أنواع الإجازات، الأرصدة، العطلات، مسار الاعتماد، الإعدادات القانونية، `myLeave_` |
-| `masar-payroll.js` | سطور الرواتب، حساب الصافي، اعتماد الشهر |
-| `masar-reviews.js` | التقييم، الأهداف SMART، التقييم الذاتي بلينك |
-| `masar-requests.js` | كتالوج الخدمات، الحالات بخط زمني، المستندات |
-| `masar-letters.js` | قوالب الخطابات، الترقيم التسلسلي، تعبئة المتغيرات، تنبيهات انتهاء المستندات والعقود |
-| `masar-recruit.js` | الوظائف، المرشحين، التقديم، رفع السيرة |
+| الأساس (`masar-core`) | `SHEETS` (تعريف كل الجداول وأعمدتها)، طبقة الشيت (`readAll_`, `appendRow_`, `updateRow_`, `deleteRow_`)، الأمان (`requirePin_`, `makeToken_`, `requireUser_`)، الأدوار، `hrData_`، والراوتر `doPost` اللي بيوجّه كل action |
+| people | الموظفين، الإدارات، الحضور، `meData_` (بوابة الموظف)، `teamData_` (فريق المدير) |
+| leave | أنواع الإجازات، الأرصدة، العطلات، مسار الاعتماد، الإعدادات القانونية، `myLeave_` |
+| payroll | سطور الرواتب، حساب الصافي بامتثال مصري، اعتماد الشهر، ملف البنك، السلف |
+| reviews | التقييم، الأهداف SMART، التقييم الذاتي بلينك |
+| requests | كتالوج الخدمات، الحالات بخط زمني، المستندات |
+| letters | قوالب الخطابات، الترقيم التسلسلي، تعبئة المتغيرات |
+| cycles | دورات التقييم والمراحل وإقفالها |
+| recruit | الوظائف، المرشحين، التقديم، رفع السيرة، طلب العرض التجريبي |
+| audit | سجل التغييرات (مين غيّر إيه وامتى) والإشعارات وتنبيهات انتهاء المستندات |
 
-كل ملف بيشارك نفس النطاق العام. الدالة الواحدة بتتعرّف مرة واحدة بس في المشروع كله.
+الدالة الواحدة بتتعرّف مرة واحدة بس في المشروع كله. `apps-script/Code.gs` هو كودك الأصلي وبيتنشرش.
 
 ## الواجهة (`assets/`)
 
@@ -25,6 +29,7 @@
 | `dash-payroll-v2.js` | الرواتب بامتثال مصري: تشغيل الشهر، اعتماد، ملف بنك، كشف راتب مفصّل، سلف، أرقام قانونية |
 | `dash-docs-v2.js` | الخطابات وتنبيهات الانتهاء |
 | `dash-views.js` | شاشات التوظيف (مرشحين، وظائف، عروض، مقابلات) |
+| `dash-cycles-v2.js` | دورات التقييم: إنشاء دورة، مراحلها، إشعاراتها، متابعة التقدم |
 | `dash-file.js` | ملف المرشح |
 
 إضافة شاشة جديدة: سجّل `D.VIEWS.<key> = function () { return { title, crumb, html, after } }`، وضيفها في `D.NAV`.
@@ -35,4 +40,4 @@
 
 ## جداول الشيت
 
-`Jobs`, `Candidates`, `Logs`, `Departments`, `Employees`, `Attendance`, `Leaves`, `LeaveTypes`, `LeaveBalances`, `Holidays`, `ApprovalSteps`, `Payroll`, `Loans`, `Reviews`, `Objectives`, `Users`, `ServiceCatalog`, `Requests`, `CaseEvents`, `Documents`, `LetterTemplates`, `Letters`, `Settings`.
+`Jobs`, `Candidates`, `Logs`, `Departments`, `Employees`, `Attendance`, `Leaves`, `LeaveTypes`, `LeaveBalances`, `Holidays`, `ApprovalSteps`, `Payroll`, `Loans`, `Reviews`, `ReviewCycles`, `Objectives`, `Users`, `ServiceCatalog`, `Requests`, `CaseEvents`, `Documents`, `LetterTemplates`, `Letters`, `DemoRequests`, `Settings`, `AuditLog`, `Notifications`.
