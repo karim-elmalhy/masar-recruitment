@@ -1730,6 +1730,17 @@ function importAttendance_(rows, source) {
     { source: source || 'import',
       note: 'استيراد حضور: ' + res.adds.length + ' اتضاف · ' + res.skipped + ' اتخطى · ' + res.failed + ' فشل · ' +
         'المصدر: ' + (source || 'import') + ' · اتقرأ ' + res.received });
+  /* لازم نرجّع النتيجة: من غيرها السطور بتتكتب في الشيت والرد بيطلع فاضي،
+     فالواجهة بتقول «0 اتضاف» بعد ترحيل ناجح. */
+  return {
+    ok: true,
+    adds: res.adds,
+    added: res.adds.length,
+    skipped: res.skipped,
+    failed: res.failed,
+    failures: res.failures || [],
+    received: res.received
+  };
 }
 
 function meData_(token) {

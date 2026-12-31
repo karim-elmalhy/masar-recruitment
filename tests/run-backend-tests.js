@@ -77,7 +77,7 @@ function load(env) {
     ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
     ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
-    ' classifyAttendanceRows_: classifyAttendanceRows_, teamIds_: teamIds_,' +
+    ' classifyAttendanceRows_: classifyAttendanceRows_, importAttendance_: importAttendance_, teamIds_: teamIds_,' +
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
     ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
     ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
@@ -236,6 +236,11 @@ function load(env) {
     [{ line: 1, employeeId: 'e2', code: 'MSR-010', date: '2026-12-06', status: 'present' }], emps, [], 'import'
   ).adds[0].employeeId === 'e2');
   ok('الكتابة بالجملة بترجع received', r1.received === 6, 'received ' + r1.received);
+  /* النداء نفسه لازم يرجّع نتيجة — السطور بتتكتب في الشيت والرد كان بيرجع فاضي،
+     فالواجهة كانت بتقول «0 اتضاف» بعد ترحيل ناجح. */
+  var call = T.importAttendance_([], 'import');
+  ok('نداء الاستيراد بيرجّع نتيجة مش فاضي', !!call && call.ok === true, JSON.stringify(call));
+  ok('النتيجة فيها عدّاد added', call && call.added === 0 && call.received === 0, JSON.stringify(call));
 })();
 
 

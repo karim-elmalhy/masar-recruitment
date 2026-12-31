@@ -161,7 +161,7 @@
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(r.employeeName) + '</div><span class="spacer"></span>' +
         '<span class="badge ' + (r.problem ? "warn" : "ok") + '">' + (r.problem ? "مش هتترحّل" : "جاهز") + "</span></div>" +
         '<div class="mc-meta" style="flex-direction:column;align-items:flex-start;gap:4px">' +
-          "<span>التاريخ: " + esc(r.date || "—") + "</span>" +
+          "<span>التاريخ: " + (r.date ? esc(D.fmtDate(r.date)) : "مش مفهوم") + "</span>" +
           "<span>حضور " + esc(r.checkIn || "—") + " · انصراف " + esc(r.checkOut || "—") + "</span>" +
           (r.problem ? "<span>" + esc(r.problem) + "</span>" : "") +
         "</div></div>";
@@ -200,7 +200,7 @@
               sel("code", "كود الموظف") + sel("name", "اسم الموظف (بديل)") + sel("date", "التاريخ") + sel("in", "وقت الحضور") + sel("out", "وقت الانصراف") +
             "</div>" +
             '<div class="file-actions" style="margin-top:12px">' +
-              '<button class="btn primary" data-act="att-commit"' + (rows.length ? "" : " disabled") + ">ترحيل " + rows.length + " سطر</button>" +
+              '<button class="btn primary" data-act="att-commit"' + (rows.length ? "" : " disabled") + ">ترحيل " + esc(D.pl(rows.length, "سطر")) + "</button>" +
               '<button class="btn" data-act="att-clear">مسح الملف</button>' +
             "</div></div>" +
             '<div class="mobile-cards">' + preview + "</div>"
@@ -256,7 +256,7 @@
     var all = analyse();
     if (!all.length) { D.toast("مفيش سطور في الملف", true); return; }
     var okN = all.filter(function (r) { return !r.problem; }).length;
-    if (!window.confirm("ترحيل " + all.length + " سطر حضور؟ (" + okN + " جاهز في المعاينة، والباقي السيرفر هو اللي بيحكم عليه)")) return;
+    if (!window.confirm("ترحيل " + D.pl(all.length, "سطر") + " حضور؟ (" + D.pl(okN, "سطر") + " جاهز في المعاينة، والباقي السيرفر هو اللي بيحكم عليه)")) return;
     var s = st();
     var payload = all.map(function (r) {
       return { line: r.line, code: r.codeRaw || (r.emp && r.emp.code) || "",
@@ -274,7 +274,9 @@
         return D.api({ action: "importAttendance", pin: S.pin, rows: part, source: "import" })
           .then(function (res) {
             if (res && res.ok === false) throw new Error(res.error || "النداء فشل");
-            done.added += num(res.added) || 0;
+            /* السيرفر بيرجّع adds كمصفوفة السطور اللي اتضافت، مش رقم — لو قريت res.added بس
+               النتيجة بتطلع أصفار بعد ترحيل ناجح، وده أسوأ من مفيش نتيجة. */
+            done.added += Array.isArray(res.adds) ? res.adds.length : (num(res.added) || 0);
             done.skipped += num(res.skipped) || 0;
             done.failed += num(res.failed) || 0;
             done.received += num(res.received) || part.length;
