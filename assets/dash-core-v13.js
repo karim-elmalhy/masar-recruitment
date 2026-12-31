@@ -120,6 +120,48 @@
     hrError: null, hrCaps: {}, attDate: null, attTab: "day", payMonth: null, reqFilter: "open"
   };
   try { S.pin = sessionStorage.getItem("masar.dash.pin"); } catch (e) {}
+  /* جلسة المستخدم المسمّى: توكن + بياناته. محفوظة في localStorage عشان
+     الريفريش ما يطلّعوش برّه. الـ PIN بيفضل في sessionStorage زي ما كان. */
+  S.token = null; S.user = null; S.role = "hr_admin";
+  var SESSION_KEY = "masar.dash.session";
+  function saveSession(token, user) {
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: token, user: user })); } catch (e) {}
+  }
+  function readSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && o.token) ? o : null;
+    } catch (e) { return null; }
+  }
+  function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+  (function restoreSession() {
+    var s0 = readSession();
+    if (!s0) return;
+    S.token = s0.token; S.user = s0.user || null; S.role = (s0.user && s0.user.role) || "employee";
+    S.pin = null;
+  })();
+
+  /* أي مجموعة في القائمة مسموحة لمين */
+  var ROLE_NAV = {
+    hr_admin: "*",
+    hr_manager: ["home", "people", "org", "recruit", "onboarding", "att", "leaves",
+      "perf", "training", "relations", "assets", "reports", "self_service"],
+    payroll_officer: ["home", "att", "payroll", "reports", "self_service"],
+    recruiter: ["home", "recruit", "reports", "self_service"],
+    manager: ["home", "self_service"],
+    employee: ["self_service"]
+  };
+  var ROLE_LABEL = {
+    hr_admin: "المالك", hr_manager: "مدير موارد بشرية", payroll_officer: "مسؤول رواتب",
+    recruiter: "مسؤول توظيف", manager: "مدير مباشر", employee: "موظف"
+  };
+  function navAllowed(groupId) {
+    var allow = ROLE_NAV[S.role || "hr_admin"];
+    if (!allow || allow === "*") return true;
+    return allow.indexOf(groupId) >= 0;
+  }
 
   /* ---------------- transport ---------------- */
   function ApiError(code, message) {
@@ -534,7 +576,17 @@
     });
   }
 
-  function api(payload) { return (DEMO ? demoApi(payload) : post(payload)).then(unwrap); }
+  function api(payload) {
+    if (DEMO) return demoApi(payload).then(unwrap);
+    var body = payload;
+    if (payload && payload.action !== "login") {
+      body = {};
+      for (var k in payload) if (Object.prototype.hasOwnProperty.call(payload, k)) body[k] = payload[k];
+      if (S.token) { delete body.pin; body.token = S.token; }
+      else if (S.pin) body.pin = S.pin;
+    }
+    return post(body).then(unwrap);
+  }
 
   function adminData() {
     return api({ action: "adminData", pin: S.pin }).then(function (res) {
@@ -694,7 +746,7 @@
 
   function renderNav() {
     var cur = groupOfView(S.view);
-    $("nav").innerHTML = NAV.filter(function (g) { return g && g.items; }).map(function (g) {
+    $("nav").innerHTML = NAV.filter(function (g) { return g && g.items && navAllowed(g.id); }).map(function (g) {
       var open = navGroupOpen(g.id);
       var isActive = cur === g.id;
       var items = g.items.map(function (n) {
@@ -727,10 +779,25 @@
     render();
   }
 
+  /* اسم اللي داخل اللوحة ودوره — من الجلسة مش من نص ثابت */
+  function identity() {
+    var name = (S.user && S.user.name) ? S.user.name : "المالك";
+    var role = ROLE_LABEL[S.role] || "مدير الموارد البشرية";
+    return { name: name, role: role, initial: String(name).trim().charAt(0) || "م" };
+  }
+  function applyIdentity() {
+    var idn = identity();
+    if ($("userName")) $("userName").textContent = idn.name;
+    if ($("userRole")) $("userRole").textContent = idn.role;
+    if ($("userAv")) $("userAv").textContent = idn.initial;
+  }
+
   function render() {
-    if (!S.pin) { $("appView").hidden = true; $("loginView").hidden = false; return; }
+    /* مفتاح الدخول: PIN للمالك أو توكن مستخدم مسمّى — الاتنين بيفتحوا اللوحة */
+    if (!S.pin && !S.token) { $("appView").hidden = true; $("loginView").hidden = false; return; }
     $("loginView").hidden = true;
     $("appView").hidden = false;
+    applyIdentity();
     renderNav();
     var fn = VIEWS[S.view] || VIEWS.hr_overview || VIEWS.overview;
     var out = fn();
@@ -857,11 +924,47 @@
     setTimeout(function () { var p = $("pin"); if (p) p.focus(); }, 60);
   }
 
+  /* بعد أي دخول ناجح: تحميل البيانات وفتح أول صفحة مسموحة للدور */
+  function afterAuth(res) {
+    S.jobs = res.jobs || []; S.candidates = res.candidates || []; S.logs = res.logs || [];
+    S.schemaVersion = res.schemaVersion === undefined ? null : res.schemaVersion;
+    S.caps = res.capabilities || {};
+    S.lastSync = new Date();
+    var first = firstAllowedView();
+    S.view = S.view && navAllowed(groupOfView(S.view)) ? S.view : first;
+    $("loginView").hidden = true;
+    render();
+    return loadHr().then(function () { render(); });
+  }
+  function firstAllowedView() {
+    if (S.role === "hr_admin" || S.role === "hr_manager") return "hr_overview";
+    if (S.role === "payroll_officer") return "payroll";
+    if (S.role === "recruiter") return "candidates";
+    return "self_service";
+  }
+  function loginUser(identity, password) {
+    var btn = $("userBtn");
+    btn.disabled = true; btn.textContent = "بيتم الدخول…";
+    api({ action: "login", identity: identity, password: password }).then(function (res) {
+      S.token = res.token; S.user = res.user || null; S.role = (res.user && res.user.role) || "employee";
+      S.pin = null;
+      saveSession(S.token, S.user);
+      return api({ action: "adminData" }).then(afterAuth);
+    }).then(function () {
+      btn.disabled = false; btn.textContent = "دخول باسم مستخدم";
+      if ($("userPass")) $("userPass").value = "";
+    }).catch(function (err) {
+      btn.disabled = false; btn.textContent = "دخول باسم مستخدم";
+      showLogin(err.message || "بيانات الدخول غير صحيحة.");
+    });
+  }
+
   function login(pin) {
     var btn = $("loginBtn");
     btn.disabled = true; btn.textContent = "بيتم الدخول…";
     api({ action: "adminData", pin: pin }).then(function (res) {
-      S.pin = pin;
+      S.pin = pin; S.token = null; S.user = null; S.role = "hr_admin";
+      clearSession();
       try { sessionStorage.setItem("masar.dash.pin", pin); } catch (e) {}
       S.jobs = res.jobs || []; S.candidates = res.candidates || []; S.logs = res.logs || [];
       S.schemaVersion = res.schemaVersion === undefined ? null : res.schemaVersion;
@@ -869,9 +972,7 @@
       S.lastSync = new Date();
       btn.disabled = false; btn.textContent = "دخول";
       $("pin").value = "";
-      S.view = "hr_overview";
-      render();
-      loadHr().then(function () { render(); });
+      return afterAuth(res);
     }).catch(function (err) {
       btn.disabled = false; btn.textContent = "دخول";
       if (window.MASAR_DEBUG) { try { console.log("MASAR_ERR " + (err && err.stack || err)); } catch (e) {} }
@@ -882,6 +983,7 @@
   function logout(msg) {
     S.pin = null;
     try { sessionStorage.removeItem("masar.dash.pin"); } catch (e) {}
+    clearSession(); S.token = null; S.user = null; S.role = "hr_admin";
     S.candidates = []; S.jobs = []; S.logs = [];
     showLogin(msg);
   }
@@ -905,6 +1007,12 @@
       var pin = $("pin").value.trim();
       if (!pin) { showLogin("اكتب رقم الدخول."); return; }
       login(pin);
+    });
+    if ($("userForm")) $("userForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var id = ($("userEmail").value || "").trim(), pw = $("userPass").value || "";
+      if (!id || !pw) { showLogin("اكتب البريد وكلمة السر."); return; }
+      loginUser(id, pw);
     });
     $("logoutBtn").addEventListener("click", function () { logout(); });
     $("refreshBtn").addEventListener("click", function () {
@@ -951,11 +1059,13 @@
     if (notifBtn) notifBtn.addEventListener("click", function () { setView("notices"); });
     var userBtn = document.getElementById("userBtn");
     if (userBtn) userBtn.addEventListener("click", function () {
+      var idn = identity();
+      var ownerOnly = navAllowed("settings");
       modal("<h2>حسابك</h2>" +
-        '<p class="small muted">مدير النظام — مدير الموارد البشرية</p>' +
+        '<p class="small muted">' + esc(idn.name) + " — " + esc(idn.role) + "</p>" +
         '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
-        '<button class="btn small" data-act="go" data-id="settings">الإعدادات</button>' +
-        '<button class="btn small" data-act="go" data-id="audit">سجل التغييرات</button>' +
+        (ownerOnly ? '<button class="btn small" data-act="go" data-id="settings">الإعدادات</button>' +
+        '<button class="btn small" data-act="go" data-id="audit">سجل التغييرات</button>' : "") +
         '<button class="btn small danger" data-act="close-modal">إغلاق</button></div>');
     });
 
@@ -986,7 +1096,13 @@
       }
     });
 
-    if (S.pin) {
+    if (S.token) {
+      adminData().then(afterAuth).catch(function (err) {
+        /* التوكن انتهى أو اتلغى: نرجع لشاشة الدخول، والـ PIN بيفضل شغال */
+        clearSession(); S.token = null; S.user = null; S.role = "hr_admin";
+        if (S.pin) { login(S.pin); } else { logout(err.message); }
+      });
+    } else if (S.pin) {
       adminData().then(function () { S.view = "hr_overview"; render(); return loadHr(); }).then(function () { render(); })
         .catch(function (err) { logout(err.message); });
     } else {

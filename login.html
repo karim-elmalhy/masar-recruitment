@@ -71,6 +71,12 @@
     }).then(function (r) { return r.json(); });
   }
 
+  /* في الوضع التجريبي بنشيل ?demo=1 معانا للصفحة اللي بعدها */
+  function go(href) {
+    if (typeof window.masarDemoHref === "function") return window.masarDemoHref(href);
+    return href;
+  }
+
   function homeFor(role) {
     if (role === "hr_admin") return "dashboard.html";
     if (role === "manager") return "team.html";
@@ -98,7 +104,7 @@
       try {
         sessionStorage.setItem(KEY, JSON.stringify({ token: res.token, user: res.user }));
       } catch (e) {}
-      location.href = homeFor(res.user && res.user.role);
+      location.href = go(homeFor(res.user && res.user.role));
     }).catch(function (e) {
       btn.disabled = false;
       btn.textContent = "دخول";
@@ -113,7 +119,7 @@
       db.hidden = false;
       db.addEventListener("click", function () {
         try { sessionStorage.setItem(KEY, JSON.stringify(window.MasarDemo.session)); } catch (e) {}
-        location.href = homeFor(window.MasarDemo.session.user.role);
+        location.href = go(homeFor(window.MasarDemo.session.user.role));
       });
     }
   }

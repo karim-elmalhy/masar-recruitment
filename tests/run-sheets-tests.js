@@ -115,7 +115,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
-    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_,' +
     ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -244,6 +244,41 @@ function load(env) {
   }).sort();
   ok('نطاقات المالك بس هي: audit, settings, users', ownerOnly.join(',') === 'audit,settings,users', ownerOnly.join(','));
   ok('كل دور إداري له اسم عربي', ['hr_admin', 'hr_manager', 'payroll_officer', 'recruiter'].every(function (r) { return !!T.ROLE_LABEL_AR[r]; }));
+})();
+
+/* ---- 6) تقليم hrData حسب الدور ---- */
+(function testHrDataTrim() {
+  console.log('\n[6] بيانات اللوحة بتتقلّم حسب الدور');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.insertSheet('Users');
+  sh.appendRow(T.SHEETS.Users);
+  function addUser(u) { sh.appendRow(T.SHEETS.Users.map(function (c) { return u[c] === undefined ? '' : u[c]; })); }
+  addUser({ id: 'usr_1', name: 'هدى', role: 'hr_manager', active: 'true', employeeId: 'emp_1' });
+  addUser({ id: 'usr_2', name: 'منى', role: 'payroll_officer', active: 'true', employeeId: 'emp_2' });
+  addUser({ id: 'usr_3', name: 'طارق', role: 'recruiter', active: 'true', employeeId: 'emp_3' });
+
+  var full = Object.keys(T.hrDataAll_());
+  var owner = T.hrData_({ role: 'hr_admin', owner: true });
+  ok('المالك بياخد كل المفاتيح', Object.keys(owner).length === full.length, Object.keys(owner).length + '/' + full.length);
+
+  var hr = T.hrData_(T.requireAction_({ token: T.makeToken_('usr_1', 'hr_manager') }, 'hrData'));
+  ok('مدير HR مبياخدش الرواتب', hr.payroll === undefined && hr.loans === undefined);
+  ok('مدير HR مبياخدش الإعدادات', hr.settings === undefined);
+  ok('مدير HR بياخد الموظفين والإجازات', !!hr.employees && !!hr.leaves);
+
+  var pay = T.hrData_(T.requireAction_({ token: T.makeToken_('usr_2', 'payroll_officer') }, 'hrData'));
+  ok('مسؤول الرواتب بياخد الرواتب', !!pay.payroll && !!pay.loans);
+  ok('مسؤول الرواتب بياخد الموظفين للعرض', !!pay.employees);
+  ok('مسؤول الرواتب مبياخدش التقييمات ولا الطلبات', pay.reviews === undefined && pay.requests === undefined);
+  ok('مسؤول الرواتب مبياخدش المرشحين', pay.candidates === undefined);
+
+  var rec = T.hrData_(T.requireAction_({ token: T.makeToken_('usr_3', 'recruiter') }, 'hrData'));
+  ok('مسؤول التوظيف بياخد الوظائف والمرشحين', !!rec.jobs && !!rec.candidates);
+  ok('مسؤول التوظيف مبياخدش الرواتب ولا الموظفين', rec.payroll === undefined && rec.employees === undefined);
+
+  ok('الرد بيقول اتقلّم لأي دور', rec.trimmedForRole === 'recruiter', String(rec.trimmedForRole));
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

@@ -2,9 +2,20 @@
    يشتغل بس لو الرابط فيه ?demo=1. مفيش أي اتصال بالباك-إند. */
 (function () {
   "use strict";
-  var on = false;
-  try { on = new URLSearchParams(window.location.search).has("demo"); } catch (e) {}
+  /* بيشتغل في حالتين: الإعدادات من غير webAppUrl (نسخة محلية/QA)، أو ?demo=1.
+     لو الإعدادات مربوطة بباك-إند حقيقي، العلم لازم يكون في الرابط. */
+  var CFG0 = window.MASAR_CONFIG || {};
+  var flag = false;
+  try { flag = new URLSearchParams(window.location.search).has("demo"); } catch (e) {}
+  var on = !CFG0.webAppUrl || flag;
   if (!on) return;
+  /* أي انتقال بين صفحات البوابة لازم يشيل العلم معاه، وإلا الصفحة اللي بعدها
+     بتفتح من غير بيانات وتقول «الجلسة انتهت». */
+  window.MasarDemoFlag = flag ? "?demo=1" : "";
+  window.masarDemoHref = function (href) {
+    if (!window.MasarDemoFlag || !href) return href;
+    return href + (href.indexOf("?") >= 0 ? "&demo=1" : "?demo=1");
+  };
 
   var page = (location.pathname.split("/").pop() || "me.html").toLowerCase();
 

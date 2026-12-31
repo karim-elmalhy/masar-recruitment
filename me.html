@@ -62,6 +62,7 @@
 
 <script src="config.js"></script>
 <script src="assets/demo-portal-v1.js"></script>
+<script>function demoHref(h){return (typeof window.masarDemoHref==="function")?window.masarDemoHref(h):h;}</script>
 <script>
 (function () {
   "use strict";
@@ -495,21 +496,21 @@
   function boot() {
     if (window.MasarDemo) { try { sessionStorage.setItem(KEY, JSON.stringify(window.MasarDemo.session)); } catch (e) {} }
     var s = session();
-    if (!s || !s.token) { location.href = "login.html"; return; }
+    if (!s || !s.token) { location.href = demoHref("login.html"); return; }
     if (CFG.companyName) {
       var parts = String(CFG.companyName).split(/\s*[–-]\s*/);
       document.title = "بوابة الموظف — " + (parts[0] || "مسار");
     }
     $("logoutBtn").addEventListener("click", function () {
       try { sessionStorage.removeItem(KEY); } catch (e) {}
-      location.href = "login.html";
+      location.href = demoHref("login.html");
     });
     load();
   }
 
   function load() {
     var s = session();
-    if (!s || !s.token) { location.href = "login.html"; return; }
+    if (!s || !s.token) { location.href = demoHref("login.html"); return; }
     api({ action: "meData", token: s.token }).then(function (res) {
       if (!res || !res.ok) {
         $("view").innerHTML = '<div class="me-card"><h2>تعذّر فتح بياناتك</h2><p class="small muted">' +

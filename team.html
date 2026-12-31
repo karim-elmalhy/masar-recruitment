@@ -57,6 +57,7 @@
 </div>
 <script src="config.js"></script>
 <script src="assets/demo-portal-v1.js"></script>
+<script>function demoHref(h){return (typeof window.masarDemoHref==="function")?window.masarDemoHref(h):h;}</script>
 <script>
 (function () {
   "use strict";
@@ -163,7 +164,7 @@
   function load() {
     if (window.MasarDemo) { try { sessionStorage.setItem(KEY, JSON.stringify(window.MasarDemo.session)); } catch (e) {} }
     var s = session();
-    if (!s || !s.token) { location.href = "login.html"; return; }
+    if (!s || !s.token) { location.href = demoHref("login.html"); return; }
     api({ action: "teamData", token: s.token }).then(function (res) {
       if (!res || !res.ok) {
         document.querySelector(".tm-wrap").innerHTML = '<div class="tm-card"><h2>تعذّر فتح بيانات الفريق</h2><p class="small muted">' +
@@ -180,7 +181,7 @@
 
   $("logoutBtn").addEventListener("click", function () {
     try { sessionStorage.removeItem(KEY); } catch (e) {}
-    location.href = "login.html";
+    location.href = demoHref("login.html");
   });
   load();
 })();

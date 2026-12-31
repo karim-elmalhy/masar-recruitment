@@ -47,6 +47,18 @@
       <div class="error-box" id="loginError" role="alert" hidden></div>
       <button class="btn primary" type="submit" id="loginBtn" style="width:100%;margin-top:14px;min-height:46px">دخول</button>
     </form>
+    <div class="small muted" style="text-align:center;margin:16px 0 10px">أو دخول مستخدم مسمّى</div>
+    <form id="userForm" novalidate>
+      <div class="field">
+        <label for="userEmail">البريد الإلكتروني</label>
+        <input class="input" id="userEmail" type="email" autocomplete="username" dir="ltr" placeholder="name@masar.example">
+      </div>
+      <div class="field">
+        <label for="userPass">كلمة السر</label>
+        <input class="input" id="userPass" type="password" autocomplete="current-password" dir="ltr">
+      </div>
+      <button class="btn" type="submit" id="userBtn" style="width:100%;margin-top:6px;min-height:44px">دخول باسم مستخدم</button>
+    </form>
     <div class="hint-box" id="loginHint" hidden></div>
     <p class="small muted" style="margin-top:16px">متقدم على وظيفة؟ <a href="careers.html">افتح صفحة الوظائف</a></p>
   </div>
@@ -91,10 +103,10 @@
             <span class="dot" id="notifDot" hidden></span>
           </button>
           <button class="tb-user" type="button" id="userBtn" aria-label="حساب المستخدم">
-            <span class="av" aria-hidden="true">ك</span>
+            <span class="av" id="userAv" aria-hidden="true">م</span>
             <span>
-              <span class="nm">مدير النظام</span>
-              <span class="rl">مدير الموارد البشرية</span>
+              <span class="nm" id="userName">المالك</span>
+              <span class="rl" id="userRole">مدير الموارد البشرية</span>
             </span>
           </button>
         </div>

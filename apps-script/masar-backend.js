@@ -139,7 +139,7 @@ function doPost(e) {
       case 'saveCandidate': requireAction_(body, 'saveCandidate'); return json_({ ok: true, candidate: saveCandidate_(body.candidate || {}, body.logNote || '', body.expectedUpdatedAt || '') });
       case 'deleteCandidate': requireAction_(body, 'deleteCandidate'); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
       /* ===== نظام HR ===== */
-      case 'hrData':          requireAction_(body, 'hrData'); return json_(hrData_());
+      case 'hrData':          return json_(hrData_(requireAction_(body, 'hrData')));
       case 'saveEmployee':    requireAction_(body, 'saveEmployee'); return json_({ ok: true, employee: saveEmployee_(body.employee || {}) });
       /* حذف ناعم: بنأرشف بدل ما نمسح السطر — البيانات تفضل والرجوع ممكن */
       case 'deleteEmployee':  requireAction_(body, 'deleteEmployee'); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
@@ -480,7 +480,33 @@ function json_(obj) {
    نفس أسلوب الملف: كل البيانات في الشيت، والتحقق هنا.
    ===================================================================== */
 
-function hrData_() {
+/* كل مفتاح في hrData وبيتاح لمين — بيتستخدم في التقليم حسب الدور */
+var HRDATA_KEY_DOMAIN = {
+  employees: 'employees', departments: 'departments',
+  attendance: 'attendance', shifts: 'shifts', permissions: 'permissions', missions: 'missions',
+  leaves: 'leaves', leaveTypes: 'leaveTypes', leaveBalances: 'leaveBalances',
+  holidays: 'holidays', approvalSteps: 'approvalSteps',
+  payroll: 'payroll', loans: 'loans',
+  reviews: 'reviews', objectives: 'objectives', reviewCycles: 'reviewCycles',
+  letters: 'letters', letterTemplates: 'letterTemplates',
+  documents: 'documents', requests: 'requests',
+  jobs: 'jobs', candidates: 'candidates', logs: 'logs',
+  settings: 'settings'
+};
+
+function hrData_(ctx) {
+  var data = hrDataAll_();
+  if (!ctx || !ctx.role || ctx.owner) return data;
+  var allow = ROLE_DATA[ctx.role] || [];
+  if (allow.indexOf('*') >= 0) return data;
+  Object.keys(HRDATA_KEY_DOMAIN).forEach(function (k) {
+    if (allow.indexOf(HRDATA_KEY_DOMAIN[k]) < 0) delete data[k];
+  });
+  data.trimmedForRole = ctx.role;
+  return data;
+}
+
+function hrDataAll_() {
   return {
     ok: true, schemaVersion: 9,
     employees: readAll_('Employees'),
@@ -608,6 +634,20 @@ var ROLE_EXTRA_ACTIONS = {
   payroll_officer: ['lettersData', 'issueLetter'],
   recruiter: ['employeeDocuments']
 };
+/* قراءة بيانات اللوحة: كل دور بيشوف المفاتيح اللي محتاجها بس.
+   ده منفصل عن صلاحية الكتابة — مسؤول الرواتب بيقرا الموظفين لكن مايعدّلهمش. */
+var ROLE_DATA = {
+  hr_admin: ['*'],
+  hr_manager: ['employees', 'departments', 'attendance', 'shifts', 'permissions', 'missions',
+    'leaves', 'leaveTypes', 'leaveBalances', 'holidays', 'approvalSteps',
+    'reviews', 'objectives', 'reviewCycles', 'letters', 'letterTemplates',
+    'documents', 'requests', 'jobs', 'candidates', 'logs'],
+  payroll_officer: ['employees', 'departments', 'attendance', 'payroll', 'loans', 'letters', 'letterTemplates'],
+  recruiter: ['jobs', 'candidates', 'logs', 'departments'],
+  manager: [],
+  employee: []
+};
+
 var ROLE_LABEL_AR = {
   hr_admin: 'المالك', hr_manager: 'مدير موارد بشرية', payroll_officer: 'مسؤول رواتب',
   recruiter: 'مسؤول توظيف', manager: 'مدير مباشر', employee: 'موظف'
