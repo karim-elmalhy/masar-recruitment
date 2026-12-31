@@ -712,7 +712,7 @@
       "</div>" +
       '<div class="result-line" style="margin-top:12px"><span>' + esc(monthLabel(month)) + " · إجمالي الصافي: " + esc(money(totals.net)) + "</span>" +
       '<span class="spacer"></span>' +
-      '<button class="btn small" data-act="pay-csv" type="button">تصدير CSV</button>' +
+      '<button class="btn small" data-act="pay-csv" type="button">تصدير Excel</button>' +
       '<button class="btn small' + (anyPaid ? "" : " primary") + '" data-act="pay-approve" data-id="approved" type="button"' + (anyPaid ? " disabled" : "") + ">اعتماد الدورة</button>" +
       '<button class="btn small" data-act="pay-approve" data-id="paid" type="button"' + (lines.length ? "" : " disabled") + ">تسجيل الصرف</button>" +
       "</div></div>";
@@ -890,6 +890,10 @@
       return [l.employeeName || "", l.basic, l.allowances, l.overtime, l.bonus,
         l.absenceDeduction, l.insurance, l.tax, l.otherDeductions, l.net, PAY_STATUS[l.status] || l.status];
     });
+    if (D.xlsxDownload) {
+      D.xlsxDownload("masar-payroll-" + month + ".xlsx", "كشف الرواتب", head, rows);
+      return;
+    }
     var csv = "\uFEFF" + [head].concat(rows).map(function (r) {
       return r.map(function (v) { return '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
     }).join("\n");
@@ -1266,7 +1270,12 @@
       return { emp: e, c: c, total: total, rate: total ? Math.round(worked / total * 100) : 0 };
     }).sort(function (a, b) { return b.total - a.total; });
   }
+  /* التصدير بقى xlsx حقيقي: أول صف عناوين، والباقي بيانات بأرقامها */
   function csvDownload(filename, rows) {
+    if (D.xlsxDownload) {
+      D.xlsxDownload(String(filename).replace(/\.csv$/, ".xlsx"), "تقرير", rows[0] || [], rows.slice(1));
+      return;
+    }
     var csv = "\uFEFF" + rows.map(function (r) {
       return r.map(function (v) { return '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
     }).join("\n");
@@ -1363,7 +1372,7 @@
             : '<p class="small muted">مفيش موظفين على رأس العمل.</p>') + "</div>" +
         '<div class="grid two" style="margin-top:14px">' + payTable +
           '<div class="card"><div class="card-head"><h3>تصدير</h3></div>' +
-            '<p class="small muted">كل ملف CSV بيفتح في Excel بترميز عربي سليم. التصدير بياخد الشهر المختار فوق.</p>' +
+            '<p class="small muted">كل ملف بيفتح في Excel بعناوين عربية وأرقام حقيقية. التصدير بياخد الشهر المختار فوق.</p>' +
             '<div class="file-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:10px">' +
               '<button class="btn small primary" data-act="report-csv" type="button">ملخص الشهر</button>' +
               '<button class="btn small" data-act="report-csv-emp" type="button">الموظفين</button>' +
@@ -1437,6 +1446,10 @@
       byDept[d] = (byDept[d] || 0) + 1;
     });
     Object.keys(byDept).forEach(function (d) { rows.push(["موظفين — " + d, byDept[d]]); });
+    if (D.xlsxDownload) {
+      D.xlsxDownload("masar-report-" + month + ".xlsx", "ملخص الشهر", ["البند", "القيمة"], rows);
+      return;
+    }
     var csv = "\uFEFF" + rows.map(function (r) {
       return r.map(function (v) { return '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
     }).join("\n");
