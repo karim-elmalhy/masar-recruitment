@@ -114,7 +114,7 @@
     if (tab === "loans") body = loansView();
     else if (tab === "settings") body = paySettingsView();
     else body = '<div class="card"><div class="card-head"><h2>سطور الشهر</h2><span class="spacer"></span>' +
-      '<button class="btn small" data-act="pay-csv">تصدير CSV</button></div>' + table + cards + "</div>";
+      '<button class="btn small" data-act="pay-csv">تصدير Excel</button></div>' + table + cards + "</div>";
 
     return {
       title: "الرواتب",

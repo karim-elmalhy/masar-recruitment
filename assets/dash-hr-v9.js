@@ -244,6 +244,7 @@
     if (s.key === id) s.dir = s.dir === "asc" ? "desc" : "asc";
     else s = { key: id, dir: "asc" };
     S.empSort = s;
+    S.empPage = 1;
     D.render();
   };
 
@@ -339,13 +340,13 @@
       q.addEventListener("input", function () {
           clearTimeout(t);
           t = setTimeout(function () {
-            S.empFilters.q = q.value; D.render();
+            S.empFilters.q = q.value; S.empPage = 1; D.render();
             var el = document.getElementById("eq");
             if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
           }, 220);
         });
-        document.getElementById("ed").addEventListener("change", function (e) { S.empFilters.dept = e.target.value; D.render(); });
-        document.getElementById("es").addEventListener("change", function (e) { S.empFilters.status = e.target.value; D.render(); });
+        document.getElementById("ed").addEventListener("change", function (e) { S.empFilters.dept = e.target.value; S.empPage = 1; D.render(); });
+        document.getElementById("es").addEventListener("change", function (e) { S.empFilters.status = e.target.value; S.empPage = 1; D.render(); });
       }
     };
   };
@@ -1360,6 +1361,13 @@
             return '<button class="btn small' + (m === month ? " primary" : "") + '" data-act="report-month" data-id="' + esc(m) + '" type="button">' + esc(monthLabel(m)) + "</button>";
           }).join("") +
         "</div>" +
+        '<div class="file-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
+          '<button class="btn small primary" data-act="report-csv" type="button">تصدير ملخص الشهر</button>' +
+          '<button class="btn small" data-act="report-csv-emp" type="button">تصدير الموظفين</button>' +
+          '<button class="btn small" data-act="report-csv-att" type="button">تصدير الحضور</button>' +
+          '<button class="btn small" data-act="report-csv-pay" type="button">تصدير الرواتب</button>' +
+          '<span class="small muted" style="align-self:center">ملفات Excel بعناوين عربية وأرقام حقيقية</span>' +
+        "</div>" +
         '<div class="grid kpis">' + kpiHTML + "</div>" +
         '<div class="grid two" style="margin-top:14px">' + deptTable + attTable + "</div>" +
         '<div class="card" style="margin-top:14px"><div class="card-head"><h3>حضور الموظفين — ' + esc(monthLabel(month)) + "</h3></div>" +
@@ -1370,16 +1378,7 @@
                 (r.total ? r.rate + "%" : "—") + "</td></tr>";
             }).join("") + "</tbody></table></div>"
             : '<p class="small muted">مفيش موظفين على رأس العمل.</p>') + "</div>" +
-        '<div class="grid two" style="margin-top:14px">' + payTable +
-          '<div class="card"><div class="card-head"><h3>تصدير</h3></div>' +
-            '<p class="small muted">كل ملف بيفتح في Excel بعناوين عربية وأرقام حقيقية. التصدير بياخد الشهر المختار فوق.</p>' +
-            '<div class="file-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:10px">' +
-              '<button class="btn small primary" data-act="report-csv" type="button">ملخص الشهر</button>' +
-              '<button class="btn small" data-act="report-csv-emp" type="button">الموظفين</button>' +
-              '<button class="btn small" data-act="report-csv-att" type="button">الحضور</button>' +
-              '<button class="btn small" data-act="report-csv-pay" type="button">الرواتب</button>' +
-            "</div></div>" +
-        "</div>"
+        '<div style="margin-top:14px">' + payTable + "</div>"
     };
   };
 
@@ -1677,17 +1676,30 @@
   A["delete-employee"] = function (id) {
     var e = empById(id);
     if (!e || !window.confirm("تأرشف ملف «" + e.name + "»؟ البيانات هتفضل في الشيت وتقدر ترجّعه في أي وقت.")) return;
-    D.api({ action: "archiveEmployee", pin: S.pin, id: e.id }).then(function () {
+    D.api({ action: "archiveEmployee", pin: S.pin, id: e.id }).then(function (res) {
       D.toast("اتأرشف الملف — تقدر ترجّعه من فلتر «منتهي»");
-      S.sel = null; D.setView("employees"); return D.loadHr().then(function () { D.render(); });
+      /* نحدّث السجل المحفوظ فورًا عشان الكارت المفتوح مايفضلش بحالة قديمة */
+      if (res && res.employee) {
+        S.hr.employees = (S.hr.employees || []).map(function (x) {
+          return String(x.id) === String(e.id) ? res.employee : x;
+        });
+      }
+      D.render();
+      return D.loadHr().then(function () { D.render(); });
     }).catch(function (err) { D.toast(err.message || "تعذّرت الأرشفة", true); });
   };
 
   A["restore-employee"] = function (id) {
     var e = empById(id);
     if (!e) return;
-    D.api({ action: "restoreEmployee", pin: S.pin, id: e.id }).then(function () {
+    D.api({ action: "restoreEmployee", pin: S.pin, id: e.id }).then(function (res) {
       D.toast("رجع الملف للحالة النشطة");
+      if (res && res.employee) {
+        S.hr.employees = (S.hr.employees || []).map(function (x) {
+          return String(x.id) === String(e.id) ? res.employee : x;
+        });
+      }
+      D.render();
       return D.loadHr().then(function () { D.render(); });
     }).catch(function (err) { D.toast(err.message || "تعذّر الاسترجاع", true); });
   };
@@ -2177,7 +2189,7 @@
             return '<button class="btn small' + (m === month ? " primary" : "") + '" data-act="report-month" data-id="' + esc(m) + '" type="button">' + esc(monthLabel(m)) + "</button>";
           }).join("") +
           '<span class="spacer"></span>' +
-          '<button class="btn small" data-act="report-csv-att" type="button">تصدير الحضور CSV</button>' +
+          '<button class="btn small" data-act="report-csv-att" type="button">تصدير الحضور Excel</button>' +
         "</div>" +
         '<div class="card"><div class="card-head"><h2>حضور الموظفين — ' + esc(monthLabel(month)) + "</h2></div>" +
         (perEmp.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>حاضر</th><th>متأخر</th><th>غايب</th><th>إجازة</th><th>إذن</th><th>مأمورية</th><th>عن بعد</th><th>إجمالي</th><th>نسبة الحضور</th></tr></thead><tbody>' + rows + "</tbody></table></div>"

@@ -460,6 +460,65 @@
           resolve({ ok: true });
           return;
         }
+        /* ---- v10 في الوضع التجريبي: نفس أشكال الرد بتاعة الباك-إند ---- */
+        var V10 = {
+          saveGrievance: ["grievances", "grievance"], decideGrievance: ["grievances", "grievance"],
+          saveTraining: ["trainings", "training"], enrollTraining: ["trainingEnrollments", "enrollment"],
+          setEnrollmentStatus: ["trainingEnrollments", "enrollment"],
+          saveCustody: ["custody", "custody"], returnCustody: ["custody", "custody"],
+          saveOnboardingTask: ["onboardingTasks", "task"]
+        };
+        if (V10[p.action]) {
+          var hv = demoHrLoad();
+          var key = V10[p.action][0];
+          if (p.action === "enrollTraining") {
+            var tid = (p.enrollment || {}).trainingId;
+            if (!tid || !(hv.trainings || []).some(function (x) { return String(x.id) === String(tid); })) {
+              resolve({ ok: false, error: "البرنامج مش موجود" }); return;
+            }
+          }
+          hv[key] = hv[key] || [];
+          var empOf = function (id) {
+            var e = (hv.employees || []).filter(function (x) { return String(x.id) === String(id); })[0];
+            return e ? e.name : "";
+          };
+          if (p.action === "decideGrievance" || p.action === "returnCustody") {
+            var one = hv[key].filter(function (x) { return String(x.id) === String(p.id); })[0];
+            if (!one) { resolve({ ok: false, error: "السجل مش موجود" }); return; }
+            if (p.action === "decideGrievance") { one.status = p.decision; one.decision = p.note || ""; one.decidedBy = "المالك"; one.decidedAt = nowISO(); }
+            else { one.status = "returned"; one.returnedAt = nowISO().slice(0, 10); }
+            one.updatedAt = nowISO();
+            demoHrSave(hv); resolve({ ok: true }); return;
+          }
+          if (p.action === "setEnrollmentStatus") {
+            var en0 = hv[key].filter(function (x) { return String(x.id) === String(p.id); })[0];
+            if (!en0) { resolve({ ok: false, error: "الترشيح مش موجود" }); return; }
+            en0.status = p.status;
+            if (p.score !== undefined && p.score !== "") en0.score = Number(p.score);
+            if (p.certificateUrl) en0.certificateUrl = p.certificateUrl;
+            if (p.status === "completed") en0.completedAt = nowISO();
+            en0.updatedAt = nowISO();
+            demoHrSave(hv); resolve({ ok: true }); return;
+          }
+          var obj = p[V10[p.action][1]] || {};
+          var needsEmp = p.action !== "saveTraining";
+          if (needsEmp && !obj.employeeId) { resolve({ ok: false, error: "الموظف مطلوب" }); return; }
+          if (needsEmp) obj.employeeName = empOf(obj.employeeId);
+          obj.updatedAt = nowISO();
+          if (obj.id) {
+            hv[key] = hv[key].map(function (x) { return String(x.id) === String(obj.id) ? obj : x; });
+          } else {
+            obj.id = key.slice(0, 3) + "_" + Date.now().toString(36);
+            obj.createdAt = obj.updatedAt;
+            if (p.action === "saveGrievance") obj.status = obj.status || "open";
+            if (p.action === "saveCustody") { obj.status = obj.status || "handed"; obj.handedAt = obj.handedAt || nowISO().slice(0, 10); }
+            if (p.action === "saveTraining") obj.status = obj.status || "planned";
+            if (p.action === "enrollTraining") obj.status = obj.status || "nominated";
+            if (p.action === "saveOnboardingTask") { obj.done = String(obj.done) === "true" || obj.done === true; if (obj.done) obj.doneAt = nowISO().slice(0, 10); }
+            hv[key].unshift(obj);
+          }
+          demoHrSave(hv); resolve({ ok: true }); return;
+        }
         if (p.action === "saveDocument") {
           var hdoc = demoHrLoad();
           var doc = p.document || {};
