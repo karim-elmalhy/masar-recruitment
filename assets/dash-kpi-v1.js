@@ -63,11 +63,14 @@
     }).sort(function (a, b) { return b.abs - a.abs; });
   }
   function leaveLiability() {
-    var bals = arr("leaveBalances");
+    /* السنوي بس: المرضية والوضع مش التزام مالي على الشركة */
+    var bals = arr("leaveBalances").filter(function (b) {
+      return String(b.typeCode || "") === "annual" || /سنوي/.test(String(b.type || b.leaveType || ""));
+    });
     if (!bals.length) return null;
     var total = 0, days = 0;
     bals.forEach(function (b) {
-      var left = (num(b.entitled) || 0) - (num(b.used) || 0);
+      var left = b.remaining !== undefined ? num(b.remaining) : (num(b.entitled) || 0) - (num(b.used) || 0);
       if (left <= 0) return;
       var e = arr("employees").filter(function (x) { return String(x.id) === String(b.employeeId); })[0];
       var monthly = e ? num(e.basicSalary) : 0;

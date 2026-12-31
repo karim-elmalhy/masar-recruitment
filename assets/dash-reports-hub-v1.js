@@ -28,9 +28,13 @@
     var worked = att.filter(function (a) { return a.status === "present" || a.status === "late" || a.status === "remote"; }).length;
     var attRate = att.length ? Math.round(worked / att.length * 100) : null;
 
+    /* التزام الإجازات = السنوي بس (هو اللي بيتصرف في التسوية).
+       المرضية والوضع والحج مش فلوس مستحقة للموظف لو مشي. */
     var balances = arr("leaveBalances");
-    var liabDays = balances.reduce(function (a, b) {
-      var left = (num(b.entitled) || 0) - (num(b.used) || 0) + (num(b.carry) || 0);
+    var liabDays = balances.filter(function (b) {
+      return String(b.typeCode || "") === "annual" || /سنوي/.test(String(b.type || b.leaveType || ""));
+    }).reduce(function (a, b) {
+      var left = b.remaining !== undefined ? num(b.remaining) : (num(b.entitled) - num(b.used) + num(b.carry));
       return a + (left > 0 ? left : 0);
     }, 0);
 
