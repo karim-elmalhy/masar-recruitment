@@ -3,7 +3,7 @@
 موقع ومنصة HR لشركة واحدة (~100 موظف): توظيف، موظفين، حضور، إجازات وأرصدة، رواتب، تقييم وأداء، طلبات ومستندات، وبوابة للموظف والمدير.
 
 **الموقع:** https://karim-elmalhy.github.io/masar-recruitment/
-**اللوحة:** `/dashboard.html` · **بوابة الموظف:** `/login.html` · **التقديم:** `/apply.html`
+**اللوحة:** `/dashboard.html` · **بوابة الموظف:** `/login.html` · **الوظائف والتقديم:** `/careers.html` → `/apply.html`
 
 ## التركيب (مرة واحدة)
 
@@ -20,7 +20,8 @@
 
 | الملف | إيه فيه |
 | --- | --- |
-| `index.html`, `apply.html` | الموقع العام وصفحة التقديم |
+| `index.html` | الموقع التعريفي لمسار (الواجهة العامة) |
+| `careers.html`, `apply.html` | صفحة الوظائف وصفحة التقديم |
 | `login.html`, `me.html`, `team.html` | بوابة الموظف والمدير |
 | `self-review.html` | التقييم الذاتي بلينك |
 | `dashboard.html` | لوحة HR (بتجمّع الـ assets) |
