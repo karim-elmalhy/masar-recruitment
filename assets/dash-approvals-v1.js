@@ -45,14 +45,16 @@
         (it.detail ? '<p class="small muted">' + esc(it.detail) + "</p>" : "") +
         '<div class="field" style="margin-top:8px"><label for="rsn_' + esc(it.id) + '">سبب القرار (اختياري)</label>' +
           '<input class="input" id="rsn_' + esc(it.id) + '" placeholder="مثال: تغطية الفريق"></div>' +
-        '<div class="file-actions" style="margin-top:10px;justify-content:flex-start">' +
+        '<div class="approval-actions">' +
           '<button class="btn primary" data-act="approval-yes" data-id="' + esc(it.id) + '" data-kind="' + esc(it.kind) + '">موافقة</button>' +
           '<button class="btn danger" data-act="approval-no" data-id="' + esc(it.id) + '" data-kind="' + esc(it.kind) + '">رفض</button>' +
         "</div></div>";
     }).join("");
     return {
       title: "موافقاتي", crumb: list.length + " طلب مستني قرار",
-      html: list.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">' + cards + "</div>"
+      html: list.length ? '<p class="approval-count" style="margin:0 0 10px">' + list.length + " طلب مستني قرارك — " +
+          list.map(function (x) { return x.type; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" · ") + "</p>" +
+          '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">' + cards + "</div>"
         : '<div class="card"><div class="empty"><strong>مفيش طلبات مستنية منك</strong>كل الطلبات اللي عليك اتقررت.</div></div>'
     };
   };

@@ -101,3 +101,14 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   .card-head { flex-wrap: wrap; gap: 6px; }
   .card-head .badge { white-space: normal; }
 }
+
+/* التوست على الموبايل: تحت الهيدر من فوق، مش فوق أزرار الكارت */
+@media (max-width: 600px) {
+  .toast { top: 64px; bottom: auto; padding: 0 12px; }
+  .toast > div { max-width: 100%; font-size: 13px; }
+}
+
+/* أزرار الموافقة/الرفض: عرض كامل ومساحة لمس 44px في آخر الكارت */
+.approval-actions { display: flex; gap: 8px; margin-top: 12px; }
+.approval-actions .btn { flex: 1 1 50%; width: 50%; min-height: 44px; font-size: 14.5px; }
+.approval-count { font-weight: 700; }
