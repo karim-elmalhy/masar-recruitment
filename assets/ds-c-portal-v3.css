@@ -197,3 +197,41 @@
 /* صف الحضور: الحالة شريحة على سطر التاريخ مش مربع بيمطّ مع الصف */
 .att-row .att-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .att-row .att-head .me-badge { align-self: center; }
+
+/* ---------- تنقل البوابة على الموبايل: بار سفلي بدل شريط التابات ---------- */
+.pnav { display: none; }
+@media (max-width: 640px) {
+  /* الشريط الأفقي بيختفي على الموبايل، والبار السفلي بياخد مكانه */
+  .me-tabs { display: none; }
+  .pnav {
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
+    background: var(--surface); border-top: 1px solid var(--line);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 18px rgba(11, 94, 82, .06);
+  }
+  .pnav-item {
+    min-height: 44px; border: 0; background: transparent; font: inherit;
+    font-size: 12px; font-weight: 700; color: var(--ink-2); border-radius: 8px;
+    padding: 4px 2px; cursor: pointer; line-height: 1.2;
+  }
+  .pnav-item.on { color: #0b5e52; background: #eaf4f0; }
+  .pnav-more.on { color: #0b5e52; }
+  .me-wrap { padding-bottom: 84px; }
+}
+.pnav-sheet {
+  position: fixed; inset: 0; z-index: 60; background: rgba(9, 30, 27, .42);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.pnav-sheet-card {
+  background: var(--surface); width: 100%; max-width: 560px;
+  border-radius: 14px 14px 0 0; padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+}
+.pnav-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.pnav-x { border: 0; background: transparent; font: inherit; font-size: 12.5px; color: var(--ink-2); cursor: pointer; min-height: 44px; padding: 0 8px; }
+.pnav-sheet-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.pnav-sheet-item {
+  min-height: 48px; border: 1px solid var(--line); background: #fff; border-radius: 10px;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer;
+}
+.pnav-sheet-item.on { border-color: #0b5e52; color: #0b5e52; background: #eaf4f0; }

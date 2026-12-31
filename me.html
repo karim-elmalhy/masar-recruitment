@@ -53,6 +53,7 @@
 <script src="assets/tabstrip-v1.js" defer></script>
 <script src="assets/money-ar-v1.js" defer></script>
 <script src="assets/count-ar-v1.js" defer></script>
+<script src="assets/portal-nav-v1.js" defer></script>
 <link rel="stylesheet" href="assets/ds-c-portal-v3.css">
 <link rel="stylesheet" href="assets/ds-olive-site-v1.css">
 <link rel="stylesheet" href="assets/ds-c-restore-v2.css">
@@ -141,6 +142,21 @@
     var active = $("tabs").querySelector('button[aria-selected="true"]');
     if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest", inline: "center" });
     if (window.MasarTabStrip) window.MasarTabStrip.bind($("tabs"));
+    /* على الموبايل: بار سفلي بـ5 وجهات + «المزيد» بدل الشريط الأفقي */
+    if (window.MasarPortalNav) {
+      window.MasarPortalNav.mount({
+        tabs: TABS.map(function (t) { return { id: t[0], label: t[1] }; }),
+        primary: ["home", "requests", "leaves", "attendance", "payslips"],
+        active: S.tab,
+        onSelect: function (id) {
+          S.tab = id;
+          if (id === "profile") S.profile = null;
+          if (id === "requests" || id === "home") S.dataStale = true;
+          render();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    }
   }
 
   function viewHome(d) {
