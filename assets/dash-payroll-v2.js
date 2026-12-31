@@ -234,6 +234,10 @@
   /* ---------- إجراءات الشهر ---------- */
   A["pay-tab"] = function (id) { S.payTab = id; D.render(); };
 
+  /* «السلف» في القائمة كان بيقع على نظرة عامة لأن مفيش VIEWS.loans.
+     بقى يفتح شاشة الرواتب على تاب السلف مباشرةً — نفس الشاشة، نفس الأكشنز. */
+  VIEWS.loans = function () { S.payTab = "loans"; return VIEWS.payroll(); };
+
   A["pay-run"] = function () {
     var m = month();
     if (!window.confirm("تشغيل رواتب " + monthLabel(m) + " لكل الموظفين النشطين؟ السطور الموجودة مش هتتغير.")) return;
