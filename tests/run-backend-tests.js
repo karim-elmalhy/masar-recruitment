@@ -80,7 +80,8 @@ function load(env) {
     ' classifyAttendanceRows_: classifyAttendanceRows_, teamIds_: teamIds_,' +
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
     ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
-    ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_ };';
+    ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
+    ' phonePunchCheck_: phonePunchCheck_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -345,6 +346,38 @@ function load(env) {
   ok('متغير مش معروف بيترفض', (function () { try { T.evalLateFormula_('foo * 2', { minutes: 1 }); return false; } catch (e) { return true; } })());
   ok('قوس مش مقفول بيترفض', (function () { try { T.evalLateFormula_('(minutes * 2', { minutes: 1 }); return false; } catch (e) { return true; } })());
   ok('رمز غريب بيترفض', (function () { try { T.evalLateFormula_('minutes ^ 2', { minutes: 1 }); return false; } catch (e) { return true; } })());
+})();
+
+/* ---- الاستحقاق الشهري ---- */
+(function testMonthlyAccrual() {
+  console.log('\n[الاستحقاق الشهري]');
+  var env = makeEnv();
+  var T = load(env);
+  ok('21 يوم ÷ 12 = 1.75', T.monthlyAccrualAmount_(21) === 1.75);
+  ok('30 يوم ÷ 12 = 2.5', T.monthlyAccrualAmount_(30) === 2.5);
+  ok('15 يوم ÷ 12 = 1.25', T.monthlyAccrualAmount_(15) === 1.25);
+  ok('صفر استحقاق = صفر', T.monthlyAccrualAmount_(0) === 0);
+  ok('12 يوم ÷ 12 = 1', T.monthlyAccrualAmount_(12) === 1);
+  ok('اتنين عشر شهر × 1.75 = 21', Math.round(T.monthlyAccrualAmount_(21) * 12 * 100) / 100 === 21);
+})();
+
+/* ---- بصمة الموبايل (موديل البيانات) ---- */
+(function testPhonePunch() {
+  console.log('\n[بصمة الموبايل]');
+  var env = makeEnv();
+  var T = load(env);
+  var loc = { id: 'p1', lat: 31.2, lng: 29.9, radiusMeters: 150, active: 'true' };
+  ok('فلاج مقفول = مرفوض', !T.phonePunchCheck_({ phonePunchAllowed: 'false' }, loc, { distanceMeters: 10, deviceId: 'd1' }).ok);
+  ok('رسالة الفلاج المقفول بتذكر HR', T.phonePunchCheck_({}, loc, { distanceMeters: 10 }).reason.indexOf('HR') > -1);
+  ok('فلاج مفتوح وجوه النطاق = مقبول', T.phonePunchCheck_({ phonePunchAllowed: 'true' }, loc, { distanceMeters: 100, deviceId: 'd1' }).ok);
+  ok('برة النطاق = مرفوض', !T.phonePunchCheck_({ phonePunchAllowed: 'true' }, loc, { distanceMeters: 400, deviceId: 'd1' }).ok);
+  ok('بدون موقع = مرفوض', !T.phonePunchCheck_({ phonePunchAllowed: 'true' }, loc, {}).ok);
+  ok('موقع موقوف = مرفوض', !T.phonePunchCheck_({ phonePunchAllowed: 'true' }, { active: 'false', radiusMeters: 150 }, { distanceMeters: 5, deviceId: 'd1' }).ok);
+  ok('جهاز مختلف = مرفوض', !T.phonePunchCheck_({ phonePunchAllowed: 'true', phonePunchDeviceId: 'devA' }, loc, { distanceMeters: 10, deviceId: 'devB' }).ok);
+  ok('نفس الجهاز المعتمد = مقبول', T.phonePunchCheck_({ phonePunchAllowed: 'true', phonePunchDeviceId: 'devA' }, loc, { distanceMeters: 10, deviceId: 'devA' }).ok);
+  var first = T.phonePunchCheck_({ phonePunchAllowed: 'true' }, loc, { distanceMeters: 10, deviceId: 'devA' });
+  ok('أول بصمة بتربط الجهاز', first.ok && first.bindDevice === true);
+  ok('النطاق الافتراضي 150 لو مش متحدد', T.phonePunchCheck_({ phonePunchAllowed: 'true' }, { active: 'true' }, { distanceMeters: 140, deviceId: 'x' }).ok);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

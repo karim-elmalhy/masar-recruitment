@@ -109,6 +109,8 @@ var SHEETS = {
     'allowNegative','active','sortOrder','note','createdAt','updatedAt'],
   /* مجموعات الإجازات: كل موظف بيشوف أنواع مجموعته بس */
   LeaveGroups: ['id','code','name','typeCodes','note','active','createdAt','updatedAt'],
+  /* مواقع البصمة من الموبايل: نقطة ونطاق، والموظف مربوط بموقع وجهاز */
+  PunchLocations: ['id','name','lat','lng','radiusMeters','active','note','createdAt','updatedAt'],
   /* شرائح التأخير: من دقيقة، لدقيقة، معادلة الخصم (فاضية = بدون خصم) */
   LateBrackets: ['id','fromMinute','toMinute','formula','note','active','sortOrder','createdAt','updatedAt'],
   /* حركات الرصيد: كل زيادة أو نقص بيتسجل هنا، والرصيد = مجموع الحركات */
@@ -275,6 +277,9 @@ function doPost(e) {
       case 'deleteLeaveType': requireAction_(body, 'deleteLeaveType'); if (!deleteRow_('LeaveTypes', body.id)) throw new Error('النوع غير موجود'); cacheClear_(); return json_({ ok: true });
       case 'leaveGroups':     return json_(leaveGroupsData_());
       case 'lateBrackets':    return json_({ ok: true, brackets: lateBracketRows_(), period: payrollPeriod_(body.month || '') });
+      case 'punchLocations':  return json_({ ok: true, locations: punchLocationRows_(), defaultRadius: PUNCH_DEFAULT_RADIUS });
+      case 'savePunchLocation': return json_({ ok: true, location: savePunchLocation_(requireAction_(body, 'savePunchLocation'), body.location || {}) });
+      case 'deletePunchLocation': requireAction_(body, 'deletePunchLocation'); return json_(deletePunchLocation_(body.id || ''));
       case 'saveLateBracket': return json_({ ok: true, bracket: saveLateBracket_(requireAction_(body, 'saveLateBracket'), body.bracket || {}) });
       case 'deleteLateBracket': requireAction_(body, 'deleteLateBracket'); return json_(deleteLateBracket_(body.id || ''));
       case 'leaveMovements':  return json_({ ok: true, movements: readAll_('LeaveMovements'), kinds: LEAVE_MOVE_KINDS });
@@ -282,6 +287,7 @@ function doPost(e) {
       case 'deleteLeaveMovement': requireAction_(body, 'deleteLeaveMovement'); return json_(deleteLeaveMovement_(body.id || ''));
       case 'balanceStatement': requireAction_(body, 'balanceStatement'); return json_(balanceStatement_(body.employeeId || '', body.year || '', body.typeCode || 'annual'));
       case 'seedLeaveMovements': requireAction_(body, 'seedLeaveMovements'); return json_(seedLeaveMovements_(body.year || ''));
+      case 'runMonthlyAccrual': requireAction_(body, 'runMonthlyAccrual'); return json_(runMonthlyAccrual_(body.month || ''));
       case 'saveLeaveGroup':  return json_({ ok: true, group: saveLeaveGroup_(requireAction_(body, 'saveLeaveGroup'), body.group || {}) });
       case 'deleteLeaveGroup': requireAction_(body, 'deleteLeaveGroup'); return json_(deleteLeaveGroup_(body.id || ''));
       case 'saveHoliday':     requireAction_(body, 'saveHoliday'); return json_({ ok: true, holiday: saveHoliday_(body.holiday || {}) });
@@ -1069,6 +1075,9 @@ var ACTION_DOMAIN = {
   leavePolicy: 'leaves',
   saveLeaveType: 'leaves',
   leaveGroups: 'leaves',
+  punchLocations: 'attendance',
+  savePunchLocation: 'attendance',
+  deletePunchLocation: 'attendance',
   lateBrackets: 'payroll',
   saveLateBracket: 'payroll',
   deleteLateBracket: 'payroll',
@@ -1077,6 +1086,7 @@ var ACTION_DOMAIN = {
   deleteLeaveMovement: 'leaves',
   balanceStatement: 'leaves',
   seedLeaveMovements: 'leaves',
+  runMonthlyAccrual: 'leaves',
   saveLeaveGroup: 'leaves',
   deleteLeaveGroup: 'leaves',
   deleteLeaveType: 'leaves',
@@ -2262,6 +2272,39 @@ function ensureLeaveMovement_(leave) {
   return rec;
 }
 
+/* الاستحقاق الشهري: 1/12 من استحقاق النوع كل شهر، مرة واحدة لكل شهر */
+function monthlyAccrualAmount_(daysPerYear) {
+  return Math.round((numOr0_(daysPerYear) / 12) * 100) / 100;
+}
+
+function runMonthlyAccrual_(month) {
+  var m = String(month || new Date().toISOString().slice(0, 7)).slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(m)) throw new Error('الشهر مطلوب بصيغة YYYY-MM');
+  var y = m.slice(0, 4);
+  var emps = readAll_('Employees').filter(function (e) { return String(e.status) !== 'ended'; });
+  var made = 0, skipped = 0;
+  emps.forEach(function (e) {
+    leaveTypesForEmployee_(e).forEach(function (t) {
+      if (String(t.accrual) !== 'monthly') return;
+      var amount = monthlyAccrualAmount_(t.daysPerYear);
+      if (!amount) return;
+      var refId = 'accr:' + m + ':' + t.code;
+      var exists = readAll_('LeaveMovements').some(function (mv) {
+        return String(mv.employeeId) === String(e.id) && String(mv.refId) === refId;
+      });
+      if (exists) { skipped++; return; }
+      appendRow_('LeaveMovements', {
+        id: uid_(), employeeId: e.id, employeeName: e.name, year: y, typeCode: t.code,
+        kind: 'accrual', days: amount, effectiveDate: m + '-01',
+        note: 'استحقاق شهري (' + amount + ' يوم)', refId: refId, createdAt: new Date().toISOString()
+      });
+      made++;
+    });
+  });
+  cacheClear_();
+  return { ok: true, month: m, created: made, skipped: skipped };
+}
+
 /* ترحيل: أرصدة LeaveBalances والطلبات المعتمدة بتتحول حركات، عشان الكشف يطابق الرصيد */
 function seedLeaveMovements_(year) {
   var y = String(year || new Date().getFullYear());
@@ -2802,6 +2845,63 @@ function capInsuranceBase_(base) {
   if (min && b < min) b = min;
   if (max && b > max) b = max;
   return Math.round(b * 100) / 100;
+}
+
+/* ===== بصمة الموبايل: موديل البيانات بس — الشاشة مقفولة لحد ما يقرر ===== */
+var PUNCH_DEFAULT_RADIUS = 150;
+
+function punchLocationRows_() {
+  return readAll_('PunchLocations');
+}
+
+/* دالة نقية: هل البصمة مقبولة؟ (فلاج الموظف + الموقع + النطاق + الجهاز) */
+function phonePunchCheck_(emp, loc, ctx) {
+  var c = ctx || {};
+  var allowed = emp && (emp.phonePunchAllowed === true || String(emp.phonePunchAllowed) === 'true' || String(emp.phonePunchAllowed) === '1');
+  if (!allowed) return { ok: false, reason: 'البصمة من الموبايل مش مفعّلة للموظف ده — HR بس اللي بيفعّلها' };
+  if (!loc || String(loc.active) === 'false') return { ok: false, reason: 'الموقع مش متسجل أو موقوف' };
+  var radius = numOr0_(loc.radiusMeters) || PUNCH_DEFAULT_RADIUS;
+  var dist = Number(c.distanceMeters);
+  if (isNaN(dist)) return { ok: false, reason: 'مفيش موقع مقروء من الجهاز' };
+  if (dist > radius) return { ok: false, reason: 'أنت برة النطاق المسموح (' + Math.round(dist) + ' م من أصل ' + radius + ' م)' };
+  var bound = String(emp.phonePunchDeviceId || '');
+  var device = String(c.deviceId || '');
+  if (bound && device && bound !== device) return { ok: false, reason: 'الجهاز ده مش الجهاز المعتمد للحساب' };
+  return { ok: true, bindDevice: !bound && !!device, reason: '' };
+}
+
+function savePunchLocation_(perm, loc) {
+  if (!loc.name) throw new Error('اسم الموقع مطلوب');
+  var lat = Number(loc.lat), lng = Number(loc.lng);
+  if (isNaN(lat) || isNaN(lng)) throw new Error('إحداثيات الموقع مطلوبة');
+  var rec = merge_({}, loc);
+  rec.lat = lat;
+  rec.lng = lng;
+  rec.radiusMeters = numOr0_(rec.radiusMeters) || PUNCH_DEFAULT_RADIUS;
+  if (rec.radiusMeters < 50) throw new Error('أقل نطاق 50 متر — أقل من كده بيبقى غير دقيق');
+  rec.active = String(rec.active) === 'false' ? 'false' : 'true';
+  if (rec.id) {
+    var cur = findRow_('PunchLocations', rec.id);
+    if (!cur) throw new Error('الموقع مش موجود');
+    rec = merge_(cur, rec);
+    rec.updatedAt = new Date().toISOString();
+    updateRow_('PunchLocations', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = new Date().toISOString();
+    rec.updatedAt = rec.createdAt;
+    appendRow_('PunchLocations', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deletePunchLocation_(id) {
+  var used = readAll_('Employees').filter(function (e) { return String(e.phonePunchLocationId) === String(id); });
+  if (used.length) throw new Error('الموقع مربوط بـ' + used.length + ' موظف — افصلهم الأول');
+  if (!deleteRow_('PunchLocations', id)) throw new Error('الموقع مش موجود');
+  cacheClear_();
+  return { ok: true, id: id };
 }
 
 /* ===== شرائح التأخير: المعادلة بتتقيّم في الباك إند، والمسير بيستخدم نفس النتيجة ===== */

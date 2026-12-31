@@ -257,6 +257,7 @@
           "</select>" +
           '<button class="btn small" data-act="gen-balances">توليد أرصدة السنة</button>' +
           '<button class="btn small" data-act="seed-leave-movements">ترحيل الأرصدة إلى حركات</button>' +
+          '<button class="btn small" data-act="run-monthly-accrual">استحقاق الشهر</button>' +
           '<button class="btn small" data-act="new-leave">طلب إجازة</button></div>' +
         '<p class="small muted">الرقم في كل خانة = المتاح (المستحق + المرحّل + التسويات − المستخدم − المعلّق). اضغط الخانة تشوف التفصيل وتسوّي الرصيد.</p>' +
         (emps.length && types.length ? '<div class="table-wrap"><table class="data"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : "") +
@@ -372,6 +373,14 @@
       loadStatement(empId, typeCode);
       refresh();
     }).catch(function (err) { D.toast(err.message || "تعذّر الحذف", true); });
+  };
+
+  A["run-monthly-accrual"] = function () {
+    var month = today().slice(0, 7);
+    D.api({ action: "runMonthlyAccrual", pin: S.pin, month: month }).then(function (r) {
+      D.toast("اتعمل " + (r.created || 0) + " استحقاق لشهر " + month);
+      refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الاستحقاق", true); });
   };
 
   A["seed-leave-movements"] = function () {

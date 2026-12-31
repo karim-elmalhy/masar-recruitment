@@ -471,12 +471,14 @@
           requiresDoc: "true", active: "true" },
         { id: "lt_unpaid", code: "unpaid", name: "بدون راتب", paid: "false", daysPerYear: 0, accrual: "none",
           countMode: "calendar", gender: "any", minDaysPerRequest: 0, maxDaysPerRequest: 30, maxRequestsPerMonth: 2, allowNegative: "true", active: "true" },
+        { id: "lt_casual", code: "casual", name: "عارضة", paid: "true", daysPerYear: 6, accrual: "monthly", carryoverMax: 0,
+          countMode: "working", gender: "any", minDaysPerRequest: 1, maxDaysPerRequest: 2, maxRequestsPerMonth: 2, allowNegative: "false", active: "true" },
         { id: "lt_maternity", code: "maternity", name: "وضع", paid: "true", daysPerYear: 90, accrual: "none", carryoverMax: 0,
           countMode: "calendar", gender: "female", minDaysPerRequest: 1, maxDaysPerRequest: 90, maxRequestsPerMonth: 1, allowNegative: "false", active: "true" }
       ],
       /* مجموعتان: المكاتب (سنوية/مرضية/بدون راتب) والمصنع (بدون وضع) — مثال للعرض */
       leaveGroups: [
-        { id: "lg_office", code: "office", name: "موظفين المكاتب", typeCodes: "annual,sick,unpaid,maternity", active: "true" },
+        { id: "lg_office", code: "office", name: "موظفين المكاتب", typeCodes: "annual,sick,casual,unpaid,maternity", active: "true" },
         { id: "lg_field", code: "field", name: "العاملين الميدانيين", typeCodes: "annual,sick,unpaid", active: "true" }
       ],
       lateBrackets: [
@@ -996,6 +998,25 @@
             if (!need(p.id, "مفيش نوع محدد.")) return;
             hw.leaveTypes = (hw.leaveTypes || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true }); return;
+          case "runMonthlyAccrual": {
+            var accMonth = String(p.month || new Date().toISOString().slice(0, 7));
+            var accMade = 0;
+            (hw.leaveTypes || []).filter(function (ty) { return String(ty.accrual) === "monthly"; }).forEach(function (ty) {
+              var amt = Math.round((Number(ty.daysPerYear) || 0) / 12 * 100) / 100;
+              if (!amt) return;
+              (hw.employees || []).forEach(function (e) {
+                var ref = "accr:" + accMonth + ":" + ty.code;
+                var dup = (hw.leaveMovements || []).some(function (m) { return String(m.employeeId) === String(e.id) && String(m.refId) === ref; });
+                if (dup) return;
+                upsert(hw.leaveMovements = hw.leaveMovements || [], {
+                  employeeId: e.id, year: accMonth.slice(0, 4), typeCode: ty.code, kind: "accrual",
+                  days: amt, effectiveDate: accMonth + "-01", note: "استحقاق شهري", refId: ref
+                }, "lm_");
+                accMade++;
+              });
+            });
+            demoHrSave(hw); resolve({ ok: true, created: accMade, month: accMonth }); return;
+          }
           case "lateBrackets":
             resolve({ ok: true, brackets: hw.lateBrackets || [] }); return;
           case "saveLateBracket": {
