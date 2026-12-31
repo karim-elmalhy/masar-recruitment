@@ -896,6 +896,9 @@ function hrData_(ctx) {
   /* صلاحيات الجلسة — باسم مختلف عن جدول Permissions اللي بيرجع في نفس الرد */
   if (ctx && ctx.owner) data.myPermissions = ['*'];
   else if (ctx && ctx.role) data.myPermissions = (ROLE_GROUPS[ctx.role] || []).concat(userGrants_(ctx.user));
+  /* مصفوفة الأدوار — سياسة، مش بيانات موظفين: عشان شاشة الصلاحيات تقراها من السيرفر
+     بدل ما تكررها في الواجهة وتفترق عنها مع الوقت */
+  data.roleMatrix = { labels: ROLE_LABEL_AR, roles: ROLE_GROUPS, myRole: (ctx && ctx.role) || "owner" };
   if (!ctx || !ctx.role || ctx.owner) return data;
   var allow = ROLE_DATA[ctx.role] || [];
   if (allow.indexOf('*') >= 0) return data;

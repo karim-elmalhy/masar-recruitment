@@ -114,7 +114,8 @@
     if (tab === "loans") body = loansView();
     else if (tab === "settings") body = paySettingsView();
     else body = '<div class="card"><div class="card-head"><h2>سطور الشهر</h2><span class="spacer"></span>' +
-      '<button class="btn small" data-act="pay-csv">تصدير Excel</button></div>' + table + cards + "</div>";
+      '<button class="btn small" data-act="pay-csv">تصدير Excel</button>' +
+      '<button class="btn small" data-act="pay-register">كشف الرواتب للطباعة</button></div>' + table + cards + "</div>";
 
     return {
       title: "الرواتب",
@@ -329,6 +330,85 @@
     return hit ? String(hit.name || "") : String(v);
   }
 
+  /* ---------- كشف الرواتب الكامل على نفس ترويسة الخطابات ---------- */
+  function registerHTML(lines, m) {
+    function setting(key) {
+      var row = ((D.S.hr || {}).settings || []).filter(function (x) { return String(x.key) === key; })[0];
+      return row ? String(row.value || "") : "";
+    }
+    var legal = setting("company.name") || ((window.MASAR_CONFIG && MASAR_CONFIG.companyName) || "مسار");
+    var brandEn = setting("company.brandName") || setting("company.nameEn") || "";
+    function amt(v) { return num(v) ? money(v) : "0.00 ج.م"; }
+    var cols = [
+      ["الموظف", function (l) { return l.employeeName || ""; }, "text"],
+      ["الكود", function (l) { return (empById(l.employeeId) || {}).code || ""; }, "text"],
+      ["الأساسي", function (l) { return l.basic; }, "num"],
+      ["البدلات", function (l) { return l.allowances; }, "num"],
+      ["إضافي", function (l) { return l.overtime; }, "num"],
+      ["مكافأة", function (l) { return l.bonus; }, "num"],
+      ["إجمالي", function (l) { return l.gross; }, "num"],
+      ["غياب", function (l) { return l.absenceDeduction; }, "num"],
+      ["تأمينات", function (l) { return l.employeeInsurance || l.insurance; }, "num"],
+      ["ضريبة", function (l) { return l.tax; }, "num"],
+      ["شهداء", function (l) { return l.martyrsFund; }, "num"],
+      ["سلفة", function (l) { return l.loanDeduction; }, "num"],
+      ["خصم آخر", function (l) { return l.otherDeductions; }, "num"],
+      ["الصافي", function (l) { return l.net; }, "num"]
+    ];
+    var totals = {};
+    cols.forEach(function (c, i) {
+      if (c[2] !== "num") return;
+      totals[i] = lines.reduce(function (a, l) { return a + (num(c[1](l)) || 0); }, 0);
+    });
+    var head = "<tr>" + cols.map(function (c) { return "<th>" + esc(c[0]) + "</th>"; }).join("") + "</tr>";
+    var body = lines.map(function (l) {
+      return "<tr>" + cols.map(function (c, i) {
+        return "<td" + (c[2] === "num" ? ' class="n"' : "") + ">" + esc(c[2] === "num" ? amt(c[1](l)) : c[1](l)) + "</td>";
+      }).join("") + "</tr>";
+    }).join("");
+    var totalRow = "<tr class='tot'>" + cols.map(function (c, i) {
+      if (i === 0) return "<td>الإجمالي (" + lines.length + ")</td>";
+      if (c[2] !== "num") return "<td></td>";
+      return '<td class="n">' + esc(amt(totals[i])) + "</td>";
+    }).join("") + "</tr>";
+
+    var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
+      "<title>كشف رواتب — " + esc(monthLabel(m)) + "</title><style>" +
+      "@page{size:A4 landscape;margin:12mm}" +
+      "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff;font-size:11.5px}" +
+      ".sheet{max-width:1050px;margin:0 auto}" +
+      ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:10px;margin-bottom:12px}" +
+      ".brand{display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;border-radius:9px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
+      ".brand b{font-size:15px}.brand span{display:block;font-size:11px;color:#6b7c79}" +
+      ".title{font-size:14px;font-weight:800;color:#0b5e52}" +
+      "table{width:100%;border-collapse:collapse}th{background:#f1f7f5;text-align:right;padding:6px 5px;border:1px solid #dbe7e4;font-size:10.5px}" +
+      "td{padding:5px;border:1px solid #dbe7e4;font-size:10.5px}td.n{text-align:left;white-space:nowrap}" +
+      "tr.tot td{font-weight:800;background:#f8fbfa}" +
+      ".sign{margin-top:22px;display:flex;justify-content:space-between;font-size:11px;color:#41524f}" +
+      ".sign div{width:30%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
+      ".foot{margin-top:12px;border-top:1px solid #dbe7e4;padding-top:6px;font-size:10px;color:#6b7c79;display:flex;justify-content:space-between}" +
+      "</style></head><body><div class='sheet'>" +
+      "<div class='head'><div class='brand'><div class='mark'>" + esc(String(legal).trim().charAt(0) || "م") + "</div><div><b>" + esc(legal) +
+        "</b><span>" + esc(brandEn || "مسار") + "</span></div></div>" +
+      "<div class='title'>كشف رواتب — " + esc(monthLabel(m)) + "</div></div>" +
+      "<table><thead>" + head + "</thead><tbody>" + body + totalRow + "</tbody></table>" +
+      "<div class='sign'><div>أعدّه: الموارد البشرية</div><div>اعتمده: مدير الموارد البشرية</div><div>اعتماد المالية</div></div>" +
+      "<div class='foot'><span>" + esc(legal) + (brandEn ? " — " + esc(brandEn) : "") + "</span><span>طُبع في " + esc(D.fmtDate(today())) + "</span></div>" +
+      "</div></body></html>";
+
+    var w = window.open("", "_blank");
+    if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
+    setTimeout(function () { try { w.print(); } catch (err) {} }, 500);
+  }
+
+  A["pay-register"] = function () {
+    var m = month();
+    var rows = lines(m);
+    if (!rows.length) { D.toast("مفيش سطور في الشهر ده", true); return; }
+    registerHTML(rows, m);
+  };
+
   function openSlip(slip, l, e) {
     function setting(key) {
       var row = ((D.S.hr || {}).settings || []).filter(function (x) { return String(x.key) === key; })[0];
@@ -356,9 +436,11 @@
     var ded = slip ? num(slip.totalDeductions) : (num(l.absenceDeduction) + num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.otherDeductions));
     var net = slip ? num(slip.net) : num(l.net);
     var emp = (slip && slip.employee) || {};
-    function rows(list, boldLast) {
-      return list.filter(function (x) { return num(x.amount) !== 0 || boldLast; }).map(function (x) {
-        return "<tr><td>" + esc(x.label) + "</td><td>" + esc(money(x.amount)) + "</td></tr>";
+    /* كل بند بيظهر، وحتى الصفر بيتطبع 0.00 ج.م — سطر فاضي بيبان كأن قيمة ضايعة */
+    function amt(v) { return num(v) ? money(v) : "0.00 ج.م"; }
+    function rows(list) {
+      return list.map(function (x) {
+        return "<tr><td>" + esc(x.label) + "</td><td>" + esc(amt(x.amount)) + "</td></tr>";
       }).join("");
     }
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
@@ -379,16 +461,16 @@
       "<div class='meta'>" +
         "<div><span>الموظف</span><b>" + esc(emp.name || l.employeeName || "—") + "</b></div>" +
         "<div><span>الكود</span><b>" + esc(emp.code || (e ? e.code : "") || "—") + "</b></div>" +
-        "<div><span>المسمى</span><b>" + esc(emp.jobTitle || (e ? e.jobTitle : "") || "—") + "</b></div>" +
+        "<div><span>المسمى الوظيفي</span><b>" + esc(emp.jobTitle || (e ? e.jobTitle : "") || "—") + "</b></div>" +
         "<div><span>الإدارة</span><b>" + esc(deptLabel(emp.department) || deptLabel(e && e.department) || "—") + "</b></div>" +
         "<div><span>رقم التأمين</span><b>" + esc(emp.insuranceNo || (e ? e.insuranceNo : "") || "—") + "</b></div>" +
         "<div><span>العملة</span><b>" + esc(cur) + "</b></div>" +
       "</div>" +
-      "<table><thead><tr><th colspan='2'>المستحقات</th></tr></thead><tbody>" + rows(earnings, false) +
-        "<tr class='strong'><td>إجمالي المستحقات</td><td>" + esc(money(gross)) + "</td></tr></tbody></table>" +
-      "<table><thead><tr><th colspan='2'>الاستقطاعات</th></tr></thead><tbody>" + rows(deductions, true) +
-        "<tr class='strong'><td>إجمالي الاستقطاعات</td><td>" + esc(money(ded)) + "</td></tr></tbody></table>" +
-      "<div class='net'><span>الصافي المستحق</span><span>" + esc(money(net)) + "</span></div>" +
+      "<table><thead><tr><th colspan='2'>المستحقات</th></tr></thead><tbody>" + rows(earnings) +
+        "<tr class='strong'><td>إجمالي المستحقات</td><td>" + esc(amt(gross)) + "</td></tr></tbody></table>" +
+      "<table><thead><tr><th colspan='2'>الاستقطاعات</th></tr></thead><tbody>" + rows(deductions) +
+        "<tr class='strong'><td>إجمالي الاستقطاعات</td><td>" + esc(amt(ded)) + "</td></tr></tbody></table>" +
+      "<div class='net'><span>الصافي المستحق</span><span>" + esc(amt(net)) + "</span></div>" +
       (slip && num(slip.employerInsurance) ? "<p style='font-size:11.5px;color:#6b7c79;margin-top:8px'>حصة صاحب العمل في التأمينات (مش من الراتب): " + esc(money(slip.employerInsurance)) + "</p>" : "") +
       "<div class='sign'><div>توقيع الموظف</div><div>الموارد البشرية</div></div>" +
       "<div class='foot'><span>اتصدر في " + esc(D.fmtDate(today())) + "</span><span>" + esc(brand) + "</span></div>" +

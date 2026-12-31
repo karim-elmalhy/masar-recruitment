@@ -1456,6 +1456,8 @@
       Object.keys(res || {}).forEach(function (k) {
         if (k === "ok" || k === "capabilities" || k === "schemaVersion") return;
         if (Object.prototype.toString.call(res[k]) === "[object Array]") hr[k] = res[k];
+        /* كائنات السياسة (مصفوفة الأدوار وصلاحياتي) مش مصفوفات، وبنحتاجها زي ما هي */
+        else if (k === "roleMatrix" || k === "myPermissions") hr[k] = res[k];
       });
       S.hr = hr;
       S.hrCaps = res.capabilities || {};
