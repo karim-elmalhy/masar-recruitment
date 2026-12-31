@@ -124,7 +124,7 @@
       employeeId: v("ltEmp"), templateId: v("ltTpl"), subject: v("ltSubject"), body: v("ltBody")
     } }).then(function (res) {
       D.closeModal();
-      D.toast("اتصدر الخطاب برقم " + (res && res.letter ? res.letter.serial : ""));
+      D.toast("صدر الخطاب برقم " + (res && res.letter ? res.letter.serial : ""));
       return D.loadHr().then(function () { D.render(); });
     }).catch(function (e) { D.toast(e.message || "تعذّر الإصدار", true); });
   };

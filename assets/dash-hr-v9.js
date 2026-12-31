@@ -1277,7 +1277,7 @@
       "<div class='net'><span>الصافي المستحق</span><span>" + esc(money(l.net)) + "</span></div>" +
       (l.note ? "<p style='font-size:12px;color:#41524f;margin-top:10px'>ملاحظة: " + esc(l.note) + "</p>" : "") +
       "<div class='sign'><div>توقيع الموظف</div><div>الموارد البشرية</div></div>" +
-      "<div class='foot'><span>اتصدر في " + esc(D.fmtDate(new Date().toISOString())) + "</span><span>" + esc(brand) + "</span></div>" +
+      "<div class='foot'><span>صادر في " + esc(D.fmtDate(new Date().toISOString())) + "</span><span>" + esc(brand) + "</span></div>" +
       "</div></body></html>";
   }
 

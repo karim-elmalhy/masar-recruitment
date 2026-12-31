@@ -571,7 +571,7 @@
       "<div class='net'><span>الصافي المستحق</span><span>" + esc(amt(net)) + "</span></div>" +
       (slip && num(slip.employerInsurance) ? "<p style='font-size: 12px;color:#6b7c79;margin-top:8px'>حصة صاحب العمل في التأمينات (مش من الراتب): " + esc(money(slip.employerInsurance)) + "</p>" : "") +
       "<div class='sign'><div>توقيع الموظف</div><div>الموارد البشرية</div></div>" +
-      "<div class='foot'><span>اتصدر في " + esc(D.fmtDate(today())) + "</span><span>" + esc(brand) + "</span></div>" +
+      "<div class='foot'><span>صادر في " + esc(D.fmtDate(today())) + "</span><span>" + esc(brand) + "</span></div>" +
       "</div></body></html>";
     var w = window.open("", "_blank");
     if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }

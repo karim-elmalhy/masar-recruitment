@@ -56,12 +56,13 @@
 
 /* معاينة الخطاب: نفس ترويسة وتذييل صفحة الطباعة */
 .letter-preview { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: #fff; }
-.letter-head { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+.letter-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px;
   border-bottom: 2px solid #0b5e52; padding-bottom: 8px; margin-bottom: 10px; }
-.letter-brand { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
-.letter-mark { width: 26px; height: 26px; border-radius: 8px; background: #0b5e52; color: #fff;
+.letter-brand { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; flex: 1 1 auto; min-width: 0; }
+.letter-mark { width: 26px; height: 26px; border-radius: 8px; background: #0b5e52; color: #fff; flex: none;
   display: grid; place-items: center; font-weight: 800; }
-.letter-meta { font-size: 12px; color: var(--ink-2); text-align: start; line-height: 1.5; }
+.letter-sub { font-size: 12px; color: var(--ink-2); line-height: 1.6; margin-top: 2px; }
+.letter-meta { font-size: 12px; color: var(--ink-2); text-align: start; line-height: 1.5; flex: none; white-space: nowrap; }
 .letter-body { white-space: pre-wrap; line-height: 1.9; font-size: 13px; }
 .letter-foot { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
   margin-top: 16px; font-size: 12px; color: var(--ink-2); }

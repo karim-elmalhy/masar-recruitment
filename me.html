@@ -51,6 +51,7 @@
 <link rel="stylesheet" href="assets/ds-c-v1.css">
 <script src="assets/masar-icons-v1.js" defer></script>
 <script src="assets/tabstrip-v1.js" defer></script>
+<script src="assets/money-ar-v1.js" defer></script>
 <link rel="stylesheet" href="assets/ds-c-portal-v3.css">
 <link rel="stylesheet" href="assets/ds-olive-site-v1.css">
 <link rel="stylesheet" href="assets/ds-c-restore-v2.css">
@@ -78,7 +79,7 @@
   var KEY = "masar.session.v1";
   var $ = function (id) { return document.getElementById(id); };
   var S = { data: null, tab: "home", catalog: null, service: null, busy: false, docs: null,
-    letters: null, lettersBusy: false, slipOpen: null, letterOpen: null };
+    letters: null, lettersBusy: false, slipOpen: null, letterOpen: null, company: null };
 
   var TABS = [
     ["home", "الرئيسية"], ["new", "طلب جديد"], ["requests", "طلباتي"], ["leaves", "إجازاتي"],
@@ -620,6 +621,7 @@
     api({ action: "myLetters", token: s.token }).then(function (r) {
       S.lettersBusy = false;
       S.letters = (r && r.ok) ? (r.letters || []) : [];
+      if (r && r.company) S.company = r.company;
       render();
     }).catch(function () { S.lettersBusy = false; S.letters = []; render(); });
   }
@@ -769,13 +771,15 @@
     var l = (S.data.payroll || []).filter(function (x) { return String(x.id) === String(id); })[0];
     var e = S.data.employee || {};
     if (!l) return;
-    function line(a, b, strong) { return "<tr" + (strong ? " class='strong'" : "") + "><td>" + esc(a) + "</td><td>" + esc(money(b)) + "</td></tr>"; }
-    var brand = String(CFG.companyName || "مسار – منصة التوظيف").split(/\s*[–-]\s*/)[0];
+    function line(a, b, strong) { return "<tr" + (strong ? " class='strong'" : "") + "><td>" + esc(a) + "</td><td>" + esc(docMoney(b)) + "</td></tr>"; }
+    var c = company();
+    var coLine = companyLine(c);
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'><title>كشف راتب — " +
       esc(monthLabel(l.month)) + "</title><style>" +
       "@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f}" +
       ".head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:18px}" +
       ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
+      ".co{font-weight:800;font-size:15px}.cosub{font-size:11.5px;color:#6b7c79;margin-top:2px}" +
       ".meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:13px;margin-bottom:16px}" +
       ".meta div{display:flex;justify-content:space-between;border-bottom:1px dotted #d8e3e0;padding:4px 0}" +
       "table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px}" +
@@ -783,7 +787,8 @@
       "tr.strong td{font-weight:800;background:#f8fbfa}" +
       ".net{display:flex;justify-content:space-between;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-weight:800}" +
       "</style></head><body>" +
-      "<div class='head'><div style='display:flex;gap:10px;align-items:center'><div class='mark'>م</div><b>" + esc(brand) + "</b></div>" +
+      "<div class='head'><div style='display:flex;gap:10px;align-items:flex-start'><div class='mark'>م</div>" +
+      "<div><div class='co'>" + esc(c.name) + "</div>" + (coLine ? "<div class='cosub'>" + esc(coLine) + "</div>" : "") + "</div></div>" +
       "<div><b>كشف راتب — " + esc(monthLabel(l.month)) + "</b></div></div>" +
       "<div class='meta'><div><span>الموظف</span><b>" + esc(e.name || "") + "</b></div>" +
       "<div><span>الكود</span><b>" + esc(e.code || "") + "</b></div>" +
@@ -794,8 +799,8 @@
       (Number(l.overtime) ? line("ساعات إضافية", l.overtime) : "") + (Number(l.bonus) ? line("مكافأة", l.bonus) : "") +
       "</tbody></table><table><thead><tr><th colspan='2'>الاستقطاعات</th></tr></thead><tbody>" +
       line("خصم غياب", l.absenceDeduction) + line("تأمينات", l.insurance) + line("ضرايب", l.tax) + line("خصومات أخرى", l.otherDeductions) +
-      "</tbody></table><div class='net'><span>الصافي</span><span>" + esc(money(l.net)) + "</span></div>" +
-      "<p style='font-size: 12px;color:#6b7c79;margin-top:16px'>اتصدر من مسار — للاستفسار كلّم الموارد البشرية.</p>" +
+      "</tbody></table><div class='net'><span>الصافي</span><span>" + esc(docMoney(l.net)) + "</span></div>" +
+      "<p style='font-size: 12px;color:#6b7c79;margin-top:16px'>صادر من مسار — للاستفسار كلّم الموارد البشرية.</p>" +
       "</body></html>";
     var w = window.open("", "_blank");
     if (!w) return;
@@ -803,18 +808,41 @@
     setTimeout(function () { try { w.print(); } catch (e) {} }, 400);
   }
 
-  function brandName() { return String(CFG.companyName || "مسار – منصة التوظيف").split(/\s*[–-]\s*/)[0]; }
+  /* جهة العمل هي اللي بتطبع في المستند، ومسار هو النظام اللي أصدره */
+  function company() {
+    var c = S.company || {};
+    return {
+      name: c.name || String(CFG.companyName || "").split(/\s*[–-]\s*/)[0] || "الشركة",
+      address: c.address || "", phone: c.phone || "",
+      register: c.commercialRegister || "", tax: c.taxId || "",
+      legalLine: c.legalLine || "", logoUrl: c.logoUrl || ""
+    };
+  }
+  function docMoney(v) {
+    if (window.MasarMoney) return window.MasarMoney.ar(v);
+    return money(v);
+  }
+  /* الأرقام بتتحط في عزل LTR عشان تليفون/سجل/ضريبي ما يتقلبوش في السطر العربي */
+  function ltr(v) { return "\u202A" + v + "\u202C"; }
+  function companyLine(c) {
+    return [c.address, c.phone ? "ت: " + ltr(c.phone) : "",
+      c.register ? "س.ت: " + ltr(c.register) : "", c.tax ? "ر.ض: " + ltr(c.tax) : ""].filter(Boolean).join(" · ");
+  }
 
   /* معاينة الخطاب بنفس ترويسة وتذييل صفحة الطباعة */
   function letterPreview(l) {
     var e = (S.data && S.data.employee) || {};
+    var c = company();
+    var line = companyLine(c);
     return '<div class="letter-preview">' +
-      '<div class="letter-head"><div class="letter-brand"><span class="letter-mark">م</span><b>' + esc(brandName()) + "</b></div>" +
+      '<div class="letter-head"><div class="letter-brand"><span class="letter-mark">م</span>' +
+      "<div><b>" + esc(c.name) + "</b>" + (line ? '<div class="letter-sub">' + esc(line) + "</div>" : "") +
+      "</div></div>" +
       '<div class="letter-meta">' + (l.serial ? "رقم " + esc(l.serial) + "<br>" : "") +
       (l.issuedAt ? esc(fmtDate(l.issuedAt)) : "") + "</div></div>" +
       '<div class="letter-body">' + esc(l.body || "") + "</div>" +
       '<div class="letter-foot"><div class="letter-sign">التوقيع: ....................<br><b>' + esc(e.name || "") + "</b>" +
-      (e.code ? " · " + esc(e.code) : "") + '</div><div class="letter-stamp">ختم الشركة</div></div>' +
+      (e.code ? " · " + esc(e.code) : "") + '</div><div class="letter-stamp">' + esc(c.name) + "</div></div>" +
       "</div>";
   }
 
@@ -822,24 +850,27 @@
     var l = (S.letters || []).filter(function (x) { return String(x.id) === String(id); })[0];
     var e = (S.data && S.data.employee) || {};
     if (!l) return;
-    var brand = String(CFG.companyName || "مسار – منصة التوظيف").split(/\s*[–-]\s*/)[0];
+    var c = company();
+    var line = companyLine(c);
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'><title>" +
       esc(l.subject || "خطاب") + "</title><style>" +
       "@page{size:A4;margin:18mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;line-height:1.9}" +
-      ".head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:22px}" +
+      ".head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:22px}" +
       ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
+      ".co{font-weight:800;font-size:15px}.cosub{font-size:11.5px;color:#6b7c79;margin-top:2px}" +
       ".body{white-space:pre-wrap;font-size:14px}" +
       ".sign{display:flex;justify-content:space-between;align-items:flex-start;margin-top:34px;font-size:13px}" +
-      ".stamp{width:150px;height:70px;border:1px dashed #9bb3ad;border-radius:8px;display:grid;place-items:center;color:#6b7c79;font-size:12px}" +
-      ".foot{margin-top:22px;border-top:1px solid #dbe7e4;padding-top:10px;font-size:12px;color:#6b7c79;display:flex;justify-content:space-between}" +
+      ".stamp{width:170px;height:74px;border:1px dashed #9bb3ad;border-radius:8px;display:grid;place-items:center;color:#6b7c79;font-size:12px;text-align:center;padding:4px}" +
+      ".foot{margin-top:22px;border-top:1px solid #dbe7e4;padding-top:10px;font-size:11.5px;color:#6b7c79;display:flex;justify-content:space-between}" +
       "</style></head><body>" +
-      "<div class='head'><div style='display:flex;gap:10px;align-items:center'><div class='mark'>م</div><b>" + esc(brand) + "</b></div>" +
+      "<div class='head'><div style='display:flex;gap:10px;align-items:flex-start'><div class='mark'>م</div>" +
+      "<div><div class='co'>" + esc(c.name) + "</div>" + (line ? "<div class='cosub'>" + esc(line) + "</div>" : "") + "</div></div>" +
       "<div style='text-align:left;font-size:12px;color:#6b7c79'>" + (l.serial ? "رقم " + esc(l.serial) + "<br>" : "") +
       (l.issuedAt ? esc(fmtDate(l.issuedAt)) : "") + "</div></div>" +
       "<div class='body'>" + esc(l.body || "") + "</div>" +
       "<div class='sign'><div>التوقيع: ....................<br><b>" + esc(e.name || "") + "</b>" +
-      (e.code ? " · " + esc(e.code) : "") + "</div><div class='stamp'>ختم الشركة</div></div>" +
-      "<div class='foot'><span>اتصدر من مسار</span><span>" + (l.serial ? esc(l.serial) : "") + "</span></div></body></html>";
+      (e.code ? " · " + esc(e.code) : "") + "</div><div class='stamp'>" + esc(c.name) + "<br>ختم الشركة</div></div>" +
+      "<div class='foot'><span>" + esc(c.name) + "</span><span>صادر من مسار</span></div></body></html>";
     var w = window.open("", "_blank");
     if (!w) return;
     w.document.open(); w.document.write(html); w.document.close();
