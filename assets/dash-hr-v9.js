@@ -599,7 +599,8 @@
 
     /* ---------- بنود المرتب: نفس البنود اللي المسير بيقراها ---------- */
     var SALARY_KIND_LABEL = { basic: "أساسي", housing: "بدل سكن", transport: "بدل انتقال", mobile: "بدل موبايل", variable: "متغير", other: "بند آخر" };
-    var salaryItems = (S.hr.salaryItems || []).filter(function (x) {
+    /* بنود المرتب مش جزء من hrData — بتتقرا من إجراء salaryItems للموظف */
+    var salaryItems = (salaryItemsFor(e.id) || []).filter(function (x) {
       return String(x.employeeId) === String(e.id) && String(x.active) !== "0";
     }).sort(function (a, b) {
       var ka = a.kind === "basic" ? 0 : 1, kb = b.kind === "basic" ? 0 : 1;
@@ -2406,6 +2407,22 @@
     var pad = function (n) { return n < 10 ? "0" + n : String(n); };
     return { birthDate: year + "-" + pad(mm) + "-" + pad(dd), gender: gender };
   }
+  /* بنود المرتب لمودف واحد: إجراء salaryItems، مش مصفوفة في hrData */
+  function salaryItemsFor(empId) {
+    if (!S.salItems) S.salItems = {};
+    var box = S.salItems;
+    if (!empId) return [];
+    if (box[empId] === undefined) {
+      box[empId] = null;
+      D.api({ action: "salaryItems", pin: S.pin, employeeId: empId }).then(function (r) {
+        box[empId] = (r && r.items) || [];
+        D.render();
+      }).catch(function () { box[empId] = []; D.render(); });
+      return [];
+    }
+    return box[empId] || [];
+  }
+
   function employeeModal(emp) {
     var e = emp || {};
     function f(label, id, type, val) {
