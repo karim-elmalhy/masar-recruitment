@@ -116,7 +116,7 @@
     view: "overview", sel: null,
     filters: { q: "", job: "", stage: "", tag: "" },
     busy: false, lastSync: null,
-    hr: { employees: [], departments: [], attendance: [], leaves: [], settings: [] },
+    hr: { employees: [], departments: [], attendance: [], leaves: [], settings: [{ key: "company.name", value: "Virginia Olive", label: "اسم الشركة" }, { key: "company.legalLine", value: "", label: "السطر القانوني" }] },
     hrError: null, hrCaps: {}, attDate: null, attTab: "day", payMonth: null, reqFilter: "open"
   };
   try { S.pin = sessionStorage.getItem("masar.dash.pin"); } catch (e) {}
@@ -717,6 +717,182 @@
           demoHrSave(hl);
           resolve({ ok: true, leave: lv });
           return;
+        }
+        /* ---- إجراءات بتناديها الواجهة في الوضع التجريبي ----
+           كل واحد بيتحقق من مدخلاته وبيغيّر المخزن، ويرجّع نفس الشكل اللي
+           الباك-إند بيرجّعه. مفيش نجاح افتراضي: اللي مش هنا بيرجع خطأ صريح. */
+        var hw = demoHrLoad();
+        function need(cond, msg) { if (!cond) { resolve({ ok: false, error: msg }); return false; } return true; }
+        function upsert(list, item, prefix) {
+          if (!item.id) { item.id = prefix + Date.now().toString(36); item.createdAt = nowISO(); list.push(item); }
+          else { list = list.map(function (x) { return String(x.id) === String(item.id) ? Object.assign(x, item) : x; }); }
+          return item;
+        }
+        switch (p.action) {
+          case "listNotifications": resolve({ ok: true, notifications: hw.notifications || [] }); return;
+          case "auditList": resolve({ ok: true, rows: hw.audit || [] }); return;
+          case "expiryAlerts": resolve({ ok: true, alerts: hw.alerts || [] }); return;
+          case "runExpiryNotices": resolve({ ok: true, sent: 0 }); return;
+          case "payrollSettings": resolve({ ok: true, settings: hw.payrollSettings || {} }); return;
+          case "leavePolicy": resolve({ ok: true, policy: hw.leavePolicy || {} }); return;
+          case "payslip": {
+            var ps = (hw.payroll || []).filter(function (x) { return String(x.id) === String(p.id); })[0];
+            if (!need(ps, "كشف الراتب مش موجود.")) return;
+            resolve({ ok: true, payslip: ps }); return;
+          }
+          case "bankFile": {
+            var bf = (hw.payroll || []).map(function (x) { return { employeeName: x.employeeName, net: x.net, bank: x.bank || "" }; });
+            if (!need(bf.length, "مفيش رواتب متحسوبة الشهر ده.")) return;
+            resolve({ ok: true, file: { name: "bank-" + (p.month || "month") + ".csv", rows: bf } }); return;
+          }
+          case "saveSettings":
+            if (!need(p.settings && typeof p.settings === "object", "مفيش إعدادات تتحفظ.")) return;
+            hw.settings = Object.assign({}, hw.settings || {}, p.settings); demoHrSave(hw);
+            resolve({ ok: true, settings: hw.settings }); return;
+          case "saveDepartment": {
+            var dep = p.department || {};
+            if (!need(dep.name, "اكتب اسم الإدارة.")) return;
+            upsert(hw.departments = hw.departments || [], dep, "dep_"); demoHrSave(hw);
+            resolve({ ok: true, department: dep }); return;
+          }
+          case "deleteDepartment":
+            if (!need(p.id, "مفيش إدارة محددة.")) return;
+            hw.departments = (hw.departments || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "saveHoliday": {
+            var hol = p.holiday || {};
+            if (!need(hol.name, "اكتب اسم العطلة.")) return;
+            if (!need(hol.date, "اختار تاريخ العطلة.")) return;
+            upsert(hw.holidays = hw.holidays || [], hol, "hol_"); demoHrSave(hw);
+            resolve({ ok: true, holiday: hol }); return;
+          }
+          case "deleteHoliday":
+            if (!need(p.id, "مفيش عطلة محددة.")) return;
+            hw.holidays = (hw.holidays || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "saveLeaveType": {
+            var lt = p.type || {};
+            if (!need(lt.name, "اكتب اسم نوع الإجازة.")) return;
+            upsert(hw.leaveTypes = hw.leaveTypes || [], lt, "lt_"); demoHrSave(hw);
+            resolve({ ok: true, type: lt }); return;
+          }
+          case "deleteLeaveType":
+            if (!need(p.id, "مفيش نوع محدد.")) return;
+            hw.leaveTypes = (hw.leaveTypes || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "generateBalances":
+            hw.balances = (hw.employees || []).map(function (e) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, annual: 21, used: 0 }; });
+            demoHrSave(hw); resolve({ ok: true, balances: hw.balances }); return;
+          case "adjustBalance": {
+            if (!need(p.balance && p.balance.employeeId, "اختار الموظف.")) return;
+            upsert(hw.balances = hw.balances || [], p.balance, "bal_"); demoHrSave(hw);
+            resolve({ ok: true, balance: p.balance }); return;
+          }
+          case "saveAttendance": {
+            var at = p.record || p.attendance || {};
+            if (!need(at.employeeId, "اختار الموظف.")) return;
+            if (!need(at.date, "اختار التاريخ.")) return;
+            upsert(hw.attendance = hw.attendance || [], at, "att_"); demoHrSave(hw);
+            resolve({ ok: true, record: at }); return;
+          }
+          case "saveRequest": {
+            var rq = p.request || {};
+            if (!need(rq.subject || rq.type, "اكتب موضوع الطلب.")) return;
+            upsert(hw.requests = hw.requests || [], rq, "req_"); demoHrSave(hw);
+            resolve({ ok: true, request: rq }); return;
+          }
+          case "deleteRequest":
+            if (!need(p.id, "مفيش طلب محدد.")) return;
+            hw.requests = (hw.requests || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "saveReview": {
+            var rv = p.review || {};
+            if (!need(rv.employeeId, "اختار الموظف.")) return;
+            upsert(hw.reviews = hw.reviews || [], rv, "rev_"); demoHrSave(hw);
+            resolve({ ok: true, review: rv }); return;
+          }
+          case "deleteReview":
+            if (!need(p.id, "مفيش تقييم محدد.")) return;
+            hw.reviews = (hw.reviews || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "submitManagerReview": {
+            if (!need(p.reviewId || (p.review && p.review.id), "مفيش تقييم محدد.")) return;
+            var rid = p.reviewId || (p.review && p.review.id);
+            hw.reviews = (hw.reviews || []).map(function (x) { if (String(x.id) === String(rid)) { x.managerSubmitted = true; x.status = "manager_done"; } return x; });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          }
+          case "saveReviewCycle": {
+            var cy = p.cycle || {};
+            if (!need(cy.name || cy.title, "اكتب اسم دورة التقييم.")) return;
+            upsert(hw.cycles = hw.cycles || [], cy, "cyc_"); demoHrSave(hw);
+            resolve({ ok: true, cycle: cy }); return;
+          }
+          case "openCycle":
+          case "closeCycle": {
+            if (!need(p.id, "مفيش دورة محددة.")) return;
+            hw.cycles = (hw.cycles || []).map(function (x) { if (String(x.id) === String(p.id)) x.status = p.action === "openCycle" ? "open" : "closed"; return x; });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          }
+          case "saveApprovalStep": {
+            var st2 = p.step || {};
+            if (!need(st2.level || st2.name, "اكتب اسم الخطوة.")) return;
+            upsert(hw.approvalSteps = hw.approvalSteps || [], st2, "step_"); demoHrSave(hw);
+            resolve({ ok: true, step: st2 }); return;
+          }
+          case "savePayroll": {
+            var pr = p.row || p.payrollRow || {};
+            if (!need(pr.employeeId, "اختار الموظف.")) return;
+            upsert(hw.payroll = hw.payroll || [], pr, "pay_"); demoHrSave(hw);
+            resolve({ ok: true, row: pr }); return;
+          }
+          case "runPayroll": {
+            var emps = (hw.employees || []).filter(function (e) { return e.status !== "archived"; });
+            if (!need(emps.length, "مفيش موظفين على رأس العمل.")) return;
+            hw.payroll = emps.map(function (e) {
+              var gross = num(e.salary || e.basic || 0);
+              var net = Math.round(gross * 0.93);
+              return { id: "pay_" + e.id, employeeId: e.id, employeeName: e.name, month: p.month || "", gross: gross, net: net, status: "draft" };
+            });
+            demoHrSave(hw); resolve({ ok: true, rows: hw.payroll }); return;
+          }
+          case "approvePayroll":
+            if (!need((hw.payroll || []).length, "مفيش مسير معتمد.")) return;
+            hw.payroll = (hw.payroll || []).map(function (x) { x.status = "approved"; return x; });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "saveLoan": {
+            var ln = p.loan || {};
+            if (!need(num(ln.amount) > 0, "اكتب قيمة السلفة.")) return;
+            if (!need(ln.employeeId, "اختار الموظف.")) return;
+            upsert(hw.loans = hw.loans || [], ln, "loan_"); demoHrSave(hw);
+            resolve({ ok: true, loan: ln }); return;
+          }
+          case "deleteLoan":
+            if (!need(p.id, "مفيش سلفة محددة.")) return;
+            hw.loans = (hw.loans || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "saveLetterTemplate": {
+            var tpl = p.template || {};
+            if (!need(tpl.name || tpl.title, "اكتب اسم الخطاب.")) return;
+            upsert(hw.letterTemplates = hw.letterTemplates || [], tpl, "tpl_"); demoHrSave(hw);
+            resolve({ ok: true, template: tpl }); return;
+          }
+          case "deleteLetter":
+            if (!need(p.id, "مفيش خطاب محدد.")) return;
+            hw.letters = (hw.letters || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "issueLetter": {
+            var lt2 = p.letter || {};
+            if (!need(lt2.employeeId, "اختار الموظف.")) return;
+            if (!need(lt2.templateId || lt2.title, "اختار نوع الخطاب.")) return;
+            upsert(hw.letters = hw.letters || [], lt2, "let_"); demoHrSave(hw);
+            resolve({ ok: true, letter: lt2 }); return;
+          }
+          case "sendNotification": {
+            var nt2 = p.notification || {};
+            if (!need(nt2.title || nt2.text, "اكتب نص الإشعار.")) return;
+            upsert(hw.notifications = hw.notifications || [], nt2, "nt_"); demoHrSave(hw);
+            resolve({ ok: true, notification: nt2 }); return;
+          }
         }
         resolve({ ok: false, error: "أمر غير معروف: " + p.action });
       }, 160);
