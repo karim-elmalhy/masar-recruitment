@@ -829,23 +829,41 @@
   /* ---------------- الحضور والانصراف ---------------- */
   VIEWS.attendance = function () {
     var date = S.attDate || today();
+    if (!S.attDate) {
+      var hasToday = (S.hr.attendance || []).some(function (r) { return String(r.date).slice(0, 10) === date; });
+      if (!hasToday) {
+        var latest = (S.hr.attendance || []).map(function (r) { return String(r.date).slice(0, 10); }).sort().pop();
+        if (latest) date = latest;
+      }
+      S.attDate = date;
+    }
     var emps = activeEmployees();
     if (S.empFocus) emps = emps.filter(function (e) { return String(e.id) === String(S.empFocus); });
+    if (S.attDept) emps = emps.filter(function (e) { return String(e.department) === String(S.attDept); });
     var rows = emps.map(function (e) {
-      var rec = attOf(e.id, date);
-      var st = rec ? rec.status : "";
-      return '<tr data-act="open-employee" data-id="' + esc(e.id) + '">' +
-        '<td><div class="truncate" style="font-weight:700">' + esc(e.name) + '</div><div class="cell-sub">' + esc(e.jobTitle || "") + "</div></td>" +
+      var rec = attOf(e.id, date) || {};
+      var st = rec.status || "";
+      var tone = st === "present" ? "ok" : st === "late" ? "warn" : st === "absent" ? "bad" : "";
+      var late = num(rec.minutesLate);
+      return '<tr>' +
+        '<td><div class="cell-name">' + esc(e.name) + '</div><div class="cell-sub">' + esc(e.jobTitle || "") + "</div></td>" +
         "<td>" + esc(deptName(e.department) || "—") + "</td>" +
-        '<td class="nowrap">' + Object.keys(STATUS).map(function (k) {
-          return '<button class="btn small' + (st === k ? " primary" : "") + '" data-act="set-att" data-id="' + esc(e.id) + '" data-status="' + k +
-            '" aria-label="' + esc((e.name || "") + ": " + STATUS[k]) + '" title="' + esc(STATUS[k]) + '">' + STATUS[k] + "</button> ";
-        }).join("") + "</td></tr>";
+        "<td>" + esc(shiftName(e.shiftId) || "—") + "</td>" +
+        '<td><span class="pill ' + tone + '">' + esc(st ? (STATUS[st] || st) : "لم يُسجل") + "</span></td>" +
+        '<td class="ltr nowrap">' + esc(rec.checkIn || "—") + "</td>" +
+        '<td class="ltr nowrap">' + esc(rec.checkOut || "—") + "</td>" +
+        '<td class="nowrap">' + (late ? esc(D.pl(late, "دقيقة")) : "—") + "</td>" +
+        '<td class="nowrap"><button class="btn small" data-act="att-fix" data-id="' + esc(e.id) + '">تصحيح بصمة</button></td></tr>';
     }).join("");
     var pending = pendingLeaves();
-    var counts = {};
-    (S.hr.attendance || []).filter(function (r) { return String(r.date).slice(0, 10) === date; })
-      .forEach(function (r) { counts[r.status] = (counts[r.status] || 0) + 1; });
+    var counts = { present: 0, late: 0, leave: 0, missing: 0 };
+    emps.forEach(function (e) {
+      var st = (attOf(e.id, date) || {}).status || "";
+      if (st === "present") counts.present++;
+      else if (st === "late") counts.late++;
+      else if (st === "leave" || st === "holiday" || st === "permission" || st === "mission") counts.leave++;
+      else counts.missing++;
+    });
 
     var perms = (S.hr.permissions || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
     var missions = (S.hr.missions || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
@@ -872,10 +890,24 @@
             return out;
           })() + "</select>" +
       "</div>" +
-      '<div class="result-line" style="margin-bottom:10px;justify-content:flex-start;gap:8px;flex-wrap:wrap">' + Object.keys(STATUS).map(function (k) {
-        return '<span class="badge">' + STATUS[k] + ": " + (counts[k] || 0) + "</span>";
-      }).join("") + "</div>" +
-      (emps.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>الإدارة</th><th>الحالة</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      '<div class="att-filters">' +
+        '<label class="hint" for="attDept">الإدارة</label>' +
+        '<select class="select" id="attDept" aria-label="فلتر الإدارة" style="max-width:220px">' +
+          '<option value="">كل الإدارات</option>' +
+          (S.hr.departments || []).map(function (d) {
+            return '<option value="' + esc(d.id) + '"' + (String(S.attDept) === String(d.id) ? " selected" : "") + ">" + esc(d.name) + "</option>";
+          }).join("") +
+        "</select>" +
+        (S.attDept ? '<button class="btn small" data-act="att-dept-clear">مسح</button>' : "") +
+      "</div>" +
+      '<div class="day-counters">' +
+        '<span class="chip"><i>حاضرون</i><b>' + counts.present + "</b></span>" +
+        '<span class="chip"><i>متأخرون</i><b>' + counts.late + "</b></span>" +
+        '<span class="chip"><i>في إجازة</i><b>' + counts.leave + "</b></span>" +
+        '<span class="chip"><i>لم يُسجلوا</i><b>' + counts.missing + "</b></span>" +
+      "</div>" +
+      (emps.length ? '<div class="table-wrap"><table class="data dense"><thead><tr><th>الموظف</th><th>الإدارة</th><th>الوردية</th><th>الحالة</th>' +
+        '<th>حضور</th><th>انصراف</th><th>تأخير</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
         : '<div class="empty"><strong>مفيش موظفين</strong>ضيف موظفين الأول.</div>') +
       "</div>";
 
@@ -938,6 +970,8 @@
       after: function () {
         var d = document.getElementById("attDate");
         if (d) d.addEventListener("change", function () { S.attDate = d.value; D.render(); });
+        var dd = document.getElementById("attDept");
+        if (dd) dd.addEventListener("change", function () { S.attDept = dd.value; D.render(); });
       }
     };
   };
@@ -2080,6 +2114,39 @@
         D.toast("اتسجل: " + STATUS[status]);
         return D.loadHr().then(function () { D.render(); });
       }).catch(function (e) { D.toast(e.message || "تعذّر التسجيل", true); });
+  };
+
+  A["att-dept-clear"] = function () { S.attDept = ""; D.render(); };
+
+  /* تصحيح بصمة: بيكتب حضور/انصراف/حالة/سبب على نفس سطر اليوم */
+  A["att-fix"] = function (id) {
+    var e = empById(id);
+    var date = S.attDate || today();
+    var rec = attOf(id, date) || {};
+    var statusOpts = Object.keys(STATUS).map(function (k) {
+      return '<option value="' + k + '"' + (rec.status === k ? " selected" : "") + ">" + STATUS[k] + "</option>";
+    }).join("");
+    D.modal("<h2>تصحيح بصمة — " + esc(e ? e.name : "") + "</h2>" +
+      '<p class="small muted">التاريخ: ' + esc(D.fmtDate(date)) + ". التصحيح بيتسجل على نفس اليوم، والسبب بيتحفظ مع السطر.</p>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="afIn">حضور</label><input class="input ltr" id="afIn" type="time" value="' + esc(rec.checkIn || "") + '"></div>' +
+        '<div class="field"><label for="afOut">انصراف</label><input class="input ltr" id="afOut" type="time" value="' + esc(rec.checkOut || "") + '"></div>' +
+        '<div class="field"><label for="afStatus">الحالة</label><select class="select" id="afStatus">' + statusOpts + "</select></div>" +
+        '<div class="field"><label for="afLate">دقايق التأخير</label><input class="input ltr" id="afLate" type="number" min="0" value="' + num(rec.minutesLate) + '"></div>' +
+      "</div>" +
+      '<div class="field"><label for="afNote">سبب التصحيح</label><input class="input" id="afNote" value="' + esc(rec.note || "") + '"></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="att-fix-save" data-id="' + esc(id) + '">حفظ التصحيح</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+
+  A["att-fix-save"] = function (id) {
+    function v(k) { var el = document.getElementById(k); return el ? String(el.value || "").trim() : ""; }
+    var date = S.attDate || today();
+    D.api({ action: "saveAttendance", pin: S.pin, record: {
+      employeeId: id, date: date, status: v("afStatus") || "present",
+      checkIn: v("afIn"), checkOut: v("afOut"), minutesLate: num(v("afLate")), note: v("afNote")
+    } }).then(function () { D.closeModal(); D.toast("اتحفظ التصحيح"); return D.loadHr().then(function () { D.render(); }); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
   };
 
   A["new-leave"] = function (id) {

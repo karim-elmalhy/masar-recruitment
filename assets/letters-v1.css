@@ -118,3 +118,16 @@ table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-w
 }
 .page-head.compact { padding-top: 8px; margin-bottom: 8px; }
 .page-head.compact #pageCrumb:empty { display: none; }
+
+/* ===== شاشة الحضور: فلاتر + عدادات اليوم في سطر واحد ===== */
+.att-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.day-counters { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; }
+.day-counters .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 10px; background: #f4f7f5; font-size: 12.5px; white-space: nowrap; flex: none; }
+.day-counters .chip i { font-style: normal; color: var(--muted); font-size: 11.5px; }
+.day-counters .chip b { font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .att-filters .select { max-width: none !important; flex: 1 1 auto; }
+  .day-counters { gap: 6px; }
+  .day-counters .chip { font-size: 12px; padding: 5px 8px; }
+}
+@media (max-width: 720px) { .card-head > label.hint { display: none; } }
