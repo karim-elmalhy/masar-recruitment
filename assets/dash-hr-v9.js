@@ -614,7 +614,17 @@
     var salEmployer = Math.round(salInsBase * 18.75) / 100;
     var salaryCard = '<div class="card"><div class="card-head"><h3>بنود المرتب</h3><span class="spacer"></span>' +
         '<button class="btn small primary" data-act="salary-item-edit" data-id="' + esc(e.id) + '">بند جديد</button></div>' +
-      (salaryItems.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>البند</th><th>النوع</th><th class="money">المبلغ</th><th>خاضع للتأمينات</th><th></th></tr></thead><tbody>' +
+      (salaryItems.length ? '<div class="sal-list">' + salaryItems.map(function (it) {
+          var ins = String(it.insurable) === "1";
+          return '<div class="sal-row"><div class="sal-main"><b>' + esc(it.name) + "</b>" +
+            '<span class="sal-amt">' + esc(money(it.amount)) + "</span>" +
+            '<span class="pill' + (ins ? " ok" : "") + '">' + (ins ? "خاضع للتأمينات" : "غير خاضع") + "</span></div>" +
+            '<div class="sal-acts">' +
+              '<button class="icon-btn" type="button" aria-label="تعديل البند" title="تعديل" data-act="salary-item-edit" data-id="' + esc(e.id) + '" data-item="' + esc(it.id) + '">' + (window.MasarIcon ? MasarIcon.svg("edit") : "تعديل") + "</button>" +
+              '<button class="icon-btn danger" type="button" aria-label="حذف البند" title="حذف" data-act="salary-item-del" data-id="' + esc(it.id) + '">' + (window.MasarIcon ? MasarIcon.svg("trash") : "حذف") + "</button>" +
+            "</div></div>";
+        }).join("") + "</div>" +
+        '<div class="table-wrap desk-only"><table class="data"><thead><tr><th>البند</th><th>النوع</th><th class="money">المبلغ</th><th>خاضع للتأمينات</th><th></th></tr></thead><tbody>' +
         salaryItems.map(function (it) {
           return "<tr><td><b>" + esc(it.name) + "</b></td><td>" + esc(SALARY_KIND_LABEL[it.kind] || it.kind || "—") + "</td>" +
             '<td class="money">' + esc(money(it.amount)) + "</td>" +
@@ -2216,9 +2226,20 @@
         '<div class="field"><label for="siAmount">المبلغ</label><input class="input ltr" id="siAmount" type="number" min="0" value="' + (item.amount === undefined ? "" : num(item.amount)) + '"></div>' +
       "</div>" +
       '<label class="check"><input type="checkbox" id="siInsurable"' + (String(item.insurable) === "1" ? " checked" : "") + "> خاضع للتأمينات</label>" +
-      (hasBasic ? '<p class="small muted" style="margin-top:6px">الموظف عنده بند أساسي بالفعل — أي بند أساسي تاني هيترفض.</p>' : "") +
+      (hasBasic ? '<p class="sal-hint muted">الموظف عنده بند أساسي بالفعل — أي بند أساسي تاني هيترفض.</p>' : "") +
       '<div class="modal-foot"><button class="btn primary" data-act="salary-item-save" data-id="' + esc(empId) + '" data-item="' + esc(item.id || "") + '">حفظ</button>' +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+    /* اسم البند بيتعبأ من النوع — ما يكتبهوش مرتين */
+    var kindSel = document.getElementById("siKind");
+    if (kindSel) {
+      kindSel.addEventListener("change", function () {
+        var nm = document.getElementById("siName");
+        if (!nm) return;
+        var cur = String(nm.value || "").trim();
+        var labels = Object.keys(KINDS).map(function (k) { return KINDS[k]; });
+        if (!cur || labels.indexOf(cur) >= 0) nm.value = KINDS[kindSel.value] || "";
+      });
+    }
   };
 
   A["salary-item-save"] = function (empId, el) {
