@@ -52,6 +52,7 @@
 <script src="assets/masar-icons-v1.js" defer></script>
 <script src="assets/tabstrip-v1.js" defer></script>
 <script src="assets/money-ar-v1.js" defer></script>
+<script src="assets/count-ar-v1.js" defer></script>
 <link rel="stylesheet" href="assets/ds-c-portal-v3.css">
 <link rel="stylesheet" href="assets/ds-olive-site-v1.css">
 <link rel="stylesheet" href="assets/ds-c-restore-v2.css">
@@ -186,9 +187,9 @@
       '<div class="me-bal-n"><bdi dir="ltr">' + pending + '</bdi><span>يوم معلق</span></div>' +
       '<div class="me-bal-n"><bdi dir="ltr">' + rejected + '</bdi><span>طلب مرفوض</span></div></div>' +
       '<div class="me-bar" role="img" aria-label="نسبة الإجازات المعتمدة"><span style="width:' + Math.round((approved / total) * 100) + '%"></span></div>' +
-      (annual ? '<div class="me-row" style="margin-top:8px"><span class="muted">استحقاقك السنوي ' + esc(annual.year || "") + '</span><b><bdi dir="ltr">' +
-          esc(annual.entitled) + '</bdi> يوم</b></div>' +
-        (annual.remaining !== undefined ? '<div class="me-row"><span class="muted">المتبقي</span><b><bdi dir="ltr">' + esc(annual.remaining) + '</bdi> يوم</b></div>' : "") +
+      (annual ? '<div class="me-row" style="margin-top:8px"><span class="muted">استحقاقك السنوي ' + esc(annual.year || "") + '</span><b>' +
+          esc(count(annual.entitled, "يوم")) + '</b></div>' +
+        (annual.remaining !== undefined ? '<div class="me-row"><span class="muted">المتبقي</span><b>' + esc(count(annual.remaining, "يوم")) + '</b></div>' : "") +
         (annual.rule ? '<p class="small muted" style="margin-top:6px">محسوب على: ' + esc(annual.rule) + "</p>" : "")
         : '<p class="small muted" style="margin-top:8px">الرصيد السنوي بيتظبط من إعدادات HR — الأرقام هنا من سجلك الفعلي.</p>');
   }
@@ -384,10 +385,10 @@
     var annual = (d.balances || []).filter(function (b) { return String(b.typeCode) === "annual"; })[0];
     var ruleLine = annual
       ? '<div class="me-card"><h2>رصيد الإجازة السنوية ' + esc(annual.year || "") + "</h2>" +
-        '<div class="me-row"><span class="muted">الاستحقاق</span><b><bdi dir="ltr">' + esc(annual.entitled) + "</bdi> يوم</b></div>" +
-        '<div class="me-row"><span class="muted">المستخدم</span><b><bdi dir="ltr">' + esc(annual.used) + "</bdi> يوم</b></div>" +
-        '<div class="me-row"><span class="muted">المتبقي</span><b><bdi dir="ltr">' + esc(annual.remaining) + "</bdi> يوم</b></div>" +
-        (annual.carried ? '<div class="me-row"><span class="muted">مرحّل من السنة اللي فاتت</span><b><bdi dir="ltr">' + esc(annual.carried) + "</bdi> يوم</b></div>" : "") +
+        '<div class="me-row"><span class="muted">الاستحقاق</span><b>' + esc(count(annual.entitled, "يوم")) + "</b></div>" +
+        '<div class="me-row"><span class="muted">المستخدم</span><b>' + esc(count(annual.used, "يوم")) + "</b></div>" +
+        '<div class="me-row"><span class="muted">المتبقي</span><b>' + esc(count(annual.remaining, "يوم")) + "</b></div>" +
+        (annual.carried ? '<div class="me-row"><span class="muted">مرحّل من السنة اللي فاتت</span><b>' + esc(count(annual.carried, "يوم")) + "</b></div>" : "") +
         (annual.rule ? '<p class="small muted" style="margin-top:6px">محسوب على: ' + esc(annual.rule) + "</p>" : "") +
         '<p class="small muted" style="margin-top:6px">الموظف ما يقدرش يتنازل عن إجازته، ولازم ياخد 15 يومًا على الأقل في السنة منها 6 متصلة.</p></div>'
       : "";
@@ -398,7 +399,7 @@
       '<div class="me-card"><h2>سجل الإجازات</h2>' +
       (list.length ? list.map(function (l) {
         return '<div class="me-row"><div><b>' + esc(LEAVE_TYPE[l.type] || l.type) + "</b><div class=\"small muted\">" +
-          esc(fmtDate(l.fromDate)) + " ← " + esc(fmtDate(l.toDate)) + " · " + esc(l.days) + " يوم</div></div>" +
+          esc(fmtDate(l.fromDate)) + " ← " + esc(fmtDate(l.toDate)) + " · " + esc(count(l.days, "يوم")) + "</div></div>" +
           badge(LEAVE_STATUS[l.status] || l.status, l.status === "approved" ? "ok" : l.status === "rejected" ? "bad" : "warn") + "</div>";
       }).join("") : '<div class="me-empty">مفيش إجازات مسجلة.</div>') + "</div>";
   }
@@ -514,7 +515,7 @@
     var last = list[0];
     var kpis = '<div class="me-kpis">' +
       '<div class="me-kpi"><div class="n">' + esc(money(last.net)) + '</div><div class="l">آخر صافي</div><div class="h">' + esc(monthLabel(last.month)) + "</div></div>" +
-      '<div class="me-kpi"><div class="n">' + list.length + '</div><div class="l">قسيمة</div><div class="h">من ' + esc(monthLabel(list[list.length - 1].month)) + "</div></div>" +
+      '<div class="me-kpi"><div class="n">' + list.length + '</div><div class="l">' + (list.length === 1 ? "قسيمة" : list.length === 2 ? "قسيمتان" : "قسائم") + '</div><div class="h">من ' + esc(monthLabel(list[list.length - 1].month)) + "</div></div>" +
       "</div>";
     var rows = list.map(function (l) {
       var open = S.slipOpen === l.id;
@@ -788,7 +789,7 @@
     if (!l) return;
     function line(a, b, strong) { return "<tr" + (strong ? " class='strong'" : "") + "><td>" + esc(a) + "</td><td>" + esc(docMoney(b)) + "</td></tr>"; }
     var c = company();
-    var coLine = companyLine(c);
+    var coLine = companyLineHTML(c);
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'><title>كشف راتب — " +
       esc(monthLabel(l.month)) + "</title><style>" +
       "@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f}" +
@@ -803,7 +804,7 @@
       ".net{display:flex;justify-content:space-between;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-weight:800}" +
       "</style></head><body>" +
       "<div class='head'><div style='display:flex;gap:10px;align-items:flex-start'><div class='mark'>م</div>" +
-      "<div><div class='co'>" + esc(c.name) + "</div>" + (coLine ? "<div class='cosub'>" + esc(coLine) + "</div>" : "") + "</div></div>" +
+      "<div><div class='co'>" + esc(c.name) + "</div>" + (coLine ? "<div class='cosub'>" + coLine + "</div>" : "") + "</div></div>" +
       "<div><b>كشف راتب — " + esc(monthLabel(l.month)) + "</b></div></div>" +
       "<div class='meta'><div><span>الموظف</span><b>" + esc(e.name || "") + "</b></div>" +
       "<div><span>الكود</span><b>" + esc(e.code || "") + "</b></div>" +
@@ -833,25 +834,44 @@
       legalLine: c.legalLine || "", logoUrl: c.logoUrl || ""
     };
   }
+  function count(n, noun) {
+    if (window.MasarCount) return window.MasarCount.pl(n, noun);
+    return String(n) + " " + noun;
+  }
   function docMoney(v) {
     if (window.MasarMoney) return window.MasarMoney.ar(v);
     return money(v);
   }
-  /* الأرقام بتتحط في عزل LTR عشان تليفون/سجل/ضريبي ما يتقلبوش في السطر العربي */
+  /* الأرقام: عزل LTR (ما تتقلبش) + nowrap (ما تتقطعش على سطرين). العنوان هو اللي بيلف. */
   function ltr(v) { return "\u202A" + v + "\u202C"; }
+  function num(v) { return '<span class="co-num" dir="ltr">' + esc(v) + "</span>"; }
+  function companyLineHTML(c) {
+    var parts = [];
+    if (c.address) parts.push(esc(c.address));
+    if (c.phone) parts.push("ت: " + num(c.phone));
+    if (c.register) parts.push("س.ت: " + num(c.register));
+    if (c.tax) parts.push("ر.ض: " + num(c.tax));
+    return parts.join(' <span class="co-sep">·</span> ');
+  }
   function companyLine(c) {
     return [c.address, c.phone ? "ت: " + ltr(c.phone) : "",
       c.register ? "س.ت: " + ltr(c.register) : "", c.tax ? "ر.ض: " + ltr(c.tax) : ""].filter(Boolean).join(" · ");
+  }
+  /* العلامة جنب اسم الشركة هي لوجو الشركة؛ لو مفيش لوجو مفيش علامة —
+     علامة مسار بتبان في سطر «صادر من مسار» بس */
+  function companyMark(c) {
+    if (c.logoUrl) return '<img class="letter-logo" src="' + esc(c.logoUrl) + '" alt="' + esc(c.name) + '">';
+    return "";
   }
 
   /* معاينة الخطاب بنفس ترويسة وتذييل صفحة الطباعة */
   function letterPreview(l) {
     var e = (S.data && S.data.employee) || {};
     var c = company();
-    var line = companyLine(c);
+    var line = companyLineHTML(c);
     return '<div class="letter-preview">' +
-      '<div class="letter-head"><div class="letter-brand"><span class="letter-mark">م</span>' +
-      "<div><b>" + esc(c.name) + "</b>" + (line ? '<div class="letter-sub">' + esc(line) + "</div>" : "") +
+      '<div class="letter-head"><div class="letter-brand">' + companyMark(c) +
+      "<div><b>" + esc(c.name) + "</b>" + (line ? '<div class="letter-sub">' + line + "</div>" : "") +
       "</div></div>" +
       '<div class="letter-meta">' + (l.serial ? "رقم " + esc(l.serial) + "<br>" : "") +
       (l.issuedAt ? esc(fmtDate(l.issuedAt)) : "") + "</div></div>" +
@@ -866,20 +886,23 @@
     var e = (S.data && S.data.employee) || {};
     if (!l) return;
     var c = company();
-    var line = companyLine(c);
+    var line = companyLineHTML(c);
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'><title>" +
       esc(l.subject || "خطاب") + "</title><style>" +
       "@page{size:A4;margin:18mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;line-height:1.9}" +
       ".head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:22px}" +
       ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
       ".co{font-weight:800;font-size:15px}.cosub{font-size:12px;color:#6b7c79;margin-top:2px}" +
+      ".cosub span[dir=ltr]{white-space:nowrap}" +
       ".body{white-space:pre-wrap;font-size:14px}" +
       ".sign{display:flex;justify-content:space-between;align-items:flex-start;margin-top:34px;font-size:13px}" +
       ".stamp{width:170px;height:74px;border:1px dashed #9bb3ad;border-radius:8px;display:grid;place-items:center;color:#6b7c79;font-size:12px;text-align:center;padding:4px}" +
       ".foot{margin-top:22px;border-top:1px solid #dbe7e4;padding-top:10px;font-size:12px;color:#6b7c79;display:flex;justify-content:space-between}" +
       "</style></head><body>" +
-      "<div class='head'><div style='display:flex;gap:10px;align-items:flex-start'><div class='mark'>م</div>" +
-      "<div><div class='co'>" + esc(c.name) + "</div>" + (line ? "<div class='cosub'>" + esc(line) + "</div>" : "") + "</div></div>" +
+      "<div class='head'><div style='display:flex;gap:10px;align-items:flex-start'>" +
+      (c.logoUrl ? "<img src='" + esc(c.logoUrl) + "' alt='' style='height:40px;max-width:120px;object-fit:contain'>" : "") +
+      "<div><div class='co'>" + esc(c.name) + "</div>" +
+      (line ? "<div class='cosub'>" + line + "</div>" : "") + "</div></div>" +
       "<div style='text-align:left;font-size:12px;color:#6b7c79'>" + (l.serial ? "رقم " + esc(l.serial) + "<br>" : "") +
       (l.issuedAt ? esc(fmtDate(l.issuedAt)) : "") + "</div></div>" +
       "<div class='body'>" + esc(l.body || "") + "</div>" +

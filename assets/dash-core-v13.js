@@ -1442,6 +1442,8 @@
     "دقيقة": ["دقيقة", "دقيقتان", "دقائق", "دقيقة"]
   };
   function pl(n, noun) {
+    /* جدول واحد للنظام كله: assets/count-ar-v1.js */
+    if (window.MasarCount) return window.MasarCount.pl(n, noun);
     n = Number(n) || 0;
     var f = PLURAL_FORMS[noun];
     if (!f) return n + " " + noun;

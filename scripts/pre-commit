@@ -1,0 +1,20 @@
+#!/bin/sh
+# مسار — بوابة الكوميت: أي اختبار فاشل بيمنع الكوميت.
+# التثبيت:  cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+set -e
+cd "$(git rev-parse --show-toplevel)"
+fail=0
+for t in backend sheets forms nav design; do
+  out=$(node "tests/run-$t-tests.js" 2>&1 | tail -1)
+  echo "  $t: $out"
+  case "$out" in
+    *" 0 فشل") ;;
+    *) fail=1 ;;
+  esac
+done
+if [ "$fail" -ne 0 ]; then
+  echo ""
+  echo "الكوميت اتمنع: فيه اختبار فاشل. صلّحه الأول."
+  exit 1
+fi
+echo "كل الاختبارات خضراء — الكوميت ماشي."
