@@ -63,7 +63,7 @@ var SHEETS = {
     'basicSalary','allowances','insuranceNo','bankAccount','leaveGroupCode',
     'phonePunchAllowed','phonePunchLocationId','phonePunchDeviceId',
     'status','documents','notes','createdAt','updatedAt',
-    'shiftId','weeklyOff','workNature','disabilityStatus'],
+    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths'],
   /* ===== v10: جداول إضافية ===== */
   Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','appliedMonth','appliedRunId','createdAt','updatedAt'],
   Grievances: ['id','employeeId','employeeName','subject','details','against','status','decision','decidedBy','decidedAt','createdAt','updatedAt'],

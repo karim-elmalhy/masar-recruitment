@@ -97,8 +97,19 @@
   /* الاسم المفرد لكل نوع — العدّ بيتصاغ من الجدول مش بجمع يدوي */
   var NOUN = { contract: "عقد", probation: "فترة تجربة", doc: "مستند", balance: "رصيد", request: "طلب", leave: "طلب إجازة" };
 
+  /* القواعد اللي مش قادرة تشتغل لازم تتقال: تنبيه بيقرا خانة محدش بيكتبها بيفضل صفر ويبان سليم */
+  function blindSpots() {
+    var out = [];
+    var emps = active();
+    if (emps.length && !emps.some(function (e) { return num(e.probationMonths) > 0; })) {
+      out.push("تنبيه فترة التجربة مش بيتحسب — خانة «فترة التجربة (شهور)» فاضية لكل الموظفين.");
+    }
+    return out;
+  }
+
   VIEWS.alert_center = function () {
     var list = build();
+    var blind = blindSpots();
     var bad = list.filter(function (a) { return a.sev === "bad"; });
     var groups = {};
     list.forEach(function (a) { groups[a.kind] = (groups[a.kind] || 0) + 1; });
@@ -132,7 +143,8 @@
             '<div class="card desk-only" style="margin-top:12px"><div class="table-wrap"><table class="data"><thead><tr>' +
               "<th>التنبيه</th><th>النوع</th><th>الأولوية</th><th></th></tr></thead><tbody>" + rows + "</tbody></table></div></div>"
           : '<div class="card"><div class="empty"><strong>مفيش تنبيهات دلوقتي</strong>مفيش عقود أو مستندات قربت تنتهي، ومفيش طلبات عدّت المدة.</div></div>') +
-        (summary.length ? '<p class="small muted" style="margin-top:12px">' + esc(summary.join(" · ")) + "</p>" : "")
+        (summary.length ? '<p class="small muted" style="margin-top:12px">' + esc(summary.join(" · ")) + "</p>" : "") +
+        (blind.length ? '<p class="small muted" style="margin-top:8px">' + blind.map(function (t) { return esc(t); }).join(" ") + "</p>" : "")
     };
   };
 

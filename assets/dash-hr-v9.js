@@ -2447,6 +2447,7 @@
           '<option value="">— مش محدد —</option>' +
           '<option value="male"' + (e.gender === "male" ? " selected" : "") + ">ذكر</option>" +
           '<option value="female"' + (e.gender === "female" ? " selected" : "") + ">أنثى</option></select></div>" +
+        f("فترة التجربة (شهور)", "eProbation", "number", e.probationMonths) +
         f("العنوان", "eAddr", "text", e.address) +
         '<div class="field"><label for="eMgr">المدير المباشر</label><select class="select" id="eMgr"><option value="">— بدون —</option>' +
           (S.hr.employees || []).filter(function (x) { return String(x.id) !== String(e.id || ""); }).map(function (x) {
@@ -2553,7 +2554,7 @@
       department: v("eDept"), grade: v("eGrade"), hireDate: v("eHire"), contractType: v("eCType"),
       contractEnd: v("eCEnd"), basicSalary: v("eSalary"), allowances: v("eAllow"),
       insuranceNo: v("eIns"), status: v("eStatus"), notes: v("eNotes"),
-      shiftId: v("eShift"), weeklyOff: v("eWeeklyOff")
+      shiftId: v("eShift"), weeklyOff: v("eWeeklyOff"), probationMonths: v("eProbation")
     };
     if (id) emp.id = id;
     D.api({ action: "saveEmployee", pin: S.pin, employee: emp }).then(function (res) {
