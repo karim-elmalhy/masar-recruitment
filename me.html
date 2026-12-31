@@ -166,8 +166,12 @@
     var lastPay = (d.payroll || []).slice().sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); })[0];
     var pendingSelf = (d.reviews || []).filter(function (r) { return r.selfToken && !r.selfSubmittedAt; });
     return '<div class="me-kpis">' +
-      '<div class="me-kpi"><div class="n">' + pendingLeaves + '</div><div class="l">طلبات إجازة معلقة</div><div class="h">مستنية قرار</div></div>' +
-      '<div class="me-kpi"><div class="n">' + openReq + '</div><div class="l">طلبات مفتوحة</div><div class="h">مع HR</div></div>' +
+      '<div class="me-kpi"><div class="n">' + pendingLeaves + '</div><div class="l">' +
+        esc(phrase(pendingLeaves, { one: "طلب إجازة معلق", two: "طلبان إجازة معلقان", few: "طلبات إجازة معلقة", many: "طلب إجازة معلقًا" })) +
+        '</div><div class="h">مستنية قرار</div></div>' +
+      '<div class="me-kpi"><div class="n">' + openReq + '</div><div class="l">' +
+        esc(phrase(openReq, { one: "طلب مفتوح", two: "طلبان مفتوحان", few: "طلبات مفتوحة", many: "طلبًا مفتوحًا" })) +
+        '</div><div class="h">مع HR</div></div>' +
       '<div class="me-kpi"><div class="n">' + (lastPay ? money(lastPay.net) : "—") + '</div><div class="l">آخر صافي راتب</div><div class="h">' + (lastPay ? esc(monthLabel(lastPay.month)) : "لسه مفيش") + '</div></div>' +
       '<div class="me-kpi"><div class="n">' + (e.hireDate ? fmtDate(e.hireDate) : "—") + '</div><div class="l">تاريخ التعيين</div><div class="h">' + esc(e.jobTitle || "") + '</div></div>' +
       "</div>" +
@@ -199,10 +203,17 @@
     var pending = list.filter(function (l) { return l.status === "pending"; }).reduce(function (a, l) { return a + Number(l.days || 0); }, 0);
     var rejected = list.filter(function (l) { return l.status === "rejected"; }).length;
     var total = approved + pending || 1;
-    return '<div class="me-bal"><div class="me-bal-n"><bdi dir="ltr">' + approved + '</bdi><span>يوم معتمد</span></div>' +
-      '<div class="me-bal-n"><bdi dir="ltr">' + pending + '</bdi><span>يوم معلق</span></div>' +
-      '<div class="me-bal-n"><bdi dir="ltr">' + rejected + '</bdi><span>طلب مرفوض</span></div></div>' +
-      '<div class="me-bar" role="img" aria-label="نسبة الإجازات المعتمدة"><span style="width:' + Math.round((approved / total) * 100) + '%"></span></div>' +
+    var bar = "";
+    if (annual && Number(annual.entitled) > 0) {
+      var usedDays = Math.max(0, Number(annual.used) || 0);
+      var pct = Math.max(0, Math.min(100, Math.round((usedDays / Number(annual.entitled)) * 100)));
+      bar = '<div class="me-bar" role="img" aria-label="نسبة الإجازة المستخدمة من الاستحقاق"><span style="width:' + pct + '%"></span></div>' +
+        '<p class="small muted" style="margin:4px 0 0">مستخدم ' + esc(count(usedDays, "يوم")) + ' من ' + esc(count(annual.entitled, "يوم")) + " في " + esc(annual.year || "") + "</p>";
+    }
+    return '<div class="me-bal"><div class="me-bal-n"><b>' + esc(phrase(approved, { one: "يوم واحد معتمد", two: "يومان معتمدان", few: "أيام معتمدة", many: "يومًا معتمدًا", zero: "يوم معتمد" })) + "</b></div>" +
+      '<div class="me-bal-n"><b>' + esc(phrase(pending, { one: "يوم واحد معلق", two: "يومان معلقان", few: "أيام معلقة", many: "يومًا معلقًا", zero: "يوم معلق" })) + "</b></div>" +
+      '<div class="me-bal-n"><b>' + esc(phrase(rejected, { one: "طلب واحد مرفوض", two: "طلبان مرفوضان", few: "طلبات مرفوضة", many: "طلبًا مرفوضًا", zero: "طلب مرفوض" })) + "</b></div></div>" +
+      bar +
       (annual ? '<div class="me-row" style="margin-top:8px"><span class="muted">استحقاقك السنوي ' + esc(annual.year || "") + '</span><b>' +
           esc(count(annual.entitled, "يوم")) + '</b></div>' +
         (annual.remaining !== undefined ? '<div class="me-row"><span class="muted">المتبقي</span><b>' + esc(count(annual.remaining, "يوم")) + '</b></div>' : "") +
@@ -534,7 +545,9 @@
     var last = list[0];
     var kpis = '<div class="me-kpis">' +
       '<div class="me-kpi"><div class="n">' + esc(money(last.net)) + '</div><div class="l">آخر صافي</div><div class="h">' + esc(monthLabel(last.month)) + "</div></div>" +
-      '<div class="me-kpi"><div class="n">' + list.length + '</div><div class="l">' + (list.length === 1 ? "قسيمة" : list.length === 2 ? "قسيمتان" : "قسائم") + '</div><div class="h">من ' + esc(monthLabel(list[list.length - 1].month)) + "</div></div>" +
+      '<div class="me-kpi"><div class="n">' + (list.length === 2 ? "" : list.length) + '</div><div class="l">' +
+        (list.length === 1 ? "قسيمة واحدة" : list.length === 2 ? "قسيمتان" : list.length <= 10 ? "قسائم" : "قسيمة") +
+        '</div><div class="h">من ' + esc(monthLabel(list[list.length - 1].month)) + "</div></div>" +
       "</div>";
     var rows = list.map(function (l) {
       var open = S.slipOpen === l.id;
@@ -852,6 +865,10 @@
       register: c.commercialRegister || "", tax: c.taxId || "",
       legalLine: c.legalLine || "", logoUrl: c.logoUrl || ""
     };
+  }
+  function phrase(n, forms) {
+    if (window.MasarCount) return window.MasarCount.phrase(n, forms);
+    return String(n);
   }
   function count(n, noun) {
     if (window.MasarCount) return window.MasarCount.pl(n, noun);

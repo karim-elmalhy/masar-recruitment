@@ -328,6 +328,7 @@ function doPost(e) {
       case 'expiryAlerts':    requireAction_(body, 'expiryAlerts'); return json_(expiryAlerts_(body.days || 60));
       case 'myLetters':       return json_(myLetters_(body.token || ''));
       case 'companyInfo':     requireUser_(body.token || ''); return json_(companyIdentity_());
+      case 'payslipDetail':   return json_(payslipDetail_(body.token || '', body.id || ''));
       /* ===== المرحلة السابعة: دورات التقييم والأهداف ===== */
       case 'requestDemo':     checkDemoRate_(); return json_(requestDemo_(body.demo || {}));
       case 'cyclesData':      requireAction_(body, 'cyclesData'); return json_(cyclesData_());
@@ -4603,10 +4604,38 @@ function expiryAlerts_(days) {
 }
 
 /* الخطابات في بوابة الموظف */
+/* سجل وصول للبيانات الحساسة: مين فتح أي مستند وإمتى */
+function logAccess_(actor, entity, entityId, label) {
+  try {
+    var sh = sheet_('AuditLog');
+    appendRow_('AuditLog', {
+      id: uid_(), at: nowIso_(),
+      actorId: (actor && actor.id) || '', actorName: (actor && actor.name) || '',
+      actorRole: (actor && actor.role) || '', entity: entity, entityId: entityId || '',
+      entityLabel: label || '', action: 'view', field: '', from: '', to: '',
+      source: 'api', note: 'فتح مستند'
+    });
+  } catch (e) { /* السجل مش حرج لدرجة تمنع العرض */ }
+}
+
+/* قسيمة واحدة بالتفصيل — أي فتح بيتسجل في سجل الوصول */
+function payslipDetail_(token, id) {
+  var ctx = requireUser_(token);
+  if (!ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
+  var row = readAll_('Payroll').filter(function (p) { return String(p.id) === String(id); })[0];
+  if (!row) return { ok: false, error: 'القسيمة مش موجودة' };
+  if (String(row.employeeId) !== String(ctx.user.employeeId)) {
+    return { ok: false, error: 'القسيمة مش بتاعتك' };
+  }
+  logAccess_(ctx.user, 'Payroll', row.id, 'قسيمة ' + (row.month || ''));
+  return { ok: true, payslip: row };
+}
+
 function myLetters_(token) {
   var ctx = requireUser_(token);
   if (!ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
   var rows = readAll_('Letters').filter(function (l) { return String(l.employeeId) === String(ctx.user.employeeId); });
+  if (rows.length) logAccess_(ctx.user, 'Letters', '', 'خطاباتي (' + rows.length + ')');
   /* هوية الشركة بتروح مع الخطابات عشان الترويسة والطباعة تطلع باسم جهة العمل */
   return { ok: true, letters: rows, company: companyIdentity_() };
 }
@@ -5070,6 +5099,24 @@ function auditClip_(v) {
  * @param {object} after  السجل بعد التغيير (null للحذف)
  * @param {object} meta   { note, source }
  */
+/* ===== حجب البيانات الحساسة (ق. حماية البيانات 151/2020) =====
+   الرقم القومي والحساب البنكي ما بيتكتبوش كاملين في السجل ولا في أي قائمة عامة. */
+var SENSITIVE_FIELDS = ['nationalId', 'bankAccount', 'insuranceNo', 'passHash', 'salt'];
+function maskValue_(v) {
+  var s = String(v === undefined || v === null ? '' : v).trim();
+  if (!s) return '';
+  if (s.length <= 4) return '****';
+  return '****' + s.slice(-4);
+}
+function maskSensitive_(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  var out = merge_({}, obj);
+  SENSITIVE_FIELDS.forEach(function (k) {
+    if (out[k] !== undefined && out[k] !== null && String(out[k]) !== '') out[k] = maskValue_(out[k]);
+  });
+  return out;
+}
+
 function auditHook_(name, action, before, after, meta) {
   try {
     if (AUDIT_SKIP_[name]) return;
@@ -5092,7 +5139,9 @@ function auditHook_(name, action, before, after, meta) {
       var changed = auditDiff_(before, after || {});
       if (!changed.length) return;
       changed.slice(0, AUDIT_DIFF_MAX_).forEach(function (d) {
-        rows.push(merge_(base, { action: 'update', field: d.field, from: d.from, to: d.to }));
+        var sensitive = SENSITIVE_FIELDS.indexOf(String(d.field)) >= 0;
+        rows.push(merge_(base, { action: 'update', field: d.field,
+          from: sensitive ? maskValue_(d.from) : d.from, to: sensitive ? maskValue_(d.to) : d.to }));
       });
       if (changed.length > AUDIT_DIFF_MAX_) {
         rows.push(merge_(base, { action: 'update', field: '(+' + (changed.length - AUDIT_DIFF_MAX_) + ')', from: '', to: '' }));

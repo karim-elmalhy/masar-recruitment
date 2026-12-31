@@ -47,5 +47,19 @@
     return n + " " + f[0];
   }
 
-  window.MasarCount = { pl: pl, forms: FORMS };
+  /* عبارة كاملة: الرقم + صيغة الاسم + الحالة، للعدادات اللي مش اسم مفرد
+     phrase(1, {one:"طلب إجازة معلق", two:"طلبان إجازة معلقان", few:"طلبات إجازة معلقة", many:"طلب إجازة معلقًا"}) */
+  function phrase(n, forms) {
+    n = Number(n);
+    if (!isFinite(n)) n = 0;
+    var f = forms || {};
+    if (n === 0) return "0 " + (f.zero || f.few || "");
+    if (n === 1) return f.one || String(n);
+    if (n === 2) return f.two || ("2 " + (f.few || ""));
+    if (n >= 3 && n <= 10) return n + " " + (f.few || "");
+    if (n >= 11 && n <= 99) return n + " " + (f.many || f.few || "");
+    return n + " " + (f.few || "");
+  }
+
+  window.MasarCount = { pl: pl, phrase: phrase, forms: FORMS };
 })();
