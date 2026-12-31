@@ -1,0 +1,57 @@
+/* ============================================================
+   مسار — دليل الهوية البصرية v1.0 (المرجع الرسمي)
+   بيتحمّل آخر ملف في الصفحة، فبيغلب كل الطبقات اللي قبله.
+   ============================================================ */
+:root {
+  --bg: #F4F5F6;         /* الخلفية */
+  --soft: #EEF1EA;       /* الناعم */
+  --lime: #A3E635;       /* الليموني */
+  --brand: #4D7C0F;      /* الزيتوني */
+  --dark: #14171C;       /* الفحمي */
+  --font: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* 1) الخط والمقاسات: عنوان رئيسي 36 Bold · فرعي 22 Bold · نص 16 · ملاحظات 13 */
+body, button, input, select, textarea { font-family: var(--font); }
+body { font-size: 16px; }
+h1, .page-head h1 { font-size: 36px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+h2, .card-head h2 { font-size: 22px; font-weight: 700; line-height: 1.35; }
+body, p, td, th, li, label { font-size: 16px; }
+.small, .muted, .hint, .side-note, .crumbs, .tb-user .rl, .note { font-size: 13px; }
+/* أرقام جدولية */
+.kpi .num, table.data td, .me-kpi .n, .stat-num, .bar-num, .num {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+}
+
+/* 2) الشكل: أزرار 12px · بطاقات 16px · مسافات 8 · أقل مس 44px */
+.btn, .btn-primary, .btn-secondary, .btn-ghost, .side-btn, .tb-btn, .nav-toggle, .drawer-close {
+  border-radius: 12px; min-height: 44px;
+}
+.card, .panel, .kpi, .me-card, .me-kpi, .app-card, .drawer, .empty-state { border-radius: 16px; }
+input, select, textarea, .field input, .field select { border-radius: 12px; min-height: 44px; }
+
+/* 3) الشعار: مربع زيتوني بزوايا 16 + علامة بيضا + نقطة ليموني، بمساحة أمان */
+.brand-mark, .side-mark {
+  background: var(--brand); color: #fff; border-radius: 16px;
+  position: relative; overflow: visible;
+  width: 40px; height: 40px; min-width: 24px;
+  display: inline-grid; place-items: center;
+}
+.brand-mark::after, .side-mark::after {
+  content: ""; position: absolute; inset-block-start: 4px; inset-inline-end: 4px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--lime);
+}
+.brand-mark svg, .side-mark svg { width: 22px; height: 22px; stroke: #fff; fill: none; }
+.side-mark { color: transparent; font-size: 0; }
+
+/* 4) قاعدة الليموني: مش نص على أبيض */
+.brand-name, .side-name, h1, h2, h3, p, td, .lbl { color: var(--ink); }
+.lime-text-on-dark, .sidebar .nav-btn.active, .site-hero .eyebrow { color: var(--lime); }
+
+/* 5) أسطح وألوان مؤكدة */
+body { background: var(--bg); }
+.sidebar, .side, .app-side, .admin-topbar, .topbar-dark { background: var(--dark); }
+.card, .panel, .kpi { background: #fff; border: 1px solid #E4E6E9; }
+.badge.ok, .badge.warn, .badge.bad { border-radius: 8px; }
+.chip, .count-chip { background: var(--soft); color: var(--brand); border: 1px solid #DDE3D6; border-radius: 999px; }
