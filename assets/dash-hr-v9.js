@@ -1620,6 +1620,8 @@
         fld("company.logoUrl", "رابط اللوجو (Drive أو رابط مباشر)", "https://…") +
         fld("company.legalLine", "سطر إضافي تحت الاسم", "") +
       "</div>" +
+      '<div class="field" style="margin-top:10px"><label for="co_logo_file">أو ارفع اللوجو (PNG/JPG لحد 2 ميجا)</label>' +
+        '<input class="input" id="co_logo_file" type="file" accept="image/png,image/jpeg" data-act="upload-logo-file"></div>' +
       (settingOf("company.logoUrl") ? '<div style="margin-top:10px"><img src="' + esc(settingOf("company.logoUrl")) + '" alt="لوجو الشركة" style="height:64px;max-width:220px;object-fit:contain"></div>' : "") +
       "</div>";
   }
@@ -1661,6 +1663,20 @@
   };
 
   /* ---------------- actions ---------------- */
+  A["upload-logo-file"] = function () {
+    var input = document.getElementById("co_logo_file");
+    var file = input && input.files && input.files[0];
+    if (!file) { D.toast("اختار صورة الأول", true); return; }
+    if (file.size > 2 * 1024 * 1024) { D.toast("اللوجو أكبر من 2 ميجا", true); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      D.api({ action: "uploadLogo", pin: S.pin, dataUrl: String(reader.result || "") }).then(function (res) {
+        return D.loadHr().then(function () { D.toast("اترفع اللوجو — هيظهر في كل المستندات"); D.render(); });
+      }).catch(function (e) { D.toast(e.message || "تعذّر رفع اللوجو", true); });
+    };
+    reader.readAsDataURL(file);
+  };
+
   A["save-company"] = function () {
     var rows = [];
     Array.prototype.forEach.call(document.querySelectorAll("[data-setting]"), function (el) {

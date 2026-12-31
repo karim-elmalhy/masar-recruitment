@@ -700,6 +700,16 @@
           resolve({ ok: true });
           return;
         }
+        if (p.action === "uploadLogo") {
+          var hl2 = demoHrLoad();
+          var du = String(p.dataUrl || "");
+          if (!/^data:image\//.test(du)) { resolve({ ok: false, error: "الملف مش صورة صالحة (PNG أو JPG)." }); return; }
+          hl2.settings = (hl2.settings || []).filter(function (x) { return String(x.key) !== "company.logoUrl"; })
+            .concat([{ key: "company.logoUrl", value: du, label: "اللوجو" }]);
+          demoHrSave(hl2);
+          resolve({ ok: true, url: du });
+          return;
+        }
         if (p.action === "saveLeave") {
           var hl = demoHrLoad();
           hl.leaves = hl.leaves || [];

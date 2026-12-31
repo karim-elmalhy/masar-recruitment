@@ -258,6 +258,22 @@ function doPost(e) {
       case 'deleteApprovalStep': requireAction_(body, 'deleteApprovalStep'); if (!deleteRow_('ApprovalSteps', body.id)) throw new Error('المسار غير موجود'); cacheClear_(); return json_({ ok: true });
       case 'saveSetting':     requireAction_(body, 'saveSetting'); return json_({ ok: true, setting: saveSetting_(body.key || '', body.value) });
       case 'saveSettings':    requireAction_(body, 'saveSettings'); (body.settings || []).forEach(function (s) { saveSetting_(s.key, s.value); }); return json_({ ok: true, count: (body.settings || []).length });
+      /* رفع اللوجو: بيحفظ الصورة في Drive ويسجّل الرابط في الإعدادات —
+         كل المستندات والترويسات بتقرا الرابط ده وقت الرسم */
+      case 'uploadLogo': {
+        requireAction_(body, 'uploadLogo');
+        var dataUrl = String(body.dataUrl || '');
+        var mm = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+        if (!mm) return json_({ ok: false, error: 'الملف مش صورة صالحة (PNG أو JPG).' });
+        var bytes = Utilities.base64Decode(mm[2]);
+        if (bytes.length > 2 * 1024 * 1024) return json_({ ok: false, error: 'حجم اللوجو أكبر من 2 ميجا.' });
+        var ext = (mm[1].split('/')[1] || 'png').replace('jpeg', 'jpg');
+        var file = DriveApp.createFile(Utilities.newBlob(bytes, mm[1], 'masar-logo.' + ext));
+        try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+        var logoUrl = 'https://drive.google.com/uc?export=view&id=' + file.getId();
+        saveSetting_('company.logoUrl', logoUrl);
+        return json_({ ok: true, url: logoUrl });
+      }
       case 'adjustBalance':   requireAction_(body, 'adjustBalance'); return json_({ ok: true, balance: saveBalanceAdjust_(body.balance || {}) });
       case 'generateBalances':requireAction_(body, 'generateBalances'); return json_(generateBalances_(body.year || ''));
       case 'myLeave':         return json_(myLeave_(body.token || ''));
@@ -1035,7 +1051,7 @@ var GROUP_OVERRIDE = {
   auditPurge: 'audit.purge',
   deleteEmployee: 'employees.archive', archiveEmployee: 'employees.archive', restoreEmployee: 'employees.archive',
   approvePayroll: 'payroll.approve', runPayroll: 'payroll.run', bankFile: 'payroll.bank', payrollSettings: 'payroll.settings',
-  saveSetting: 'settings.write', saveSettings: 'settings.write', expiryAlerts: 'settings.read',
+  saveSetting: 'settings.write', saveSettings: 'settings.write', uploadLogo: 'settings.write', expiryAlerts: 'settings.read',
   leavePolicy: 'leaves.read', lettersData: 'letters.read', cyclesData: 'performance.read'
 };
 Object.keys(ACTION_DOMAIN).forEach(function (a) {
