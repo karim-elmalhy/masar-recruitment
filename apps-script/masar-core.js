@@ -85,6 +85,7 @@ function doPost(e) {
     lock.waitLock(30000);
     locked = true;
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (typeof setAuditActor_ === 'function') setAuditActor_(actorFromBody_(body));
     switch (body.action) {
       case 'publicJobs':    return json_({ ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) });
       case 'apply':         return json_(apply_(body.candidate || {}, body.cvFile || null));
@@ -134,6 +135,18 @@ function doPost(e) {
       case 'deleteReview':    requirePin_(body.pin); if (!deleteRow_('Reviews', body.id)) throw new Error('التقييم غير موجود'); return json_({ ok: true });
       case 'saveRequest':     requirePin_(body.pin); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
       case 'deleteRequest':   requirePin_(body.pin); if (!deleteRow_('Requests', body.id)) throw new Error('الطلب غير موجود'); return json_({ ok: true });
+      /* ===== المرحلة التاسعة: سجل التغييرات والإشعارات ===== */
+      case 'auditList':       requirePin_(body.pin); return json_(auditList_(body.params || {}));
+      case 'auditTrail':      requirePin_(body.pin); return json_(auditTrail_(body.entity || '', body.entityId || ''));
+      case 'auditSummary':    requirePin_(body.pin); return json_(auditSummary_(body.limit || 20));
+      case 'auditPurge':      requirePin_(body.pin); return json_(auditPurge_());
+      case 'auditSettings':   requirePin_(body.pin); return json_({ ok: true, settings: seedAuditSettings_() });
+      case 'myNotifications': return json_(myNotifications_(body.token || '', body.params || {}));
+      case 'readNotification':return json_(markNotificationRead_(body.token || '', body.id || ''));
+      case 'readAllNotifications': return json_(markAllNotificationsRead_(body.token || ''));
+      case 'listNotifications': requirePin_(body.pin); return json_(listNotifications_(body.params || {}));
+      case 'sendNotification': requirePin_(body.pin); return json_({ ok: true, notification: notify_(body.notification || {}) });
+      case 'runExpiryNotices': requirePin_(body.pin); return json_(notifyExpiring_());
       /* ===== المرحلة الرابعة: سياسات الإجازات والأرصدة والعطلات ===== */
       case 'leavePolicy':     requirePin_(body.pin); return json_(leavePolicy_(body.year || ''));
       case 'saveLeaveType':   requirePin_(body.pin); return json_({ ok: true, type: saveLeaveType_(body.type || {}) });
@@ -249,6 +262,7 @@ function appendRow_(name, obj) {
   var sh = sheet_(name);
   var headers = headers_(name, sh);
   sh.appendRow(headers.map(function (h) { return safeCell_(obj[h] !== undefined ? obj[h] : ''); }));
+  if (typeof auditHook_ === 'function') auditHook_(name, 'create', null, obj, null);
 }
 
 function findRow_(name, id) {
@@ -269,16 +283,20 @@ function rowIndex_(name, id) {
 function updateRow_(name, obj) {
   var idx = rowIndex_(name, obj.id);
   if (idx < 0) throw new Error('السجل غير موجود في الشيت');
+  var before_ = (typeof auditHook_ === 'function') ? findRow_(name, obj.id) : null;
   var sh = sheet_(name);
   var headers = headers_(name, sh);
   sh.getRange(idx, 1, 1, headers.length)
     .setValues([headers.map(function (h) { return safeCell_(obj[h] !== undefined ? obj[h] : ''); })]);
+  if (typeof auditHook_ === 'function') auditHook_(name, 'update', before_, obj, null);
 }
 
 function deleteRow_(name, id) {
   var idx = rowIndex_(name, id);
   if (idx <= 0) return false;
+  var before_ = (typeof auditHook_ === 'function') ? findRow_(name, id) : null;
   sheet_(name).deleteRow(idx);
+  if (typeof auditHook_ === 'function') auditHook_(name, 'delete', before_, null, null);
   return true;
 }
 
