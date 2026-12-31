@@ -2046,9 +2046,24 @@
     function currentTable() {
       var t = document.querySelector("main table.data") || document.querySelector("main table");
       if (!t) return null;
-      var head = [].map.call(t.querySelectorAll("thead th"), function (h) { return h.innerText.trim(); }).filter(function (x) { return x !== ""; });
+      /* الأعمدة بتتقري بالفهرس: عمود الأزرار (تعديل/حذف/نموذج) مش بيطلع في الملف،
+         والعمود اللي فيه لينك بيطلع بالرابط نفسه مش بنص الزرار.
+         قبل كده الملف كان بيطلع بعمود زيادة نصه «تعديل حذف نموذج» — ملف بيتبعت لبره. */
+      var keep = [], head = [];
+      [].forEach.call(t.querySelectorAll("thead th"), function (h, i) {
+        var txt = h.innerText.trim();
+        if (txt) { keep.push(i); head.push(txt); }
+      });
+      function cellText(td) {
+        if (!td) return "";
+        if (td.querySelector && td.querySelector("button")) return "";
+        var a = td.querySelector ? td.querySelector("a[href]") : null;
+        if (a) return a.getAttribute("href") || "";
+        return td.innerText.replace(/\s+/g, " ").trim();
+      }
       var rows = [].map.call(t.querySelectorAll("tbody tr"), function (tr) {
-        return [].map.call(tr.children, function (td) { return td.innerText.replace(/\s+/g, " ").trim(); });
+        var cells = [].map.call(tr.children, cellText);
+        return keep.map(function (i) { return cells[i] === undefined ? "" : cells[i]; });
       });
       if (!head.length || !rows.length) return null;
       return { head: head, rows: rows };
