@@ -6,7 +6,7 @@
 
 | القسم جوه الملف | المسؤولية |
 | --- | --- |
-| الأساس (`masar-core`) | `SHEETS` (تعريف كل الجداول وأعمدتها)، طبقة الشيت (`readAll_`, `appendRow_`, `updateRow_`, `deleteRow_`)، الأمان (`requirePin_`, `makeToken_`, `requireUser_`)، الأدوار، `hrData_`، والراوتر `doPost` اللي بيوجّه كل action |
+| الأساس (core) | `SHEETS` (تعريف كل الجداول وأعمدتها)، طبقة الشيت (`readAll_`, `appendRow_`, `updateRow_`, `deleteRow_`)، الأمان (`requirePin_`, `makeToken_`, `requireUser_`)، الأدوار، `hrData_`، والراوتر `doPost` اللي بيوجّه كل action |
 | people | الموظفين، الإدارات، الحضور، `meData_` (بوابة الموظف)، `teamData_` (فريق المدير) |
 | leave | أنواع الإجازات، الأرصدة، العطلات، مسار الاعتماد، الإعدادات القانونية، `myLeave_` |
 | payroll | سطور الرواتب، حساب الصافي بامتثال مصري، اعتماد الشهر، ملف البنك، السلف |
