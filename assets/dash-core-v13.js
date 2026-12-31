@@ -661,6 +661,63 @@
           s.candidates = s.candidates.filter(function (x) { return x.id !== p.id; });
           demoSave(s); resolve({ ok: true }); return;
         }
+        if (p.action === "saveObjective") {
+          var ho = demoHrLoad();
+          ho.objectives = ho.objectives || [];
+          var ob = p.objective || {};
+          if (!ob.employeeId) { resolve({ ok: false, error: "اختار الموظف." }); return; }
+          if (!ob.title) { resolve({ ok: false, error: "اكتب الهدف." }); return; }
+          if (ob.id) {
+            var oh = null;
+            ho.objectives = ho.objectives.map(function (x) { if (String(x.id) === String(ob.id)) { oh = x = Object.assign(x, ob); } return x; });
+            if (!oh) { resolve({ ok: false, error: "الهدف مش موجود." }); return; }
+          } else {
+            ob.id = "obj_" + Date.now().toString(36);
+            ob.createdAt = nowISO();
+            ho.objectives = ho.objectives.concat([ob]);
+          }
+          demoHrSave(ho);
+          resolve({ ok: true, objective: ob });
+          return;
+        }
+        if (p.action === "deleteObjective") {
+          var hd = demoHrLoad();
+          hd.objectives = (hd.objectives || []).filter(function (x) { return String(x.id) !== String(p.id); });
+          demoHrSave(hd);
+          resolve({ ok: true });
+          return;
+        }
+        if (p.action === "saveLeave") {
+          var hl = demoHrLoad();
+          hl.leaves = hl.leaves || [];
+          var lv = p.leave || {};
+          if (lv.id && p.decision) {
+            var hit = null;
+            hl.leaves = hl.leaves.map(function (x) {
+              if (String(x.id) !== String(lv.id)) return x;
+              hit = x;
+              x.status = p.decision === "rejected" ? "rejected" : (x.stage === "manager" ? "approved" : (x.status === "pending" || x.stage === "hr" ? "approved" : x.status));
+              if (p.decision !== "rejected" && x.status !== "approved") x.stage = "hr";
+              x.decidedAt = nowISO();
+              return x;
+            });
+            if (!hit) { resolve({ ok: false, error: "الطلب مش موجود." }); return; }
+            demoHrSave(hl);
+            resolve({ ok: true, leave: hit });
+            return;
+          }
+          if (!lv.fromDate || !lv.toDate) { resolve({ ok: false, error: "اختار تاريخ البداية والنهاية." }); return; }
+          if (String(lv.toDate) < String(lv.fromDate)) { resolve({ ok: false, error: "تاريخ النهاية قبل البداية." }); return; }
+          if (!lv.employeeId) { resolve({ ok: false, error: "اختار الموظف." }); return; }
+          lv.id = lv.id || "lv_" + Date.now().toString(36);
+          lv.status = "pending";
+          lv.stage = "manager";
+          lv.createdAt = lv.createdAt || nowISO();
+          hl.leaves = hl.leaves.concat([lv]);
+          demoHrSave(hl);
+          resolve({ ok: true, leave: lv });
+          return;
+        }
         resolve({ ok: false, error: "أمر غير معروف: " + p.action });
       }, 160);
     });
