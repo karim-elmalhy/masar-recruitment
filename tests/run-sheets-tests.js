@@ -1,0 +1,250 @@
+/* ============================================================
+   اختبارات طبقة الشيت (القراءة والكتابة) من غير Google Sheets:
+   SpreadsheetApp وهمي بيحفظ الصفوف في مصفوفة.
+   التشغيل:  node tests/run-sheets-tests.js
+   ============================================================ */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var vm = require('vm');
+var crypto = require('crypto');
+
+var FILE = path.join(__dirname, '..', 'apps-script', 'masar-backend.js');
+var pass = 0, fail = 0;
+function ok(label, cond, detail) {
+  if (cond) { pass++; console.log('  PASS  ' + label); }
+  else { fail++; console.log('  FAIL  ' + label + (detail ? '  →  ' + detail : '')); }
+}
+
+/* ---- SpreadsheetApp وهمي ---- */
+function makeFakeSheets() {
+  var books = {};
+  function Sheet(name) { this.name = name; this.rows = []; }
+  Sheet.prototype.getLastRow = function () {
+    var last = 0;
+    this.rows.forEach(function (r, i) {
+      var any = r.some(function (c) { return c !== '' && c !== null && c !== undefined; });
+      if (any) last = i + 1;
+    });
+    return last;
+  };
+  Sheet.prototype.getLastColumn = function () {
+    var max = 0;
+    this.rows.forEach(function (r) { if (r.length > max) max = r.length; });
+    return max;
+  };
+  Sheet.prototype.getMaxRows = function () { return Math.max(this.rows.length, 100); };
+  Sheet.prototype.appendRow = function (arr) { this.rows.push(arr.slice()); };
+  Sheet.prototype.setFrozenRows = function () {};
+  Sheet.prototype.getDataRange = function () {
+    var self = this;
+    return { getValues: function () {
+      var last = self.getLastRow(), cols = self.getLastColumn();
+      var out = [];
+      for (var i = 0; i < last; i++) {
+        var row = self.rows[i] || [];
+        var copy = [];
+        for (var c = 0; c < cols; c++) copy.push(row[c] === undefined ? '' : row[c]);
+        out.push(copy);
+      }
+      return out;
+    } };
+  };
+  Sheet.prototype.getRange = function (row, col, nRows, nCols) {
+    var self = this;
+    return {
+      getValues: function () {
+        var out = [];
+        for (var r = 0; r < nRows; r++) {
+          var src = self.rows[row - 1 + r] || [];
+          var line = [];
+          for (var c = 0; c < nCols; c++) line.push(src[col - 1 + c] === undefined ? '' : src[col - 1 + c]);
+          out.push(line);
+        }
+        return out;
+      },
+      setValues: function (vals) {
+        for (var r = 0; r < vals.length; r++) {
+          var target = row - 1 + r;
+          while (self.rows.length <= target) self.rows.push([]);
+          for (var c = 0; c < vals[r].length; c++) self.rows[target][col - 1 + c] = vals[r][c];
+        }
+      },
+      setNumberFormat: function () {}
+    };
+  };
+  var ss = {
+    getSheetByName: function (n) { return books[n] || null; },
+    insertSheet: function (n) { books[n] = new Sheet(n); return books[n]; }
+  };
+  return { books: books, SpreadsheetApp: { getActiveSpreadsheet: function () { return ss; } } };
+}
+
+function makeEnv() {
+  var props = {}, cache = {};
+  var fake = makeFakeSheets();
+  var env = {
+    books: fake.books,
+    PropertiesService: { getScriptProperties: function () { return {
+      getProperty: function (k) { return props[k] === undefined ? null : props[k]; },
+      setProperty: function (k, v) { props[k] = String(v); },
+      deleteProperty: function (k) { delete props[k]; }
+    }; } },
+    CacheService: { getScriptCache: function () { return {
+      get: function (k) { return cache[k] === undefined ? null : cache[k]; },
+      put: function (k, v) { cache[k] = String(v); }
+    }; } },
+    Utilities: {
+      sleep: function () {}, getUuid: function () { return 'uuid-' + Math.random().toString(36).slice(2, 10); },
+      computeDigest: function (a, t) { return Array.prototype.map.call(crypto.createHash('sha256').update(String(t)).digest(), function (b) { return b > 127 ? b - 256 : b; }); },
+      formatDate: function () { return '2026010112'; },
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }
+    },
+    SpreadsheetApp: fake.SpreadsheetApp
+  };
+  function magic() {
+    var f = function () { return magic(); };
+    return new Proxy(f, { get: function (t, k) { if (k === Symbol.toPrimitive) return function () { return 0; }; if (k === 'toString') return function () { return ''; }; return magic(); }, apply: function () { return magic(); } });
+  }
+  env.ContentService = magic(); env.LockService = magic(); env.DriveApp = magic();
+  env.Session = magic(); env.UrlFetchApp = magic();
+  return env;
+}
+
+function load(env) {
+  var src = fs.readFileSync(FILE, 'utf8') +
+    '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
+    ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN,' +
+    ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
+  var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
+  vm.runInContext(src, ctx);
+  return ctx.__T;
+}
+
+/* شيت موظفين بعناوين ناقصة: مفيش عمود id خالص، وصف أول عموده فاضي */
+(function testSyntheticIds() {
+  console.log('\n[1] موظفين من غير عمود id');
+  var env = makeEnv();
+  var T = load(env);
+  var headers = ['code', 'name', 'status', 'department'];
+  var rows = [
+    headers,
+    ['MSR-001', 'سلمى فتحي', 'active', 'dept_1'],
+    ['', 'من غير كود', 'active', 'dept_1'],          /* أول عمود فاضي: لازم يتقرأ */
+    ['', '', '', ''],                                 /* صف فاضي تمامًا: يتخطى */
+    ['MSR-004', 'حسن علي', 'ended', 'dept_2']
+  ];
+  var sh = env.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Employees');
+  rows.forEach(function (r) { sh.appendRow(r); });
+
+  var list = T.readAll_('Employees');
+  ok('عدد الصفوف المقروءة 3 (الصف الفاضي اتخطى)', list.length === 3, 'المقاس: ' + list.length);
+  ok('الكل عليه id', list.every(function (e) { return !!e.id; }), JSON.stringify(list.map(function (e) { return e.id; })));
+  ok('الكود بيبقى جزء من الـ id', list.some(function (e) { return e.id === 'emp_MSR-001'; }), JSON.stringify(list.map(function (e) { return e.id; })));
+  ok('الصف من غير كود أخد id من رقم الصف', list.some(function (e) { return /^emp_row\d+$/.test(e.id); }), JSON.stringify(list.map(function (e) { return e.id; })));
+  ok('العلم __syntheticId موجود', list.every(function (e) { return e.__syntheticId === true; }));
+  ok('اسم الصف من غير كود محفوظ', list.some(function (e) { return e.name === 'من غير كود'; }));
+  ok('الترتيب الأحدث أولًا', list[0].name === 'حسن علي', list[0].name);
+})();
+
+/* الأرشفة والاسترجاع: الصف يفضل موجود والحالة بس تتغير */
+(function testArchive() {
+  console.log('\n[2] أرشفة الموظف واسترجاعه');
+  var env = makeEnv();
+  var T = load(env);
+  var sh = env.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Employees');
+  sh.appendRow(['id', 'code', 'name', 'status', 'archivedAt']);
+  sh.appendRow(['emp_1', 'MSR-001', 'سلمى فتحي', 'active', '']);
+
+  var before = T.readAll_('Employees').length;
+  var rec = T.archiveEmployee_('emp_1', 'archived');
+  ok('الحالة بقت ended', rec.status === 'ended', rec.status);
+  ok('archivedAt اتسجل', !!rec.archivedAt);
+  ok('الصف لسه في الشيت', sh.getLastRow() === 2, 'الصفوف: ' + sh.getLastRow());
+  ok('عدد الموظفين زي ما هو', T.readAll_('Employees').length === before);
+  ok('الاسم لسه موجود', T.readAll_('Employees')[0].name === 'سلمى فتحي');
+
+  var back = T.archiveEmployee_('emp_1', 'active');
+  ok('الاسترجاع بيرجّع active', back.status === 'active', back.status);
+  ok('archivedAt اتفضى', !back.archivedAt);
+  ok('الصف لسه واحد', T.readAll_('Employees').length === 1);
+
+  var threw = false;
+  try { T.archiveEmployee_('emp_999', 'archived'); } catch (e) { threw = true; }
+  ok('أرشفة موظف مش موجود بترجع خطأ', threw);
+})();
+
+/* ---- 5) صلاحيات الأدوار فوق الـ PIN ---- */
+(function testPermissions() {
+  console.log('\n[5] صلاحيات الأدوار');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.insertSheet('Users');
+  sh.appendRow(T.SHEETS.Users);
+  var cols = T.SHEETS.Users;
+  function addUser(u) {
+    var row = cols.map(function (c) { return u[c] === undefined ? '' : u[c]; });
+    sh.appendRow(row);
+  }
+  addUser({ id: 'usr_1', name: 'هدى', email: 'hoda@masar.example', role: 'hr_manager', active: 'true', employeeId: 'emp_1' });
+  addUser({ id: 'usr_2', name: 'منى', email: 'mona@masar.example', role: 'payroll_officer', active: 'true', employeeId: 'emp_2' });
+  addUser({ id: 'usr_3', name: 'طارق', email: 'tarek@masar.example', role: 'recruiter', active: 'true', employeeId: 'emp_3' });
+  addUser({ id: 'usr_4', name: 'سامي', email: 'sami@masar.example', role: 'manager', active: 'true', employeeId: 'emp_4' });
+
+  var hr = T.makeToken_('usr_1', 'hr_manager');
+  var pay = T.makeToken_('usr_2', 'payroll_officer');
+  var rec = T.makeToken_('usr_3', 'recruiter');
+  var mgr = T.makeToken_('usr_4', 'manager');
+
+  function allowed(tok, action) {
+    try { T.requireAction_({ token: tok }, action); return true; } catch (e) { return false; }
+  }
+  function errOf(tok, action) {
+    try { T.requireAction_({ token: tok }, action); return ''; } catch (e) { return String(e.message); }
+  }
+
+  ok('مدير HR بيضيف موظف', allowed(hr, 'saveEmployee'));
+  ok('مدير HR بيدير الإجازات والحضور', allowed(hr, 'saveLeave') && allowed(hr, 'saveAttendance'));
+  ok('مدير HR ممنوع من الرواتب', !allowed(hr, 'savePayroll'), errOf(hr, 'savePayroll'));
+  ok('مدير HR ممنوع من المستخدمين', !allowed(hr, 'saveUser'));
+  ok('مدير HR ممنوع من سجل التغييرات', !allowed(hr, 'auditPurge'));
+
+  ok('مسؤول الرواتب بيعمل راتب', allowed(pay, 'savePayroll') && allowed(pay, 'runPayroll'));
+  ok('مسؤول الرواتب ممنوع من أرشفة موظف', !allowed(pay, 'archiveEmployee'), errOf(pay, 'archiveEmployee'));
+  ok('مسؤول الرواتب ممنوع من الإعدادات', !allowed(pay, 'saveSetting'));
+  ok('مسؤول الرواتب بيصدر خطاب بس مش بيعدّل قوالبه', allowed(pay, 'issueLetter') && !allowed(pay, 'saveLetterTemplate'));
+
+  ok('مسؤول التوظيف بيضيف وظيفة', allowed(rec, 'saveJob'));
+  ok('مسؤول التوظيف ممنوع من الموظفين', !allowed(rec, 'saveEmployee'));
+
+  ok('المدير المباشر مالوش أكشنز إدارية', !allowed(mgr, 'saveEmployee') && !allowed(mgr, 'hrData'));
+  ok('من غير توكن مرفوض', !allowed('', 'saveEmployee'));
+  ok('رسالة الرفض بتوضح الدور', errOf(hr, 'savePayroll').indexOf('مدير موارد بشرية') >= 0, errOf(hr, 'savePayroll'));
+
+  /* المالك بالـ PIN */
+  env.PropertiesService.getScriptProperties().setProperty('ADMIN_PIN', '12345678');
+  var ownerOk = true;
+  ['saveUser', 'auditPurge', 'saveSetting', 'savePayroll', 'saveEmployee'].forEach(function (a) {
+    try { T.requireAction_({ pin: '12345678' }, a); } catch (e) { ownerOk = false; }
+  });
+  ok('المالك بيعمل أي حاجة بالـ PIN', ownerOk);
+  ok('الفاعل بيتسجل باسم المالك', T.auditActor().name === 'المالك', T.auditActor().name);
+
+  /* الفاعل بيتسجل باسم المستخدم */
+  T.requireAction_({ token: hr }, 'saveEmployee');
+  ok('الفاعل بيتسجل باسم المستخدم', T.auditActor().name === 'هدى', T.auditActor().name);
+
+  /* كل نطاق لازم يكون له دور، إلا اللي للمالك بس */
+  var domains = {};
+  Object.keys(T.ACTION_DOMAIN).forEach(function (a) { domains[T.ACTION_DOMAIN[a]] = true; });
+  var ownerOnly = Object.keys(domains).filter(function (d) {
+    return Object.keys(T.ROLE_DOMAINS).every(function (r) { return T.ROLE_DOMAINS[r].indexOf(d) < 0; });
+  }).sort();
+  ok('نطاقات المالك بس هي: audit, settings, users', ownerOnly.join(',') === 'audit,settings,users', ownerOnly.join(','));
+  ok('كل دور إداري له اسم عربي', ['hr_admin', 'hr_manager', 'payroll_officer', 'recruiter'].every(function (r) { return !!T.ROLE_LABEL_AR[r]; }));
+})();
+
+console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
+process.exit(fail ? 1 : 0);

@@ -133,54 +133,54 @@ function doPost(e) {
     switch (body.action) {
       case 'publicJobs':    return json_({ ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) });
       case 'apply':         return json_(apply_(body.candidate || {}, body.cvFile || null));
-      case 'adminData':     requirePin_(body.pin); return json_({ ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') });
-      case 'saveJob':       requirePin_(body.pin); return json_({ ok: true, job: saveJob_(body.job || {}) });
-      case 'deleteJob':     requirePin_(body.pin); if (!deleteRow_('Jobs', body.id)) throw new Error('الوظيفة غير موجودة'); return json_({ ok: true });
-      case 'saveCandidate': requirePin_(body.pin); return json_({ ok: true, candidate: saveCandidate_(body.candidate || {}, body.logNote || '', body.expectedUpdatedAt || '') });
-      case 'deleteCandidate': requirePin_(body.pin); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
+      case 'adminData':     requireAction_(body, 'adminData'); return json_({ ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') });
+      case 'saveJob':       requireAction_(body, 'saveJob'); return json_({ ok: true, job: saveJob_(body.job || {}) });
+      case 'deleteJob':     requireAction_(body, 'deleteJob'); if (!deleteRow_('Jobs', body.id)) throw new Error('الوظيفة غير موجودة'); return json_({ ok: true });
+      case 'saveCandidate': requireAction_(body, 'saveCandidate'); return json_({ ok: true, candidate: saveCandidate_(body.candidate || {}, body.logNote || '', body.expectedUpdatedAt || '') });
+      case 'deleteCandidate': requireAction_(body, 'deleteCandidate'); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
       /* ===== نظام HR ===== */
-      case 'hrData':          requirePin_(body.pin); return json_(hrData_());
-      case 'saveEmployee':    requirePin_(body.pin); return json_({ ok: true, employee: saveEmployee_(body.employee || {}) });
+      case 'hrData':          requireAction_(body, 'hrData'); return json_(hrData_());
+      case 'saveEmployee':    requireAction_(body, 'saveEmployee'); return json_({ ok: true, employee: saveEmployee_(body.employee || {}) });
       /* حذف ناعم: بنأرشف بدل ما نمسح السطر — البيانات تفضل والرجوع ممكن */
-      case 'deleteEmployee':  requirePin_(body.pin); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
-      case 'archiveEmployee': requirePin_(body.pin); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
-      case 'restoreEmployee': requirePin_(body.pin); return json_({ ok: true, employee: archiveEmployee_(body.id, 'active') });
-      case 'saveDepartment':  requirePin_(body.pin); return json_({ ok: true, department: saveDepartment_(body.department || {}) });
-      case 'deleteDepartment':requirePin_(body.pin); if (!deleteRow_('Departments', body.id)) throw new Error('الإدارة غير موجودة'); return json_({ ok: true });
-      case 'saveAttendance':  requirePin_(body.pin); return json_({ ok: true, record: saveAttendance_(body.record || {}) });
-      case 'saveLeave':       requirePin_(body.pin); return json_({ ok: true, leave: saveLeave_(body.leave || {}, body.decision || '', body.level || 'hr') });
+      case 'deleteEmployee':  requireAction_(body, 'deleteEmployee'); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
+      case 'archiveEmployee': requireAction_(body, 'archiveEmployee'); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
+      case 'restoreEmployee': requireAction_(body, 'restoreEmployee'); return json_({ ok: true, employee: archiveEmployee_(body.id, 'active') });
+      case 'saveDepartment':  requireAction_(body, 'saveDepartment'); return json_({ ok: true, department: saveDepartment_(body.department || {}) });
+      case 'deleteDepartment':requireAction_(body, 'deleteDepartment'); if (!deleteRow_('Departments', body.id)) throw new Error('الإدارة غير موجودة'); return json_({ ok: true });
+      case 'saveAttendance':  requireAction_(body, 'saveAttendance'); return json_({ ok: true, record: saveAttendance_(body.record || {}) });
+      case 'saveLeave':       requireAction_(body, 'saveLeave'); return json_({ ok: true, leave: saveLeave_(body.leave || {}, body.decision || '', body.level || 'hr') });
       case 'login':           return json_(login_(body.identity || '', body.password || ''));
       case 'meData':          return json_(meData_(body.token || ''));
       case 'teamData':        return json_(teamData_(body.token || ''));
-      case 'saveUser':        requirePin_(body.pin); return json_({ ok: true, user: saveUser_(body.user || {}) });
+      case 'saveUser':        requireAction_(body, 'saveUser'); return json_({ ok: true, user: saveUser_(body.user || {}) });
       case 'decideLeave':     return json_(decideLeave_(body.token || '', body.id || '', body.decision || '', body.level || 'manager'));
       case 'serviceCatalog':  return json_(serviceCatalog_(body.token || ''));
       case 'createCase':      return json_(createCase_(body.token || '', body.serviceCode || '', body.fields || {}));
       case 'caseList':        return json_(caseList_(body.token || '', body.scope || 'mine'));
       case 'caseDecision':    return json_(caseDecision_(body.token || '', body.id || '', body.decision || '', body.note || ''));
       case 'caseComment':     return json_(caseComment_(body.token || '', body.id || '', body.note || ''));
-      case 'saveDocument':    requirePin_(body.pin); return json_({ ok: true, document: saveDocument_(body.document || {}) });
-      case 'deleteDocument':  requirePin_(body.pin); if (!deleteRow_('Documents', body.id)) throw new Error('المستند غير موجود'); return json_({ ok: true });
+      case 'saveDocument':    requireAction_(body, 'saveDocument'); return json_({ ok: true, document: saveDocument_(body.document || {}) });
+      case 'deleteDocument':  requireAction_(body, 'deleteDocument'); if (!deleteRow_('Documents', body.id)) throw new Error('المستند غير موجود'); return json_({ ok: true });
       case 'myDocuments':     return json_(myDocuments_(body.token || ''));
-      case 'employeeDocuments': requirePin_(body.pin); return json_(documentsFor_(body.employeeId || ''));
-      case 'saveShift':       requirePin_(body.pin); return json_({ ok: true, shift: saveShift_(body.shift || {}) });
-      case 'deleteShift':     requirePin_(body.pin); if (!deleteRow_('Shifts', body.id)) throw new Error('الوردية غير موجودة'); return json_({ ok: true });
-      case 'savePermission':  requirePin_(body.pin); return json_({ ok: true, permission: savePermission_(body.permission || {}) });
-      case 'decidePermission':requirePin_(body.pin); return json_(decidePermission_(body.id, body.decision, body.note || '', body.by || 'HR'));
-      case 'saveMission':     requirePin_(body.pin); return json_({ ok: true, mission: saveMission_(body.mission || {}) });
-      case 'decideMission':   requirePin_(body.pin); return json_(decideMission_(body.id, body.decision, body.note || '', body.by || 'HR'));
-      case 'listUsers':       requirePin_(body.pin); return json_({ ok: true, users: readAll_('Users').map(publicUser_) });
+      case 'employeeDocuments': requireAction_(body, 'employeeDocuments'); return json_(documentsFor_(body.employeeId || ''));
+      case 'saveShift':       requireAction_(body, 'saveShift'); return json_({ ok: true, shift: saveShift_(body.shift || {}) });
+      case 'deleteShift':     requireAction_(body, 'deleteShift'); if (!deleteRow_('Shifts', body.id)) throw new Error('الوردية غير موجودة'); return json_({ ok: true });
+      case 'savePermission':  requireAction_(body, 'savePermission'); return json_({ ok: true, permission: savePermission_(body.permission || {}) });
+      case 'decidePermission':requireAction_(body, 'decidePermission'); return json_(decidePermission_(body.id, body.decision, body.note || '', body.by || 'HR'));
+      case 'saveMission':     requireAction_(body, 'saveMission'); return json_({ ok: true, mission: saveMission_(body.mission || {}) });
+      case 'decideMission':   requireAction_(body, 'decideMission'); return json_(decideMission_(body.id, body.decision, body.note || '', body.by || 'HR'));
+      case 'listUsers':       requireAction_(body, 'listUsers'); return json_({ ok: true, users: readAll_('Users').map(publicUser_) });
       case 'publicReview':    return json_(publicReview_(body.token || ''));
       case 'submitSelfReview':return json_(submitSelfReview_(body.token || '', body.scores || {}, body.note || ''));
-      case 'saveObjective':   requirePin_(body.pin); return json_({ ok: true, objective: saveObjective_(body.objective || {}) });
-      case 'deleteObjective': requirePin_(body.pin); if (!deleteRow_('Objectives', body.id)) throw new Error('الهدف غير موجود'); return json_({ ok: true });
-      case 'deleteLeave':     requirePin_(body.pin); if (!deleteRow_('Leaves', body.id)) throw new Error('طلب الإجازة غير موجود'); cacheClear_(); return json_({ ok: true });
-      case 'savePayroll':     requirePin_(body.pin); return json_({ ok: true, line: savePayroll_(body.line || {}) });
-      case 'deletePayroll':   requirePin_(body.pin); if (!deleteRow_('Payroll', body.id)) throw new Error('سطر الراتب غير موجود'); return json_({ ok: true });
-      case 'approvePayroll':  requirePin_(body.pin); return json_({ ok: true, month: approvePayroll_(body.month || '', body.status || 'approved') });
+      case 'saveObjective':   requireAction_(body, 'saveObjective'); return json_({ ok: true, objective: saveObjective_(body.objective || {}) });
+      case 'deleteObjective': requireAction_(body, 'deleteObjective'); if (!deleteRow_('Objectives', body.id)) throw new Error('الهدف غير موجود'); return json_({ ok: true });
+      case 'deleteLeave':     requireAction_(body, 'deleteLeave'); if (!deleteRow_('Leaves', body.id)) throw new Error('طلب الإجازة غير موجود'); cacheClear_(); return json_({ ok: true });
+      case 'savePayroll':     requireAction_(body, 'savePayroll'); return json_({ ok: true, line: savePayroll_(body.line || {}) });
+      case 'deletePayroll':   requireAction_(body, 'deletePayroll'); if (!deleteRow_('Payroll', body.id)) throw new Error('سطر الراتب غير موجود'); return json_({ ok: true });
+      case 'approvePayroll':  requireAction_(body, 'approvePayroll'); return json_({ ok: true, month: approvePayroll_(body.month || '', body.status || 'approved') });
       /* ===== المرحلة الخامسة: امتثال الرواتب ===== */
-      case 'payrollSettings': requirePin_(body.pin); seedPayrollSettings_(); return json_({ ok: true, settings: settingRows_().filter(function (r) { return String(r.key).indexOf('payroll.') === 0; }), runs: payrollRuns_() });
-      case 'runPayroll':      requirePin_(body.pin); return json_(runPayroll_(body.month || ''));
+      case 'payrollSettings': requireAction_(body, 'payrollSettings'); seedPayrollSettings_(); return json_({ ok: true, settings: settingRows_().filter(function (r) { return String(r.key).indexOf('payroll.') === 0; }), runs: payrollRuns_() });
+      case 'runPayroll':      requireAction_(body, 'runPayroll'); return json_(runPayroll_(body.month || ''));
       case 'payslip': {
         /* كان مفتوح لأي حد: لازم جلسة + الكشف بتاعه هو أو بتاع فريقه */
         var pctx = requireUser_(body.token || '');
@@ -189,52 +189,52 @@ function doPost(e) {
         if (!payslipAllowed_(pctx, pemp)) throw new Error('مالكش صلاحية تشوف كشف الراتب ده');
         return json_(payslipFor_(body.month || '', body.employeeId || ''));
       }
-      case 'bankFile':        requirePin_(body.pin); return json_(bankFileFor_(body.month || ''));
-      case 'saveLoan':        requirePin_(body.pin); return json_({ ok: true, loan: saveLoan_(body.loan || {}) });
-      case 'deleteLoan':      requirePin_(body.pin); if (!deleteRow_('Loans', body.id)) throw new Error('السلفة غير موجودة'); cacheClear_(); return json_({ ok: true });
-      case 'saveReview':      requirePin_(body.pin); return json_({ ok: true, review: saveReview_(body.review || {}) });
-      case 'deleteReview':    requirePin_(body.pin); if (!deleteRow_('Reviews', body.id)) throw new Error('التقييم غير موجود'); return json_({ ok: true });
-      case 'saveRequest':     requirePin_(body.pin); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
-      case 'deleteRequest':   requirePin_(body.pin); if (!deleteRow_('Requests', body.id)) throw new Error('الطلب غير موجود'); return json_({ ok: true });
+      case 'bankFile':        requireAction_(body, 'bankFile'); return json_(bankFileFor_(body.month || ''));
+      case 'saveLoan':        requireAction_(body, 'saveLoan'); return json_({ ok: true, loan: saveLoan_(body.loan || {}) });
+      case 'deleteLoan':      requireAction_(body, 'deleteLoan'); if (!deleteRow_('Loans', body.id)) throw new Error('السلفة غير موجودة'); cacheClear_(); return json_({ ok: true });
+      case 'saveReview':      requireAction_(body, 'saveReview'); return json_({ ok: true, review: saveReview_(body.review || {}) });
+      case 'deleteReview':    requireAction_(body, 'deleteReview'); if (!deleteRow_('Reviews', body.id)) throw new Error('التقييم غير موجود'); return json_({ ok: true });
+      case 'saveRequest':     requireAction_(body, 'saveRequest'); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
+      case 'deleteRequest':   requireAction_(body, 'deleteRequest'); if (!deleteRow_('Requests', body.id)) throw new Error('الطلب غير موجود'); return json_({ ok: true });
       /* ===== المرحلة التاسعة: سجل التغييرات والإشعارات ===== */
-      case 'auditList':       requirePin_(body.pin); return json_(auditList_(body.params || {}));
-      case 'auditTrail':      requirePin_(body.pin); return json_(auditTrail_(body.entity || '', body.entityId || ''));
-      case 'auditSummary':    requirePin_(body.pin); return json_(auditSummary_(body.limit || 20));
-      case 'auditPurge':      requirePin_(body.pin); return json_(auditPurge_());
-      case 'auditSettings':   requirePin_(body.pin); return json_({ ok: true, settings: seedAuditSettings_() });
+      case 'auditList':       requireAction_(body, 'auditList'); return json_(auditList_(body.params || {}));
+      case 'auditTrail':      requireAction_(body, 'auditTrail'); return json_(auditTrail_(body.entity || '', body.entityId || ''));
+      case 'auditSummary':    requireAction_(body, 'auditSummary'); return json_(auditSummary_(body.limit || 20));
+      case 'auditPurge':      requireAction_(body, 'auditPurge'); return json_(auditPurge_());
+      case 'auditSettings':   requireAction_(body, 'auditSettings'); return json_({ ok: true, settings: seedAuditSettings_() });
       case 'myNotifications': return json_(myNotifications_(body.token || '', body.params || {}));
       case 'readNotification':return json_(markNotificationRead_(body.token || '', body.id || ''));
       case 'readAllNotifications': return json_(markAllNotificationsRead_(body.token || ''));
-      case 'listNotifications': requirePin_(body.pin); return json_(listNotifications_(body.params || {}));
-      case 'sendNotification': requirePin_(body.pin); return json_({ ok: true, notification: notify_(body.notification || {}) });
-      case 'runExpiryNotices': requirePin_(body.pin); return json_(notifyExpiring_());
+      case 'listNotifications': requireAction_(body, 'listNotifications'); return json_(listNotifications_(body.params || {}));
+      case 'sendNotification': requireAction_(body, 'sendNotification'); return json_({ ok: true, notification: notify_(body.notification || {}) });
+      case 'runExpiryNotices': requireAction_(body, 'runExpiryNotices'); return json_(notifyExpiring_());
       /* ===== المرحلة الرابعة: سياسات الإجازات والأرصدة والعطلات ===== */
-      case 'leavePolicy':     requirePin_(body.pin); return json_(leavePolicy_(body.year || ''));
-      case 'saveLeaveType':   requirePin_(body.pin); return json_({ ok: true, type: saveLeaveType_(body.type || {}) });
-      case 'deleteLeaveType': requirePin_(body.pin); if (!deleteRow_('LeaveTypes', body.id)) throw new Error('النوع غير موجود'); cacheClear_(); return json_({ ok: true });
-      case 'saveHoliday':     requirePin_(body.pin); return json_({ ok: true, holiday: saveHoliday_(body.holiday || {}) });
-      case 'deleteHoliday':   requirePin_(body.pin); if (!deleteRow_('Holidays', body.id)) throw new Error('العطلة غير موجودة'); cacheClear_(); return json_({ ok: true });
-      case 'saveApprovalStep':requirePin_(body.pin); return json_({ ok: true, rule: saveApprovalStep_(body.rule || {}) });
-      case 'deleteApprovalStep': requirePin_(body.pin); if (!deleteRow_('ApprovalSteps', body.id)) throw new Error('المسار غير موجود'); cacheClear_(); return json_({ ok: true });
-      case 'saveSetting':     requirePin_(body.pin); return json_({ ok: true, setting: saveSetting_(body.key || '', body.value) });
-      case 'saveSettings':    requirePin_(body.pin); (body.settings || []).forEach(function (s) { saveSetting_(s.key, s.value); }); return json_({ ok: true, count: (body.settings || []).length });
-      case 'adjustBalance':   requirePin_(body.pin); return json_({ ok: true, balance: saveBalanceAdjust_(body.balance || {}) });
-      case 'generateBalances':requirePin_(body.pin); return json_(generateBalances_(body.year || ''));
+      case 'leavePolicy':     requireAction_(body, 'leavePolicy'); return json_(leavePolicy_(body.year || ''));
+      case 'saveLeaveType':   requireAction_(body, 'saveLeaveType'); return json_({ ok: true, type: saveLeaveType_(body.type || {}) });
+      case 'deleteLeaveType': requireAction_(body, 'deleteLeaveType'); if (!deleteRow_('LeaveTypes', body.id)) throw new Error('النوع غير موجود'); cacheClear_(); return json_({ ok: true });
+      case 'saveHoliday':     requireAction_(body, 'saveHoliday'); return json_({ ok: true, holiday: saveHoliday_(body.holiday || {}) });
+      case 'deleteHoliday':   requireAction_(body, 'deleteHoliday'); if (!deleteRow_('Holidays', body.id)) throw new Error('العطلة غير موجودة'); cacheClear_(); return json_({ ok: true });
+      case 'saveApprovalStep':requireAction_(body, 'saveApprovalStep'); return json_({ ok: true, rule: saveApprovalStep_(body.rule || {}) });
+      case 'deleteApprovalStep': requireAction_(body, 'deleteApprovalStep'); if (!deleteRow_('ApprovalSteps', body.id)) throw new Error('المسار غير موجود'); cacheClear_(); return json_({ ok: true });
+      case 'saveSetting':     requireAction_(body, 'saveSetting'); return json_({ ok: true, setting: saveSetting_(body.key || '', body.value) });
+      case 'saveSettings':    requireAction_(body, 'saveSettings'); (body.settings || []).forEach(function (s) { saveSetting_(s.key, s.value); }); return json_({ ok: true, count: (body.settings || []).length });
+      case 'adjustBalance':   requireAction_(body, 'adjustBalance'); return json_({ ok: true, balance: saveBalanceAdjust_(body.balance || {}) });
+      case 'generateBalances':requireAction_(body, 'generateBalances'); return json_(generateBalances_(body.year || ''));
       case 'myLeave':         return json_(myLeave_(body.token || ''));
       /* ===== المرحلة السادسة: الخطابات وتنبيهات الانتهاء ===== */
-      case 'lettersData':     requirePin_(body.pin); return json_(lettersData_(body.year || ''));
-      case 'saveLetterTemplate': requirePin_(body.pin); return json_({ ok: true, template: saveLetterTemplate_(body.template || {}) });
-      case 'issueLetter':     requirePin_(body.pin); return json_({ ok: true, letter: issueLetter_(body.letter || {}) });
-      case 'deleteLetter':    requirePin_(body.pin); if (!deleteRow_('Letters', body.id)) throw new Error('الخطاب غير موجود'); cacheClear_(); return json_({ ok: true });
-      case 'expiryAlerts':    requirePin_(body.pin); return json_(expiryAlerts_(body.days || 60));
+      case 'lettersData':     requireAction_(body, 'lettersData'); return json_(lettersData_(body.year || ''));
+      case 'saveLetterTemplate': requireAction_(body, 'saveLetterTemplate'); return json_({ ok: true, template: saveLetterTemplate_(body.template || {}) });
+      case 'issueLetter':     requireAction_(body, 'issueLetter'); return json_({ ok: true, letter: issueLetter_(body.letter || {}) });
+      case 'deleteLetter':    requireAction_(body, 'deleteLetter'); if (!deleteRow_('Letters', body.id)) throw new Error('الخطاب غير موجود'); cacheClear_(); return json_({ ok: true });
+      case 'expiryAlerts':    requireAction_(body, 'expiryAlerts'); return json_(expiryAlerts_(body.days || 60));
       case 'myLetters':       return json_(myLetters_(body.token || ''));
       /* ===== المرحلة السابعة: دورات التقييم والأهداف ===== */
       case 'requestDemo':     checkDemoRate_(); return json_(requestDemo_(body.demo || {}));
-      case 'cyclesData':      requirePin_(body.pin); return json_(cyclesData_());
-      case 'saveReviewCycle': requirePin_(body.pin); return json_({ ok: true, cycle: saveReviewCycle_(body.cycle || {}) });
-      case 'openCycle':       requirePin_(body.pin); return json_(openReviewCycle_(body.id || ''));
-      case 'closeCycle':      requirePin_(body.pin); return json_({ ok: true, cycle: saveReviewCycle_(merge_({ id: body.id }, { status: 'closed', closedAt: new Date().toISOString() })) });
-      case 'submitManagerReview': requirePin_(body.pin); return json_({ ok: true, review: submitManagerReview_(body.id || '', body.scores || {}, body.note || '', body.reviewer || '') });
+      case 'cyclesData':      requireAction_(body, 'cyclesData'); return json_(cyclesData_());
+      case 'saveReviewCycle': requireAction_(body, 'saveReviewCycle'); return json_({ ok: true, cycle: saveReviewCycle_(body.cycle || {}) });
+      case 'openCycle':       requireAction_(body, 'openCycle'); return json_(openReviewCycle_(body.id || ''));
+      case 'closeCycle':      requireAction_(body, 'closeCycle'); return json_({ ok: true, cycle: saveReviewCycle_(merge_({ id: body.id }, { status: 'closed', closedAt: new Date().toISOString() })) });
+      case 'submitManagerReview': requireAction_(body, 'submitManagerReview'); return json_({ ok: true, review: submitManagerReview_(body.id || '', body.scores || {}, body.note || '', body.reviewer || '') });
       case 'ackReview':       return json_(acknowledgeReview_(body.token || '', body.id || '', body.comment || ''));
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
@@ -516,7 +516,103 @@ function numOr0_(v) {
   return isNaN(n) ? 0 : n;
 }
 
-var ROLES = ['hr_admin', 'manager', 'employee'];
+var ROLES = ['hr_admin', 'hr_manager', 'payroll_officer', 'recruiter', 'manager', 'employee'];
+/* تصنيف كل أكشن إداري على نطاق صلاحية — بيستخدمه requireAction_ */
+var ACTION_DOMAIN = {
+  adminData: 'core',
+  saveJob: 'recruitment',
+  deleteJob: 'recruitment',
+  saveCandidate: 'recruitment',
+  deleteCandidate: 'recruitment',
+  hrData: 'core',
+  saveEmployee: 'employees',
+  deleteEmployee: 'employees',
+  archiveEmployee: 'employees',
+  restoreEmployee: 'employees',
+  saveDepartment: 'departments',
+  deleteDepartment: 'departments',
+  saveAttendance: 'attendance',
+  saveLeave: 'leaves',
+  saveUser: 'users',
+  saveDocument: 'documents',
+  deleteDocument: 'documents',
+  employeeDocuments: 'employees',
+  saveShift: 'attendance',
+  deleteShift: 'attendance',
+  savePermission: 'attendance',
+  decidePermission: 'attendance',
+  saveMission: 'attendance',
+  decideMission: 'attendance',
+  listUsers: 'users',
+  saveObjective: 'performance',
+  deleteObjective: 'performance',
+  deleteLeave: 'leaves',
+  savePayroll: 'payroll',
+  deletePayroll: 'payroll',
+  approvePayroll: 'payroll',
+  payrollSettings: 'payroll',
+  runPayroll: 'payroll',
+  bankFile: 'payroll',
+  saveLoan: 'payroll',
+  deleteLoan: 'payroll',
+  saveReview: 'performance',
+  deleteReview: 'performance',
+  saveRequest: 'requests',
+  deleteRequest: 'requests',
+  auditList: 'audit',
+  auditTrail: 'audit',
+  auditSummary: 'audit',
+  auditPurge: 'audit',
+  auditSettings: 'audit',
+  listNotifications: 'audit',
+  sendNotification: 'audit',
+  runExpiryNotices: 'audit',
+  leavePolicy: 'leaves',
+  saveLeaveType: 'leaves',
+  deleteLeaveType: 'leaves',
+  saveHoliday: 'leaves',
+  deleteHoliday: 'leaves',
+  saveApprovalStep: 'leaves',
+  deleteApprovalStep: 'leaves',
+  saveSetting: 'settings',
+  saveSettings: 'settings',
+  adjustBalance: 'leaves',
+  generateBalances: 'leaves',
+  lettersData: 'letters',
+  saveLetterTemplate: 'letters',
+  issueLetter: 'letters',
+  deleteLetter: 'letters',
+  expiryAlerts: 'settings',
+  cyclesData: 'performance',
+  saveReviewCycle: 'performance',
+  openCycle: 'performance',
+  closeCycle: 'performance',
+  submitManagerReview: 'performance',
+};
+
+/* ---- الأدوار الإدارية فوق الـ PIN ----
+   المالك (كلمة مرور اللوحة) = كل الصلاحيات.
+   المستخدمون بأسماء (Users) بياخدوا نطاقات محددة بس.
+   الأدوار الذاتية manager/employee مالهاش أي وصول لأكشنز اللوحة. */
+var ROLE_DOMAINS = {
+  hr_admin: ['*'],
+  hr_manager: ['core', 'recruitment', 'employees', 'departments', 'attendance', 'leaves',
+    'documents', 'requests', 'performance', 'letters'],
+  payroll_officer: ['core', 'payroll'],
+  recruiter: ['core', 'recruitment'],
+  manager: [],
+  employee: []
+};
+/* استثناءات فردية: أكشن معيّن يتضاف لدور من غير ما يفتح النطاق كله */
+var ROLE_EXTRA_ACTIONS = {
+  payroll_officer: ['lettersData', 'issueLetter'],
+  recruiter: ['employeeDocuments']
+};
+var ROLE_LABEL_AR = {
+  hr_admin: 'المالك', hr_manager: 'مدير موارد بشرية', payroll_officer: 'مسؤول رواتب',
+  recruiter: 'مسؤول توظيف', manager: 'مدير مباشر', employee: 'موظف'
+};
+
 
 function authSecret_() {
   var props = PropertiesService.getScriptProperties();
@@ -559,6 +655,27 @@ function requireUser_(token, roles) {
   var ctx = parseToken_(token);
   if (!ctx) throw new Error('الجلسة انتهت. سجّل دخول تاني.');
   if (roles && roles.length && roles.indexOf(ctx.role) < 0) throw new Error('مالكش صلاحية للعملية دي.');
+  return ctx;
+}
+
+/* بوابة الأكشنز الإدارية: PIN المالك أو توكن مستخدم بنطاق يسمح بالإجراء.
+   وبتسجّل الفاعل عشان سجل التغييرات يعرف مين عمل إيه. */
+function requireAction_(body, action) {
+  var domain = ACTION_DOMAIN[action];
+  if (!domain) throw new Error('إجراء من غير تصنيف صلاحية: ' + action);
+  if (body && body.pin) {
+    requirePin_(body.pin);
+    setAuditActor_({ id: 'owner', name: 'المالك', role: 'hr_admin' });
+    return { owner: true, role: 'hr_admin', user: { id: 'owner', name: 'المالك' } };
+  }
+  var ctx = parseToken_(body && body.token || '');
+  if (!ctx) throw new Error('الجلسة انتهت. سجّل دخول تاني.');
+  var allowed = ROLE_DOMAINS[ctx.role] || [];
+  var extra = ROLE_EXTRA_ACTIONS[ctx.role] || [];
+  if (allowed.indexOf('*') < 0 && allowed.indexOf(domain) < 0 && extra.indexOf(action) < 0) {
+    throw new Error('مالكش صلاحية للعملية دي (' + (ROLE_LABEL_AR[ctx.role] || ctx.role) + ' — ' + domain + ').');
+  }
+  setAuditActor_({ id: ctx.user.id, name: ctx.user.name || ctx.user.email || '', role: ctx.role });
   return ctx;
 }
 
