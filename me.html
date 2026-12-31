@@ -335,12 +335,67 @@
       }).join("") : '<div class="me-empty">مفيش إجازات مسجلة.</div>') + "</div>";
   }
 
+  function monthLabel2(m) {
+    var names = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    var p = String(m || "").split("-");
+    return p.length === 2 ? names[Number(p[1]) - 1] + " " + p[0] : m;
+  }
+  function shiftMonth(m, delta) {
+    var p = String(m || new Date().toISOString().slice(0, 7)).split("-");
+    var y = Number(p[0]), mo = Number(p[1]) + delta;
+    if (mo < 1) { mo = 12; y--; }
+    if (mo > 12) { mo = 1; y++; }
+    return y + "-" + (mo < 10 ? "0" : "") + mo;
+  }
+  function loadAttendance(month) {
+    var s = session();
+    if (!s || !s.token) return;
+    S.attMonth = month;
+    api({ action: "myAttendance", token: s.token, month: month }).then(function (r) {
+      if (r && r.ok) { S.att = r; render(); }
+      else { S.att = { ok: false, error: (r && r.error) || "تعذّر تحميل الحضور" }; render(); }
+    }).catch(function (e) { S.att = { ok: false, error: e.message || "تعذّر تحميل الحضور" }; render(); });
+  }
+
+  var ATT_LABEL = { present: "حاضر", late: "متأخر", absent: "غائب", leave: "إجازة", holiday: "عطلة", remote: "عن بعد", permission: "إذن", mission: "مأمورية" };
+  var DAY_NAMES = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
   function viewAttendance(d) {
-    var list = (d.attendance || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-    return '<div class="me-card"><h2>حضوري هذا الشهر</h2>' +
-      (list.length ? list.map(function (r) {
-        return '<div class="me-row"><span>' + esc(fmtDate(r.date)) + "</span>" + badge(ATT_STATUS[r.status] || r.status, r.status === "absent" ? "bad" : r.status === "late" ? "warn" : "ok") + "</div>";
-      }).join("") : '<div class="me-empty">مفيش سجلات حضور للشهر ده.</div>') + "</div>";
+    var att = S.att;
+    var month = S.attMonth || (att && att.month) || String((d && d.month) || new Date().toISOString().slice(0, 7));
+    var head = '<div class="me-row" style="justify-content:space-between;align-items:center">' +
+      '<button class="btn small" type="button" data-att-nav="prev">الشهر السابق</button>' +
+      "<b>" + esc(monthLabel2(month)) + "</b>" +
+      '<button class="btn small" type="button" data-att-nav="next">الشهر الجاي</button></div>';
+    if (!att || att.month !== month) {
+      return '<div class="me-card"><h2>حضوري</h2>' + head + '<div class="me-empty">جاري التحميل…</div></div>';
+    }
+    if (!att.ok) {
+      return '<div class="me-card"><h2>حضوري</h2>' + head +
+        '<div class="me-empty">' + esc(att.error || "تعذّر تحميل الحضور") + "</div></div>";
+    }
+    var c = att.counts || {};
+    var summary = '<div class="me-row" style="flex-wrap:wrap;gap:6px">' +
+      badge("حضور " + (c.present || 0), "ok") + badge("تأخير " + (c.late || 0), (c.late ? "warn" : "ok")) +
+      badge("غياب " + (c.absent || 0), (c.absent ? "bad" : "ok")) + badge("إجازة " + (c.leave || 0), "ok") + "</div>";
+    var shiftLine = att.shift
+      ? '<div class="small muted">ورديتك: ' + esc(att.shift.name || "") + " " + esc(att.shift.startTime || "") + "–" + esc(att.shift.endTime || "") +
+        (att.shift.graceMinutes ? " · سماح " + att.shift.graceMinutes + " دقيقة" : "") + "</div>"
+      : '<div class="small muted">مفيش وردية مربوطة بملفك — كلّم HR.</div>';
+    var rows = (att.rows || []).map(function (r) {
+      var dow = new Date(String(r.date) + "T00:00:00Z").getUTCDay();
+      var punches = (r.checkIn || r.checkOut)
+        ? "دخول " + esc(r.checkIn || "—") + " · خروج " + esc(r.checkOut || "—")
+        : "مفيش بصمات";
+      var late = r.minutesLate ? " · متأخر " + r.minutesLate + " د" : "";
+      return '<div class="me-row"><div><b>' + esc(fmtDate(r.date)) + "</b> " +
+        '<span class="small muted">' + esc(DAY_NAMES[dow] || "") + "</span>" +
+        '<div class="small muted">' + punches + late + "</div></div>" +
+        badge(ATT_LABEL[r.status] || r.status || "—", r.status === "absent" ? "bad" : r.status === "late" ? "warn" : "ok") + "</div>";
+    }).join("");
+    return '<div class="me-card"><h2>حضوري — ' + esc(monthLabel2(month)) + "</h2>" + head + shiftLine + summary +
+      (rows || '<div class="me-empty">مفيش سجلات حضور للشهر ده.</div>') +
+      '<p class="small muted" style="margin-top:10px">البصمة الناقصة أو الغلط بتتصحح من HR — كلّم موارد بشرية لو فيه يوم مش مطابق.</p></div>';
   }
 
   function viewPayslips(d) {
@@ -428,6 +483,14 @@
     var map = { home: viewHome, new: viewNew, requests: viewRequests, leaves: viewLeaves, attendance: viewAttendance,
       payslips: viewPayslips, docs: viewDocs, reviews: viewReviews, profile: viewProfile };
     $("view").innerHTML = (map[S.tab] || viewHome)(d);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-att-nav]"), function (b) {
+      b.addEventListener("click", function () {
+        loadAttendance(shiftMonth(S.attMonth || new Date().toISOString().slice(0, 7), b.getAttribute("data-att-nav") === "next" ? 1 : -1));
+      });
+    });
+    if (S.tab === "attendance" && (!S.att || S.att.month !== S.attMonth)) {
+      loadAttendance(S.attMonth || new Date().toISOString().slice(0, 7));
+    }
     Array.prototype.forEach.call(document.querySelectorAll("[data-service]"), function (b) {
       b.addEventListener("click", function () {
         var code = b.getAttribute("data-service");

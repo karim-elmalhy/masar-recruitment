@@ -255,6 +255,7 @@ function doPost(e) {
       case 'saveOnboardingTask': return json_(saveOnboardingTask_(requireAction_(body, 'saveOnboardingTask'), body.task || {}));
       case 'onboardingData':  return json_(onboardingData_(requireAction_(body, 'onboardingData')));
       /* ===== v10: الخدمة الذاتية والشجرة التنظيمية ===== */
+      case 'myAttendance':   return json_(myAttendance_(body.token || '', body.month || ''));
       case 'mySpace':         return json_(mySpace_(body.token || ''));
       case 'orgTree':         return json_(orgTree_(body));
       case 'saveRequest':     requireAction_(body, 'saveRequest'); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
@@ -845,6 +846,41 @@ function onboardingData_(ctx) {
 
 /* ---------- v10: الخدمة الذاتية ----------
    كل حاجة هنا بتاعة صاحب التوكن بس — مفيش أي employeeId من الطلب. */
+/* حضور الموظف نفسه — بيتقفل على employeeId من الجلسة، مش من الطلب */
+function myAttendance_(token, month) {
+  var ctx = requireUser_(token, ['employee', 'manager', 'hr_admin']);
+  var empId = String((ctx.user && ctx.user.employeeId) || '');
+  if (!empId) throw new Error('حسابك مش مربوط بملف موظف. كلّم HR.');
+  var emp = findEmp_(empId);
+  if (!emp) throw new Error('ملف الموظف مش موجود');
+  var m = String(month || new Date().toISOString().slice(0, 7)).slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(m)) throw new Error('الشهر مطلوب بصيغة YYYY-MM');
+  var shift = readAll_('Shifts').filter(function (sh) { return String(sh.id) === String(emp.shiftId); })[0] || null;
+  var rows = readAll_('Attendance')
+    .filter(function (r) { return String(r.employeeId) === empId && String(r.date).slice(0, 7) === m; })
+    .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })
+    .map(function (r) {
+      return {
+        date: String(r.date).slice(0, 10), status: r.status || '',
+        checkIn: r.checkIn || '', checkOut: r.checkOut || '',
+        minutesLate: numOr0_(r.minutesLate), note: r.note || ''
+      };
+    });
+  var counts = { present: 0, late: 0, absent: 0, leave: 0, other: 0 };
+  rows.forEach(function (r) {
+    if (r.status === 'present') counts.present++;
+    else if (r.status === 'late') counts.late++;
+    else if (r.status === 'absent') counts.absent++;
+    else if (r.status === 'leave') counts.leave++;
+    else counts.other++;
+  });
+  return {
+    ok: true, month: m, employeeName: emp.name,
+    shift: shift ? { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMinutes: numOr0_(shift.graceMinutes) } : null,
+    rows: rows, counts: counts
+  };
+}
+
 function mySpace_(token) {
   var ctx = requireUser_(token, ['employee', 'manager', 'hr_admin']);
   var empId = String((ctx.user && ctx.user.employeeId) || '');
