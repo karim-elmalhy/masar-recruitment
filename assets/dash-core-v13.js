@@ -270,6 +270,8 @@
   }
   function demoHrSave(d) { try { localStorage.setItem(DEMO_HR_KEY, JSON.stringify(d)); } catch (e) {} }
 
+  function mergeDemo(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = a[k]; }); Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); return o; }
+
   function demoHr() {
     var now = new Date();
     var y = now.getFullYear(), mo = now.getMonth();
@@ -747,6 +749,25 @@
             .concat([{ key: "company.logoUrl", value: du, label: "اللوجو" }]);
           demoHrSave(hl2);
           resolve({ ok: true, url: du });
+          return;
+        }
+        if (p.action === "saveAttendance") {
+          var ha = demoHrLoad();
+          var rec = p.record || {};
+          if (!rec.employeeId) { resolve({ ok: false, error: "الموظف مطلوب" }); return; }
+          if (!rec.date) { resolve({ ok: false, error: "التاريخ مطلوب" }); return; }
+          ha.attendance = ha.attendance || [];
+          var hitA = null;
+          ha.attendance = ha.attendance.map(function (x) {
+            if (String(x.employeeId) === String(rec.employeeId) && String(x.date).slice(0, 10) === String(rec.date).slice(0, 10)) { hitA = x; return mergeDemo(x, rec); }
+            return x;
+          });
+          if (!hitA) {
+            rec.id = "att_" + Date.now().toString(36) + Math.floor(Math.random() * 1000);
+            ha.attendance.push(rec);
+          }
+          demoHrSave(ha);
+          resolve({ ok: true, record: rec });
           return;
         }
         if (p.action === "saveLeave") {

@@ -607,13 +607,6 @@
           "<div><h2>" + esc(e.name) + "</h2><div class=\"meta\">" +
             [e.jobTitle, deptName(e.department), e.code].filter(Boolean).map(esc).join(" · ") + "</div></div>" +
           '<span class="badge ' + (e.status === "active" ? "ok" : "warn") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span>" +
-          '<div class="file-actions" style="flex-wrap:wrap">' +
-            '<button class="btn small" type="button" data-act="emp-goto" data-id="attendance" data-emp="' + esc(e.id) + '">الحضور</button>' +
-            '<button class="btn small" type="button" data-act="emp-goto" data-id="payslips" data-emp="' + esc(e.id) + '">الرواتب</button>' +
-            '<button class="btn small" type="button" data-act="emp-goto" data-id="documents" data-emp="' + esc(e.id) + '">المستندات</button>' +
-            '<button class="btn small" type="button" data-act="emp-goto" data-id="requests" data-emp="' + esc(e.id) + '">الطلبات</button>' +
-            '<button class="btn small" type="button" data-act="emp-goto" data-id="leave_requests" data-emp="' + esc(e.id) + '">الإجازات</button>' +
-          "</div>" +
           '<div class="file-actions">' +
             '<button class="btn small" data-act="print-emp-file" data-id="' + esc(e.id) + '">طباعة الملف</button>' +
             '<button class="btn small" data-act="forms-for-emp" data-emp="' + esc(e.id) + '">نموذج</button>' +
