@@ -14,7 +14,8 @@
     var v = (S.hr || {})[k];
     return Object.prototype.toString.call(v) === "[object Array]" ? v : [];
   }
-  function dt(v) { var s = String(v || "").slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : (s || "—"); }
+  /* تاريخ بصيغة عربية واحدة مع البوابة: 31 ديسمبر 2026 */
+  function dt(v) { return v ? D.fmtDate(v) : "—"; }
 
   function pending() {
     var out = [];
@@ -28,12 +29,25 @@
       out.push({ kind: "mission", id: m.id, who: m.employeeName || empName(m.employeeId), what: "مأمورية " + (m.destination || "") + " · " + dt(m.fromDate), detail: m.purpose || "", type: "مأمورية" });
     });
     arr("requests").filter(function (r) { return String(r.status) === "pending"; }).forEach(function (r) {
+      var isData = String(r.type) === "data_change";
       out.push({ kind: "request", id: r.id, who: r.employeeName || empName(r.employeeId), what: r.subject || "طلب",
-        detail: r.note || "", type: String(r.type) === "data_change" ? "تعديل بيانات" : "طلب",
-        done: String(r.type) === "data_change" });
+        detail: r.note || "", type: isData ? "تعديل بيانات" : "طلب", done: isData,
+        changes: isData ? dataChanges(r) : [] });
     });
     return out;
   }
+  /* نفس مفاتيح DATA_CHANGE_FIELDS في الباك-إند */
+  var DATA_FIELDS = { phone: "الموبايل", email: "الإيميل", address: "العنوان", bankAccount: "الحساب البنكي", birthDate: "تاريخ الميلاد" };
+
+  function dataChanges(r) {
+    var asked = {};
+    try { asked = JSON.parse(r.details || "{}"); } catch (e) { asked = {}; }
+    var emp = arr("employees").filter(function (x) { return String(x.id) === String(r.employeeId); })[0] || {};
+    return Object.keys(asked).map(function (k) {
+      return { label: DATA_FIELDS[k] || k, from: String(emp[k] === undefined || emp[k] === null ? "" : emp[k]), to: String(asked[k]) };
+    });
+  }
+
   function empName(id) {
     var e = arr("employees").filter(function (x) { return String(x.id) === String(id); })[0];
     return e ? e.name : "—";
@@ -45,6 +59,13 @@
       return '<div class="card" style="margin-bottom:10px"><div class="card-head"><h2>' + esc(it.type) + ' — ' + esc(it.who) + "</h2>" +
         '<span class="spacer"></span><span class="badge">' + esc(it.what) + "</span></div>" +
         (it.detail ? '<p class="small muted">' + esc(it.detail) + "</p>" : "") +
+        (it.changes && it.changes.length ? '<div class="field" style="margin-top:8px"><label>التعديل المطلوب</label>' +
+          it.changes.map(function (c) {
+            return '<div class="small" style="padding:6px 0;border-bottom:1px solid var(--line)">' +
+              "<b>" + esc(c.label) + "</b>" +
+              '<div class="muted" style="margin-top:2px">من: ' + esc(c.from || "—") + "</div>" +
+              '<div style="color:#0b5e52;font-weight:700">إلى: ' + esc(c.to || "—") + "</div></div>";
+          }).join("") + "</div>" : "") +
         '<div class="field" style="margin-top:8px"><label for="rsn_' + esc(it.id) + '">سبب القرار (اختياري)</label>' +
           '<input class="input" id="rsn_' + esc(it.id) + '" placeholder="مثال: تغطية الفريق"></div>' +
         '<div class="approval-actions">' +

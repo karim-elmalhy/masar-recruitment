@@ -1535,11 +1535,12 @@
   };
   /* ---------------- الطلبات والشكاوى ---------------- */
   var REQ_TYPE = { certificate: "شهادة راتب", advance: "سلفة", data_change: "تعديل بيانات", complaint: "شكوى", other: "أخرى" };
-  var REQ_STATUS = { open: "مفتوح", in_progress: "شغال عليه", done: "خلص", rejected: "مرفوض" };
+  /* pending: الطلبات اللي جاية من بوابة الموظف (تعديل بيانات وغيره) قبل ما HR تقرر */
+  var REQ_STATUS = { pending: "مستني قرار", open: "مفتوح", in_progress: "شغال عليه", done: "خلص", rejected: "مرفوض" };
   var REQ_PRIORITY = { low: "منخفضة", normal: "عادية", high: "مستعجلة" };
 
   VIEWS.requests = function () {
-    var filter = S.reqFilter || "open";
+    var filter = S.reqFilter || "all";
     var all = (S.hr.requests || []).slice().sort(function (a, b) {
       return String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
     });
@@ -1573,7 +1574,7 @@
       var e = empById(r.employeeId);
       return '<div class="mobile-card" data-act="open-request" data-id="' + esc(r.id) + '">' +
         '<div class="mc-top"><div class="mc-name truncate">' + esc(r.subject) + '</div><span class="spacer"></span>' +
-        '<span class="badge ' + (r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "") + '">' + esc(REQ_STATUS[r.status] || r.status) + "</span></div>" +
+        '<span class="badge ' + (r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : (r.status === "pending" || r.status === "in_progress") ? "warn" : "") + '">' + esc(REQ_STATUS[r.status] || r.status) + "</span></div>" +
         '<div class="cell-sub">' + esc(r.employeeName || (e ? e.name : "—")) + " · " + esc(REQ_TYPE[r.type] || "") + "</div>" +
         '<div class="mc-meta"><span>' + esc(REQ_PRIORITY[r.priority] || "") + "</span>" +
         (r.createdAt ? "<span>" + esc(D.fmtDate(r.createdAt)) + "</span>" : "") + "</div></div>";

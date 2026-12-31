@@ -4202,7 +4202,7 @@ function myDocuments_(token) {
 var LETTER_TEMPLATE_DEFAULTS = [
   { code: 'salary_cert', name: 'تعريف بالراتب', audience: 'external', language: 'ar',
     subject: 'خطاب تعريف بالراتب',
-    body: 'إلى من يهمه الأمر،\n\nنشهد بأن السيد/السيدة {{name}}، الحاصل/ة على الرقم القومي {{nationalId}}، يعمل/تعمل لدينا بوظيفة {{jobTitle}} بإدارة {{department}} منذ {{hireDate}}.\n\nويتقاضى/تتقاضى راتبًا أساسيًا شهريًا قدره {{basicSalary}} جنيهًا مصريًا، مضافًا إليه البدلات المقررة.\n\nأُعطي هذا الخطاب بناءً على طلبه/طلبها دون أدنى مسؤولية على الشركة تجاه أي جهة أخرى.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}',
+    body: 'إلى من يهمه الأمر،\n\nنشهد بأن السيد/السيدة {{name}}، الحاصل/ة على الرقم القومي {{nationalId}}، يعمل/تعمل لدينا بوظيفة {{jobTitle}} بإدارة {{department}} منذ {{hireDate}}.\n\nويتقاضى/تتقاضى راتبًا شهريًا إجماليًا قدره {{totalSalary}} جنيهًا مصريًا، موزعًا كالتالي:\nالراتب الأساسي: {{basicSalary}} جنيهًا مصريًا.\nالبدلات: {{allowances}} جنيهًا مصريًا.\n\nأُعطي هذا الخطاب بناءً على طلبه/طلبها دون أدنى مسؤولية على الشركة تجاه أي جهة أخرى.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}',
     note: 'يُصدَر للبنوك والسفارات.' },
   { code: 'experience', name: 'شهادة خبرة', audience: 'external', language: 'ar',
     subject: 'شهادة خبرة',
@@ -4283,6 +4283,7 @@ function letterVars_(emp, extra) {
     name: emp.name || '', jobTitle: emp.jobTitle || '', department: dept ? dept.name : '',
     nationalId: emp.nationalId || '', insuranceNo: emp.insuranceNo || '',
     basicSalary: String(numOr0_(emp.basicSalary)), allowances: String(numOr0_(emp.allowances)),
+    totalSalary: String(numOr0_(emp.basicSalary) + numOr0_(emp.allowances)),
     hireDate: String(emp.hireDate || '').slice(0, 10), contractType: emp.contractType || '',
     contractEnd: String(emp.contractEnd || '').slice(0, 10), today: today,
     companyName: 'الشركة', serial: ''
@@ -4319,7 +4320,26 @@ function issueLetter_(input) {
   return rec;
 }
 
+/* ترقية القوالب القديمة: خطاب التعريف بالراتب لازم يذكر الراتب — بنستبدل النص
+   الافتراضي القديم بس، ومش بنلمس أي قالب عدّله HR بنفسه. */
+var LETTER_LEGACY_SALARY_CERT = 'إلى من يهمه الأمر،\n\nنشهد بأن السيد/السيدة {{name}}، الحاصل/ة على الرقم القومي {{nationalId}}، يعمل/تعمل لدينا بوظيفة {{jobTitle}} بإدارة {{department}} منذ {{hireDate}}.\n\nويتقاضى/تتقاضى راتبًا أساسيًا شهريًا قدره {{basicSalary}} جنيهًا مصريًا، مضافًا إليه البدلات المقررة.\n\nأُعطي هذا الخطاب بناءً على طلبه/طلبها دون أدنى مسؤولية على الشركة تجاه أي جهة أخرى.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}';
+
+function upgradeLetterTemplates_() {
+  try {
+    var want = LETTER_TEMPLATE_DEFAULTS.filter(function (t) { return t.code === 'salary_cert'; })[0];
+    var rows = readAll_('LetterTemplates').filter(function (t) { return String(t.code) === 'salary_cert'; });
+    rows.forEach(function (t) {
+      if (String(t.body || '') !== LETTER_LEGACY_SALARY_CERT) return;
+      t.body = want.body;
+      t.updatedAt = new Date().toISOString();
+      updateRow_('LetterTemplates', t);
+      cacheClear_();
+    });
+  } catch (e) { /* الترقية مش حرجة: القالب القديم بيفضل شغال */ }
+}
+
 function lettersData_(year) {
+  upgradeLetterTemplates_();
   var y = String(year || Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy'));
   var rows = readAll_('Letters');
   return {

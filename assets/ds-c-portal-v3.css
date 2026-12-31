@@ -36,6 +36,7 @@
 .me-wrap, .tm-wrap { max-width: 1180px; margin: 0 auto; padding: 12px 14px 60px; }
 
 /* ---------- شريط التبويبات زي الكونسول ---------- */
+/* شريط تابات أفقي: بادينج على الطرفين + snap + تلاشي الحافة (assets/tabstrip-v1.js) */
 .me-tabs {
   gap: 4px;
   padding: 4px 12px;
@@ -44,7 +45,29 @@
   border-radius: 6px;
   margin-bottom: 10px;
   overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px;
+  -webkit-overflow-scrolling: touch;
 }
+.me-tabs > button { scroll-snap-align: center; scroll-margin-inline: 12px; }
+.me-tabs.fade-end { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 30px), transparent); }
+.me-tabs.fade-start { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent); }
+.me-tabs.fade-start.fade-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); }
+
+/* معاينة الخطاب: نفس ترويسة وتذييل صفحة الطباعة */
+.letter-preview { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: #fff; }
+.letter-head { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  border-bottom: 2px solid #0b5e52; padding-bottom: 8px; margin-bottom: 10px; }
+.letter-brand { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.letter-mark { width: 26px; height: 26px; border-radius: 8px; background: #0b5e52; color: #fff;
+  display: grid; place-items: center; font-weight: 800; }
+.letter-meta { font-size: 12px; color: var(--ink-2); text-align: start; line-height: 1.5; }
+.letter-body { white-space: pre-wrap; line-height: 1.9; font-size: 13px; }
+.letter-foot { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  margin-top: 16px; font-size: 12px; color: var(--ink-2); }
+.letter-sign b { color: var(--ink); }
+.letter-stamp { width: 110px; height: 56px; border: 1px dashed #9bb3ad; border-radius: 8px;
+  display: grid; place-items: center; color: var(--ink-2); font-size: var(--fs-12); }
 .me-tabs button {
   border: 0;
   background: transparent;

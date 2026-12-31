@@ -23,9 +23,6 @@
   .me-tabs { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden;
     padding: 2px 12px 8px; margin-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; max-width: 100%;
     scroll-padding-inline: 12px; }
-  .me-tabs.fade-end { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent); }
-  .me-tabs.fade-start { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
-  .me-tabs.fade-start.fade-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
   .me-tabs button { flex: none; scroll-margin-inline: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px;
     padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; min-height: 40px; }
   .me-tabs button[aria-selected="true"] { background: #0b5e52; color: #fff; border-color: #0b5e52; }
@@ -53,6 +50,7 @@
 </style>
 <link rel="stylesheet" href="assets/ds-c-v1.css">
 <script src="assets/masar-icons-v1.js" defer></script>
+<script src="assets/tabstrip-v1.js" defer></script>
 <link rel="stylesheet" href="assets/ds-c-portal-v3.css">
 <link rel="stylesheet" href="assets/ds-olive-site-v1.css">
 <link rel="stylesheet" href="assets/ds-c-restore-v2.css">
@@ -140,18 +138,7 @@
     });
     var active = $("tabs").querySelector('button[aria-selected="true"]');
     if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest", inline: "center" });
-    syncTabFade();
-    if (!S.tabFadeBound) { S.tabFadeBound = true; $("tabs").addEventListener("scroll", syncTabFade); }
-  }
-
-  /* حافة الشريط المقطوعة تبان كأنها «في كمان» مش كلمة مقطوعة */
-  function syncTabFade() {
-    var t = $("tabs");
-    if (!t) return;
-    var max = t.scrollWidth - t.clientWidth;
-    var pos = Math.abs(t.scrollLeft);
-    t.classList.toggle("fade-start", pos > 2);
-    t.classList.toggle("fade-end", max > 2 && pos < max - 2);
+    if (window.MasarTabStrip) window.MasarTabStrip.bind($("tabs"));
   }
 
   function viewHome(d) {
@@ -547,8 +534,7 @@
           (l.issuedAt ? "صدر " + esc(fmtDate(l.issuedAt)) : "") + "</div>" +
         '<div style="margin-top:6px"><button class="btn small" type="button" data-letter-toggle="' + esc(l.id) + '">' +
           (open ? "إغلاق الخطاب" : "اعرض الخطاب") + "</button></div>" +
-        (open ? '<div class="small" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px;white-space:pre-wrap;line-height:1.8">' +
-          esc(l.body || "") + "</div>" +
+        (open ? letterPreview(l) +
           '<div style="margin-top:8px"><button class="btn small" type="button" data-letter-print="' + esc(l.id) + '">طباعة / PDF</button></div>' : "") +
         "</div>";
     }).join("");
@@ -817,6 +803,21 @@
     setTimeout(function () { try { w.print(); } catch (e) {} }, 400);
   }
 
+  function brandName() { return String(CFG.companyName || "مسار – منصة التوظيف").split(/\s*[–-]\s*/)[0]; }
+
+  /* معاينة الخطاب بنفس ترويسة وتذييل صفحة الطباعة */
+  function letterPreview(l) {
+    var e = (S.data && S.data.employee) || {};
+    return '<div class="letter-preview">' +
+      '<div class="letter-head"><div class="letter-brand"><span class="letter-mark">م</span><b>' + esc(brandName()) + "</b></div>" +
+      '<div class="letter-meta">' + (l.serial ? "رقم " + esc(l.serial) + "<br>" : "") +
+      (l.issuedAt ? esc(fmtDate(l.issuedAt)) : "") + "</div></div>" +
+      '<div class="letter-body">' + esc(l.body || "") + "</div>" +
+      '<div class="letter-foot"><div class="letter-sign">التوقيع: ....................<br><b>' + esc(e.name || "") + "</b>" +
+      (e.code ? " · " + esc(e.code) : "") + '</div><div class="letter-stamp">ختم الشركة</div></div>' +
+      "</div>";
+  }
+
   function printLetter(id) {
     var l = (S.letters || []).filter(function (x) { return String(x.id) === String(id); })[0];
     var e = (S.data && S.data.employee) || {};
@@ -828,14 +829,17 @@
       ".head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:22px}" +
       ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
       ".body{white-space:pre-wrap;font-size:14px}" +
-      ".foot{margin-top:28px;border-top:1px solid #dbe7e4;padding-top:10px;font-size:12px;color:#6b7c79;display:flex;justify-content:space-between}" +
+      ".sign{display:flex;justify-content:space-between;align-items:flex-start;margin-top:34px;font-size:13px}" +
+      ".stamp{width:150px;height:70px;border:1px dashed #9bb3ad;border-radius:8px;display:grid;place-items:center;color:#6b7c79;font-size:12px}" +
+      ".foot{margin-top:22px;border-top:1px solid #dbe7e4;padding-top:10px;font-size:12px;color:#6b7c79;display:flex;justify-content:space-between}" +
       "</style></head><body>" +
       "<div class='head'><div style='display:flex;gap:10px;align-items:center'><div class='mark'>م</div><b>" + esc(brand) + "</b></div>" +
       "<div style='text-align:left;font-size:12px;color:#6b7c79'>" + (l.serial ? "رقم " + esc(l.serial) + "<br>" : "") +
       (l.issuedAt ? esc(fmtDate(l.issuedAt)) : "") + "</div></div>" +
       "<div class='body'>" + esc(l.body || "") + "</div>" +
-      "<div class='foot'><span>" + esc(e.name || "") + (e.code ? " · " + esc(e.code) : "") + "</span>" +
-      "<span>اتصدر من مسار</span></div></body></html>";
+      "<div class='sign'><div>التوقيع: ....................<br><b>" + esc(e.name || "") + "</b>" +
+      (e.code ? " · " + esc(e.code) : "") + "</div><div class='stamp'>ختم الشركة</div></div>" +
+      "<div class='foot'><span>اتصدر من مسار</span><span>" + (l.serial ? esc(l.serial) : "") + "</span></div></body></html>";
     var w = window.open("", "_blank");
     if (!w) return;
     w.document.open(); w.document.write(html); w.document.close();
