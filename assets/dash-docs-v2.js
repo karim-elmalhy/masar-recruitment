@@ -236,17 +236,7 @@
 
   /* ---------------- القائمة ---------------- */
   (function registerNav() {
-    var NAV = D.NAV;
-    if (!Array.isArray(NAV)) return;
-    var has = {};
-    NAV.forEach(function (n) { if (!n.group) has[n[0]] = true; });
-    var wanted = [["letters", "الخطابات", "📄"], ["expiry", "تنبيهات الانتهاء", "⏰"]];
-    var missing = wanted.filter(function (w) { return !has[w[0]]; });
-    if (!missing.length) return;
-    var at = -1;
-    for (var i = 0; i < NAV.length; i++) { if (!NAV[i].group && NAV[i][0] === "holidays") { at = i; break; } }
-    if (at < 0) { for (i = 0; i < NAV.length; i++) { if (!NAV[i].group && NAV[i][0] === "leave_policy") { at = i; break; } } }
-    NAV.splice.apply(NAV, [at + 1, 0].concat(missing));
+    if (D.addNav) D.addNav("settings", [["letters", "الخطابات"], ["expiry", "تنبيهات الانتهاء"]]);
   })();
 
   window.DocsViews = VIEWS;
