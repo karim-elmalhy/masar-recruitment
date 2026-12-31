@@ -1513,26 +1513,27 @@ function logAuthEvent_(action, identity, note) {
 function saveUser_(u) {
   if (!u.name) throw new Error('اسم المستخدم مطلوب');
   if (ROLES.indexOf(u.role) < 0) throw new Error('دور غير صحيح');
+  /* كلمة السر بتتحول لـhash قبل أي حذف — الكود القديم كان بيمسح rec.password الأول
+     وبعدها بيقول «كلمة السر مطلوبة للمستخدم الجديد»، فمكانش ينفع يتعمل حساب جديد أصلًا. */
+  var rawPass = u.password ? String(u.password) : '';
   var rec = merge_({}, u);
+  delete rec.password;
   rec.updatedAt = new Date().toISOString();
-  if (rec.password) {
-    rec.salt = rec.salt || Utilities.getUuid();
-    rec.passHash = hashPass_(rec.password, rec.salt);
-    delete rec.password;
-  }
   if (rec.id) {
     var cur = findRow_('Users', rec.id);
     if (!cur) throw new Error('المستخدم غير موجود');
     rec = merge_(cur, rec);
-    if (u.password) { rec.salt = rec.salt || Utilities.getUuid(); rec.passHash = hashPass_(u.password, rec.salt); }
+    if (rawPass) {
+      rec.salt = rec.salt || Utilities.getUuid();
+      rec.passHash = hashPass_(rawPass, rec.salt);
+    }
     updateRow_('Users', rec);
   } else {
     if (!rec.email && !rec.phone) throw new Error('لازم بريد أو موبايل للدخول');
-    if (!rec.password) throw new Error('كلمة السر مطلوبة للمستخدم الجديد');
+    if (!rawPass) throw new Error('كلمة السر مطلوبة للمستخدم الجديد');
     rec.id = uid_();
     rec.salt = Utilities.getUuid();
-    rec.passHash = hashPass_(rec.password, rec.salt);
-    delete rec.password;
+    rec.passHash = hashPass_(rawPass, rec.salt);
     rec.active = true;
     rec.createdAt = rec.updatedAt;
     appendRow_('Users', rec);

@@ -77,7 +77,7 @@ function load(env) {
     ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
     ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
-    ' classifyAttendanceRows_: classifyAttendanceRows_, importAttendance_: importAttendance_, teamIds_: teamIds_,' +
+    ' classifyAttendanceRows_: classifyAttendanceRows_, importAttendance_: importAttendance_, saveUser_: saveUser_, publicUser_: publicUser_, teamIds_: teamIds_,' +
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
     ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
     ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
@@ -244,6 +244,19 @@ function load(env) {
 })();
 
 
+/* ---- حسابات الدخول: لازم ينفع يتعمل حساب جديد بكلمة سر ---- */
+(function testCreateUser() {
+  console.log('\n[+] إنشاء حساب دخول');
+  var T = load(makeEnv());
+  var u = T.saveUser_({ name: 'حساب تجربة', role: 'recruiter', email: 'trial@example.com', password: 'Trial#2026x' });
+  ok('الحساب اتعمل وبيرجّع بيانات عامة', !!u && !!u.id && u.email === 'trial@example.com');
+  ok('مفيش hash ولا salt في الرد', u && u.passHash === undefined && u.salt === undefined);
+  ok('الحساب نشط افتراضيًا', u && u.active === true);
+  var threw = '';
+  try { T.saveUser_({ name: 'حساب تاني', role: 'employee', email: 'two@example.com' }); }
+  catch (e) { threw = String(e && e.message || e); }
+  ok('حساب جديد من غير كلمة سر بيترفض', /كلمة السر/.test(threw), threw || 'مفيش خطأ');
+})();
 /* ---- بنود المرتب ---- */
 (function testSalaryItems() {
   console.log('\n[+] بنود المرتب');
