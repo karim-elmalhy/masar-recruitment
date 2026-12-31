@@ -943,7 +943,7 @@
     return "self_service";
   }
   function loginUser(identity, password) {
-    var btn = $("userBtn");
+    var btn = $("userLoginBtn");
     btn.disabled = true; btn.textContent = "بيتم الدخول…";
     api({ action: "login", identity: identity, password: password }).then(function (res) {
       S.token = res.token; S.user = res.user || null; S.role = (res.user && res.user.role) || "employee";
