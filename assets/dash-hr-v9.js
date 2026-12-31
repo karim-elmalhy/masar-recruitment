@@ -1910,6 +1910,39 @@
   };
 
   /* ---------------- employee modal ---------------- */
+  /* كود الموظف المقترح: نفس بادئة الأكواد الموجودة وأعلى رقم + 1 (مش عدد الصفوف) */
+  function nextEmpCode() {
+    var list = (S.hr.employees || []).map(function (x) { return String(x.code || "").trim(); }).filter(Boolean);
+    if (!list.length) return "MSR-001";
+    var prefix = "MSR-", best = 0, width = 3;
+    var counts = {};
+    list.forEach(function (c) {
+      var m = c.match(/^(.*?)(\d+)$/);
+      if (!m) return;
+      counts[m[1]] = (counts[m[1]] || 0) + 1;
+    });
+    Object.keys(counts).forEach(function (k) { if (counts[k] > (counts[prefix] || 0)) prefix = k; });
+    list.forEach(function (c) {
+      var m = c.match(/^(.*?)(\d+)$/);
+      if (!m || m[1] !== prefix) return;
+      width = Math.max(width, m[2].length);
+      best = Math.max(best, parseInt(m[2], 10) || 0);
+    });
+    var n = String(best + 1);
+    while (n.length < width) n = "0" + n;
+    return prefix + n;
+  }
+  /* الرقم القومي المصري: أول 7 أرقام فيها القرن وتاريخ الميلاد، والرقم 13 بيحدد النوع */
+  function natInfo(id) {
+    var v = String(id || "").replace(/\D/g, "");
+    if (v.length !== 14) return null;
+    var c = v.charAt(0), yy = parseInt(v.slice(1, 3), 10), mm = parseInt(v.slice(3, 5), 10), dd = parseInt(v.slice(5, 7), 10);
+    var year = c === "2" ? 1900 + yy : c === "3" ? 2000 + yy : null;
+    if (!year || mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    var gender = (parseInt(v.charAt(12), 10) % 2 === 1) ? "male" : "female";
+    var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    return { birthDate: year + "-" + pad(mm) + "-" + pad(dd), gender: gender };
+  }
   function employeeModal(emp) {
     var e = emp || {};
     function f(label, id, type, val) {
@@ -1921,13 +1954,13 @@
     }).join("");
     D.modal("<h2>" + (emp ? "تعديل بيانات موظف" : "موظف جديد") + "</h2>" +
       '<div class="form-summary" id="formSummary" role="alert" hidden></div>' +
-      '<div class="grid two">' + f("الاسم *", "eName", "text", e.name) + f("الرقم القومي", "eNat", "text", e.nationalId) +
-        f("الموبايل", "ePhone", "tel", e.phone) +
-        f("الإيميل", "eEmail", "email", e.email) + f("المسمى الوظيفي", "eJob", "text", e.jobTitle) +
-        '<div class="field"><label for="eDept">الإدارة</label><select class="select" id="eDept">' + deptOpts + "</select></div>" +
-        f("الدرجة", "eGrade", "text", e.grade) + f("تاريخ التعيين", "eHire", "date", (e.hireDate || "").slice(0, 10)) +
+      '<div class="grid two">' + f("الاسم *", "eName", "text", e.name) + f("كود الموظف *", "eCode", "text", e.code || nextEmpCode()) +
+        f("الرقم القومي", "eNat", "text", e.nationalId) + f("الموبايل", "ePhone", "tel", e.phone) +
+        f("الإيميل", "eEmail", "email", e.email) + f("المسمى الوظيفي *", "eJob", "text", e.jobTitle) +
+        '<div class="field"><label for="eDept">الإدارة *</label><select class="select" id="eDept">' + deptOpts + "</select></div>" +
+        f("الدرجة", "eGrade", "text", e.grade) + f("تاريخ التعيين *", "eHire", "date", (e.hireDate || "").slice(0, 10)) +
         f("نوع العقد", "eCType", "text", e.contractType) + f("نهاية العقد", "eCEnd", "date", (e.contractEnd || "").slice(0, 10)) +
-        f("الراتب الأساسي", "eSalary", "number", e.basicSalary) + f("البدلات", "eAllow", "number", e.allowances) +
+        f("الراتب الأساسي *", "eSalary", "number", e.basicSalary) + f("البدلات", "eAllow", "number", e.allowances) +
         f("رقم التأمينات", "eIns", "text", e.insuranceNo) +
         '<div class="field"><label for="eShift">الوردية</label><select class="select" id="eShift">' +
           '<option value="">— بدون —</option>' + (S.hr.shifts || []).filter(function (x) { return String(x.active) !== "0"; }).map(function (x) {
@@ -1941,9 +1974,44 @@
           Object.keys(EMP_STATUS).map(function (k) {
             return '<option value="' + k + '"' + ((e.status || "active") === k ? " selected" : "") + ">" + EMP_STATUS[k] + "</option>";
           }).join("") + "</select></div></div>" +
+      '<h3 style="margin:18px 0 8px;font-size:15px">بيانات إضافية</h3>' +
+      '<div class="grid two">' +
+        f("تاريخ الميلاد", "eBirth", "date", (e.birthDate || "").slice(0, 10)) +
+        '<div class="field"><label for="eGender">النوع</label><select class="select" id="eGender">' +
+          '<option value="">— مش محدد —</option>' +
+          '<option value="male"' + (e.gender === "male" ? " selected" : "") + ">ذكر</option>" +
+          '<option value="female"' + (e.gender === "female" ? " selected" : "") + ">أنثى</option></select></div>" +
+        f("العنوان", "eAddr", "text", e.address) +
+        '<div class="field"><label for="eMgr">المدير المباشر</label><select class="select" id="eMgr"><option value="">— بدون —</option>' +
+          (S.hr.employees || []).filter(function (x) { return String(x.id) !== String(e.id || ""); }).map(function (x) {
+            return '<option value="' + esc(x.id) + '"' + (String(e.managerId) === String(x.id) ? " selected" : "") + ">" + esc(x.name) + (x.code ? " — " + esc(x.code) : "") + "</option>";
+          }).join("") + "</select></div>" +
+        f("الحساب البنكي", "eBank", "text", e.bankAccount) +
+      "</div>" +
       '<div class="field" style="margin-top:10px"><label for="eNotes">ملاحظات</label><textarea class="textarea" id="eNotes">' + esc(e.notes || "") + "</textarea></div>" +
       '<div class="modal-foot"><button class="btn primary" data-act="save-employee"' + (emp ? ' data-id="' + esc(emp.id) + '"' : "") + ">حفظ</button>" +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+
+    /* الرقم القومي: نملأ الميلاد والنوع تلقائيًا، ولو الميلاد المكتوب مختلف بنحذّر مش بنمنع */
+    var natEl = document.getElementById("eNat");
+    var birthEl = document.getElementById("eBirth");
+    var genderEl = document.getElementById("eGender");
+    var natWarn = null;
+    function applyNat() {
+      if (natWarn) { natWarn.remove(); natWarn = null; }
+      var info = natInfo(natEl.value);
+      if (!info) return;
+      if (birthEl && !birthEl.value) birthEl.value = info.birthDate;
+      if (genderEl && !genderEl.value) genderEl.value = info.gender;
+      if (birthEl && birthEl.value && birthEl.value !== info.birthDate) {
+        natWarn = document.createElement("div");
+        natWarn.className = "hint-box";
+        natWarn.style.marginTop = "6px";
+        natWarn.textContent = "تنبيه: تاريخ الميلاد المكتوب (" + birthEl.value + ") مش مطابق للرقم القومي (" + info.birthDate + ").";
+        (natEl.closest(".field") || natEl.parentNode).appendChild(natWarn);
+      }
+    }
+    if (natEl) { natEl.addEventListener("input", applyNat); natEl.addEventListener("change", applyNat); applyNat(); }
   }
   /* ---------- تحقق الحقول: رسالة تحت الحقل + aria-invalid + تركيز على أول خطأ ---------- */
   function clearFieldErrors() {
@@ -1976,6 +2044,17 @@
     clearFieldErrors();
     var errs = [];
     if (!v("eName")) { fieldError("eName", "الاسم مطلوب"); errs.push("الاسم"); }
+    if (!v("eCode")) { fieldError("eCode", "كود الموظف مطلوب"); errs.push("الكود"); }
+    if (!v("eJob")) { fieldError("eJob", "المسمى الوظيفي مطلوب"); errs.push("المسمى"); }
+    if (!v("eDept")) { fieldError("eDept", "اختار الإدارة"); errs.push("الإدارة"); }
+    if (!v("eHire")) { fieldError("eHire", "تاريخ التعيين مطلوب"); errs.push("تاريخ التعيين"); }
+    if (!v("eSalary")) { fieldError("eSalary", "الراتب الأساسي مطلوب"); errs.push("الراتب"); }
+    /* تكرار الكود والرقم القومي: منع، مع اسم الموظف اللي عنده القيمة */
+    var others = (S.hr.employees || []).filter(function (x) { return String(x.id) !== String(id || ""); });
+    var codeHit = others.filter(function (x) { return String(x.code || "").trim().toLowerCase() === v("eCode").toLowerCase(); })[0];
+    if (codeHit) { fieldError("eCode", "الكود " + v("eCode") + " مستخدم للموظف " + codeHit.name); errs.push("الكود"); }
+    var natHit = v("eNat") ? others.filter(function (x) { return String(x.nationalId || "").trim() === v("eNat"); })[0] : null;
+    if (natHit) { fieldError("eNat", "الرقم القومي مسجل للموظف " + natHit.name); errs.push("الرقم القومي"); }
     var phone = v("ePhone");
     if (phone && !/^[0-9+\s-]{8,17}$/.test(phone)) { fieldError("ePhone", "رقم موبايل غير صحيح (8 أرقام على الأقل)"); errs.push("الموبايل"); }
     var mail = v("eEmail");
@@ -1996,8 +2075,14 @@
       if (first) first.focus();
       return;
     }
+    /* تكرار الموبايل/الإيميل: تحذير يقدر يتجاوزه */
+    var soft = [];
+    if (v("ePhone")) { var phHit = others.filter(function (x) { return String(x.phone || "").trim() === v("ePhone"); })[0]; if (phHit) soft.push("الموبايل مسجل للموظف " + phHit.name); }
+    if (v("eEmail")) { var emHit = others.filter(function (x) { return String(x.email || "").trim().toLowerCase() === v("eEmail").toLowerCase(); })[0]; if (emHit) soft.push("الإيميل مسجل للموظف " + emHit.name); }
+    if (soft.length && !window.confirm(soft.join("\n") + "\n\nتحفظ برضه؟")) return;
     var emp = {
-      name: v("eName"), nationalId: v("eNat"), phone: v("ePhone"), email: v("eEmail"), jobTitle: v("eJob"),
+      code: v("eCode"), name: v("eName"), nationalId: v("eNat"), phone: v("ePhone"), email: v("eEmail"), jobTitle: v("eJob"),
+      birthDate: v("eBirth"), gender: v("eGender"), address: v("eAddr"), managerId: v("eMgr"), bankAccount: v("eBank"),
       department: v("eDept"), grade: v("eGrade"), hireDate: v("eHire"), contractType: v("eCType"),
       contractEnd: v("eCEnd"), basicSalary: v("eSalary"), allowances: v("eAllow"),
       insuranceNo: v("eIns"), status: v("eStatus"), notes: v("eNotes"),

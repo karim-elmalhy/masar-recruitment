@@ -158,7 +158,11 @@ function doPost(e) {
       case 'deleteCandidate': requireAction_(body, 'deleteCandidate'); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
       /* ===== نظام HR ===== */
       case 'hrData':          return json_(hrData_(requireAction_(body, 'hrData')));
-      case 'saveEmployee':    requireAction_(body, 'saveEmployee'); return json_({ ok: true, employee: saveEmployee_(body.employee || {}) });
+      case 'saveEmployee': {
+        requireAction_(body, 'saveEmployee');
+        var seRes = saveEmployee_(body.employee || {});
+        return json_({ ok: true, employee: seRes.employee, warnings: seRes.warnings || [] });
+      }
       /* حذف ناعم: بنأرشف بدل ما نمسح السطر — البيانات تفضل والرجوع ممكن */
       case 'deleteEmployee':  requireAction_(body, 'deleteEmployee'); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
       case 'archiveEmployee': requireAction_(body, 'archiveEmployee'); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
@@ -1305,9 +1309,35 @@ function saveEmployee_(employee) {
   if (rec.basicSalary !== '' && numOr0_(rec.basicSalary) < 0) throw new Error('الراتب لا يمكن أن يكون سالبًا');
   if (!rec.status) rec.status = 'active';
   if (['active', 'on_leave', 'ended'].indexOf(rec.status) < 0) throw new Error('حالة موظف غير صحيحة');
+  var allEmp = readAll_('Employees');
+  var selfId = String(rec.id || '');
+  function other(fn) {
+    return allEmp.filter(function (x) { return String(x.id) !== selfId && fn(x); })[0];
+  }
+  /* الكود: مطلوب وفريد — الكود القديم كان EMP-<عدد الصفوف> وكان بيتصادم مع MSR-### */
+  var code = String(rec.code || '').trim();
+  if (!code && selfId) code = String((findRow_('Employees', selfId) || {}).code || '');
+  if (!code) throw new Error('كود الموظف مطلوب');
+  rec.code = code;
+  var codeClash = other(function (x) { return String(x.code || '').trim().toLowerCase() === code.toLowerCase(); });
+  if (codeClash) throw new Error('الكود ' + code + ' مستخدم بالفعل للموظف ' + codeClash.name);
+  /* الرقم القومي فريد */
+  if (String(rec.nationalId || '').trim()) {
+    var natClash = other(function (x) { return String(x.nationalId || '').trim() === String(rec.nationalId).trim(); });
+    if (natClash) throw new Error('الرقم القومي مسجل بالفعل للموظف ' + natClash.name);
+  }
+  /* الموبايل والإيميل: تحذير مش منع */
+  var warns = [];
+  if (String(rec.phone || '').trim()) {
+    var ph = other(function (x) { return String(x.phone || '').trim() === String(rec.phone).trim(); });
+    if (ph) warns.push('الموبايل ده مسجل للموظف ' + ph.name);
+  }
+  if (String(rec.email || '').trim()) {
+    var em = other(function (x) { return String(x.email || '').trim().toLowerCase() === String(rec.email).trim().toLowerCase(); });
+    if (em) warns.push('الإيميل ده مسجل للموظف ' + em.name);
+  }
   if (!rec.id) {
     rec.id = uid_();
-    rec.code = rec.code || ('EMP-' + String(readAll_('Employees').length + 1).padStart(3, '0'));
     rec.createdAt = new Date().toISOString();
     rec.updatedAt = rec.createdAt;
     appendRow_('Employees', rec);
@@ -1318,7 +1348,7 @@ function saveEmployee_(employee) {
     rec.updatedAt = new Date().toISOString();
     updateRow_('Employees', rec);
   }
-  return rec;
+  return { employee: rec, warnings: warns };
 }
 
 function saveDepartment_(dept) {

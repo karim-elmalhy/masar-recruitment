@@ -418,6 +418,17 @@
           var hr = demoHrLoad();
           var emp = p.employee || {};
           if (!emp.name) { resolve({ ok: false, error: "اسم الموظف مطلوب." }); return; }
+          if (!String(emp.code || "").trim()) { resolve({ ok: false, error: "كود الموظف مطلوب." }); return; }
+          var othersE = (hr.employees || []).filter(function (x) { return String(x.id) !== String(emp.id || ""); });
+          var codeDup = othersE.filter(function (x) { return String(x.code || "").trim().toLowerCase() === String(emp.code).trim().toLowerCase(); })[0];
+          if (codeDup) { resolve({ ok: false, error: "الكود " + emp.code + " مستخدم بالفعل للموظف " + codeDup.name }); return; }
+          var natDup = emp.nationalId ? othersE.filter(function (x) { return String(x.nationalId || "").trim() === String(emp.nationalId).trim(); })[0] : null;
+          if (natDup) { resolve({ ok: false, error: "الرقم القومي مسجل بالفعل للموظف " + natDup.name }); return; }
+          var softWarn = [];
+          var phDup = emp.phone ? othersE.filter(function (x) { return String(x.phone || "").trim() === String(emp.phone).trim(); })[0] : null;
+          if (phDup) softWarn.push("الموبايل ده مسجل للموظف " + phDup.name);
+          var emDup = emp.email ? othersE.filter(function (x) { return String(x.email || "").trim().toLowerCase() === String(emp.email).trim().toLowerCase(); })[0] : null;
+          if (emDup) softWarn.push("الإيميل ده مسجل للموظف " + emDup.name);
           if (emp.id) {
             var found = false;
             hr.employees = (hr.employees || []).map(function (x) { if (x.id === emp.id) { found = true; emp.updatedAt = nowISO(); return emp; } return x; });
@@ -429,7 +440,7 @@
             hr.employees = (hr.employees || []).concat([emp]);
           }
           demoHrSave(hr);
-          resolve({ ok: true, employee: emp });
+          resolve({ ok: true, employee: emp, warnings: softWarn });
           return;
         }
         if (p.action === "savePenalty") {
@@ -957,14 +968,29 @@
     toast._t = setTimeout(function () { t.hidden = true; }, 4200);
   }
 
+  var modalScrollY = 0;
+  function lockScroll() {
+    modalScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.style.top = -modalScrollY + "px";
+    document.body.classList.add("modal-open");
+  }
+  function unlockScroll() {
+    if (!document.body.classList.contains("modal-open")) return;
+    document.body.classList.remove("modal-open");
+    document.body.style.top = "";
+    window.scrollTo(0, modalScrollY);
+  }
   function modal(html) {
     var host = $("modalHost");
     host.innerHTML = '<div class="modal-back" data-close="1"><div class="modal" role="dialog" aria-modal="true">' + html + "</div></div>";
     host.querySelector(".modal-back").addEventListener("click", function (e) {
       if (e.target.getAttribute("data-close")) closeModal();
     });
+    lockScroll();
+    var box = host.querySelector(".modal");
+    if (box) box.scrollTop = 0;
   }
-  function closeModal() { $("modalHost").innerHTML = ""; }
+  function closeModal() { $("modalHost").innerHTML = ""; unlockScroll(); }
 
   var VIEWS = {};
   /* ============================================================
