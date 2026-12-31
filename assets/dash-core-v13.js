@@ -1042,7 +1042,8 @@
     n = Number(n) || 0;
     var f = PLURAL_FORMS[noun];
     if (!f) return n + " " + noun;
-    var i = n === 1 ? 0 : n === 2 ? 1 : (n >= 3 && n <= 10 ? 2 : 3);
+    if (n === 2) return f[1];   /* المثنى بيلغي الرقم: «موظفان» مش «2 موظفان» */
+    var i = n === 1 ? 0 : (n >= 3 && n <= 10 ? 2 : 3);
     return n + " " + f[i];
   }
 

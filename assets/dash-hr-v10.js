@@ -66,12 +66,26 @@
             '<button class="btn small" data-act="form-for" data-id="grievance|' + esc(g.id) + '|' + esc(g.employeeId) + '">نموذج</button></td></tr>';
         }).join("") + "</tbody></table></div>"
       : '<p class="small muted">مفيش تظلمات مسجّلة. سجّل تظلم من الزرار فوق.</p>';
+    var openCount = rows.filter(function (g) { return String(g.status) === "open" || String(g.status) === "under_review"; }).length;
+    var gcards = rows.map(function (g) {
+      var e = empById(g.employeeId);
+      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(g.subject || "—") + '</div><span class="spacer"></span>' +
+        '<span class="badge ' + (g.status === "accepted" ? "ok" : "") + '">' + esc(G_STATUS[g.status] || g.status || "—") + "</span></div>" +
+        '<div class="cell-sub">' + esc(g.employeeName || (e && e.name) || "—") + " · " + esc(String(g.createdAt || "").slice(0, 10)) + "</div>" +
+        (g.decision ? '<div class="mc-meta"><span>القرار: ' + esc(g.decision) + "</span></div>" : "") +
+        '<div class="approval-actions">' +
+          '<button class="btn small" data-act="grievance-edit" data-id="' + esc(g.id) + '">تعديل</button>' +
+          '<button class="btn small primary" data-act="grievance-decide" data-id="' + esc(g.id) + '">قرار</button>' +
+        "</div></div>";
+    }).join("");
     return {
-      title: "التظلمات", crumb: "علاقات العاملين",
-      html: '<div class="page-head"><div><h1>التظلمات</h1>' +
+      title: "التظلمات", crumb: "سجل التظلمات والقرارات",
+      html: '<div class="page-head"><div>' +
         '<p class="small muted">الموظف بيقدّم تظلمه من بوابته، وHR بيقرر هنا. القرار بيتسجل باسم اللي قرر.</p></div>' +
         '<div class="file-actions"><button class="btn primary" data-act="grievance-edit">تسجيل تظلم</button></div></div>' +
-        '<div class="card">' + body + "</div>"
+        (rows.length ? '<p class="approval-count">' + D.pl(rows.length, "تظلم") + (openCount ? " · " + openCount + " مستني قرار" : "") + "</p>" : "") +
+        (rows.length ? '<div class="mobile-cards">' + gcards + "</div>" : "") +
+        '<div class="card desk-only" style="margin-top:12px">' + body + "</div>"
     };
   };
   A["grievance-edit"] = function (id) {

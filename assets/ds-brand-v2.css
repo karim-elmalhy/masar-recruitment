@@ -118,3 +118,13 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
 .approval-actions { display: flex; gap: 8px; margin-top: 12px; }
 .approval-actions .btn { flex: 1 1 50%; width: 50%; min-height: 44px; font-size: 14.5px; }
 .approval-count { font-weight: 700; }
+
+/* على الموبايل: أي زرار إجراء في قائمة لازم 44px على الأقل */
+@media (max-width: 600px) {
+  .btn.small, .btn.sm { min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
+  .file-actions .btn, .modal-foot .btn { min-height: 44px; }
+  .mobile-card .approval-actions { margin-top: 10px; }
+}
+
+/* جدول الديسكتوب بيتخفي على الموبايل لما نفس القائمة بتتعرض ككروت */
+@media (max-width: 600px) { .desk-only { display: none !important; } }

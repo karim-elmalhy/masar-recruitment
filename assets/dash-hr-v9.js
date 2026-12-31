@@ -1302,9 +1302,10 @@
 
     return {
       title: "الطلبات والشكاوى",
-      crumb: counts.open ? counts.open + " مفتوح" : "",
+      crumb: "قسم الطلبات والشكاوى",
       html: hrGuard() + tabs +
-        '<div class="card"><div class="result-line"><span>' + list.length + ' طلب</span><span class="spacer"></span>' +
+        '<p class="approval-count">' + D.pl(list.length, "طلب") + " في القسم ده" + (all.length !== list.length ? " · إجمالي " + D.pl(all.length, "طلب") : "") + "</p>" +
+        '<div class="card"><div class="result-line"><span>' + esc(REQ_STATUS[filter] || "كل الطلبات") + "</span><span class=\"spacer\"></span>" +
           '<button class="btn small primary" data-act="new-request" type="button">طلب جديد</button></div></div>' +
         (list.length
           ? '<div class="table-wrap" style="margin-top:14px"><table class="data"><thead><tr>' +
