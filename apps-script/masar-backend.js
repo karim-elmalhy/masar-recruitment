@@ -326,6 +326,7 @@ function doPost(e) {
       case 'deleteLetter':    requireAction_(body, 'deleteLetter'); if (!deleteRow_('Letters', body.id)) throw new Error('الخطاب غير موجود'); cacheClear_(); return json_({ ok: true });
       case 'expiryAlerts':    requireAction_(body, 'expiryAlerts'); return json_(expiryAlerts_(body.days || 60));
       case 'myLetters':       return json_(myLetters_(body.token || ''));
+      case 'companyInfo':     requireUser_(body.token || ''); return json_(companyIdentity_());
       /* ===== المرحلة السابعة: دورات التقييم والأهداف ===== */
       case 'requestDemo':     checkDemoRate_(); return json_(requestDemo_(body.demo || {}));
       case 'cyclesData':      requireAction_(body, 'cyclesData'); return json_(cyclesData_());
@@ -4202,23 +4203,23 @@ function myDocuments_(token) {
 var LETTER_TEMPLATE_DEFAULTS = [
   { code: 'salary_cert', name: 'تعريف بالراتب', audience: 'external', language: 'ar',
     subject: 'خطاب تعريف بالراتب',
-    body: 'إلى من يهمه الأمر،\n\nنشهد بأن السيد/السيدة {{name}}، الحاصل/ة على الرقم القومي {{nationalId}}، يعمل/تعمل لدينا بوظيفة {{jobTitle}} بإدارة {{department}} منذ {{hireDate}}.\n\nويتقاضى/تتقاضى راتبًا شهريًا إجماليًا قدره {{totalSalary}} جنيهًا مصريًا، موزعًا كالتالي:\nالراتب الأساسي: {{basicSalary}} جنيهًا مصريًا.\nالبدلات: {{allowances}} جنيهًا مصريًا.\n\nأُعطي هذا الخطاب بناءً على طلبه/طلبها دون أدنى مسؤولية على الشركة تجاه أي جهة أخرى.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}',
+    body: 'إلى من يهمه الأمر،\n\nنشهد بأن السيد/السيدة {{name}}، الحاصل/ة على الرقم القومي {{nationalId}}، يعمل/تعمل لدينا بوظيفة {{jobTitle}} بإدارة {{department}} منذ {{hireDate}}.\n\nويتقاضى/تتقاضى راتبًا شهريًا إجماليًا قدره {{totalSalary}}، موزعًا كالتالي:\nالراتب الأساسي: {{basicSalary}}.\nالبدلات: {{allowances}}.\n\nأُعطي هذا الخطاب بناءً على طلبه/طلبها دون أدنى مسؤولية على الشركة تجاه أي جهة أخرى.',
     note: 'يُصدَر للبنوك والسفارات.' },
   { code: 'experience', name: 'شهادة خبرة', audience: 'external', language: 'ar',
     subject: 'شهادة خبرة',
-    body: 'إلى من يهمه الأمر،\n\nتشهد الشركة بأن السيد/السيدة {{name}} قد عمل/تعمل لدينا بوظيفة {{jobTitle}} بإدارة {{department}} في الفترة من {{hireDate}} وحتى تاريخه.\n\nوقد أظهر/ت خلال فترة عمله/عملها كفاءة والتزامًا في أداء المهام الموكلة إليه/إليها.\n\nوقد أُعطيت له/لها هذه الشهادة بناءً على طلبه/طلبها دون التزام على الشركة تجاه أي جهة.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}',
+    body: 'إلى من يهمه الأمر،\n\nتشهد الشركة بأن السيد/السيدة {{name}} قد عمل/تعمل لدينا بوظيفة {{jobTitle}} بإدارة {{department}} في الفترة من {{hireDate}} وحتى تاريخه.\n\nوقد أظهر/ت خلال فترة عمله/عملها كفاءة والتزامًا في أداء المهام الموكلة إليه/إليها.\n\nوقد أُعطيت له/لها هذه الشهادة بناءً على طلبه/طلبها دون التزام على الشركة تجاه أي جهة.',
     note: 'بتتسلم للموظف عند تركه الشركة أو لأي جهة تطلبها.' },
   { code: 'bank_transfer', name: 'خطاب تحويل بنكي', audience: 'external', language: 'ar',
     subject: 'خطاب تحويل راتب',
-    body: 'السادة/ بنك {{bankName}}،\n\nنرجو التكرم بتحويل راتب السيد/السيدة {{name}}، صاحب/ة الحساب رقم {{bankAccount}}، إلى الحساب المذكور اعتبارًا من {{today}}.\n\nالراتب الأساسي: {{basicSalary}} جنيهًا مصريًا.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}',
+    body: 'السادة/ بنك {{bankName}}،\n\nنرجو التكرم بتحويل راتب السيد/السيدة {{name}}، صاحب/ة الحساب رقم {{bankAccount}}، إلى الحساب المذكور اعتبارًا من {{today}}.\n\nالراتب الأساسي: {{basicSalary}}.',
     note: 'بيتسلّم للبنك مع صورة البطاقة.' },
   { code: 'termination', name: 'خطاب إنهاء خدمة', audience: 'employee', language: 'ar',
     subject: 'إخطار بانتهاء العلاقة التعاقدية',
-    body: 'السيد/السيدة {{name}}،\n\nنُحيطكم علمًا بأن العلاقة التعاقدية بينكم وبين الشركة ستنتهي بتاريخ {{contractEnd}}، وفقًا لبنود عقد العمل المبرم بين الطرفين.\n\nيرجى التنسيق مع إدارة الموارد البشرية لتسليم العُهدة وإنهاء الإجراءات واستلام المستحقات.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}',
+    body: 'السيد/السيدة {{name}}،\n\nنُحيطكم علمًا بأن العلاقة التعاقدية بينكم وبين الشركة ستنتهي بتاريخ {{contractEnd}}، وفقًا لبنود عقد العمل المبرم بين الطرفين.\n\nيرجى التنسيق مع إدارة الموارد البشرية لتسليم العُهدة وإنهاء الإجراءات واستلام المستحقات.',
     note: 'يُسلّم بإيصال استلام.' },
   { code: 'warning', name: 'إنذار كتابي', audience: 'employee', language: 'ar',
     subject: 'إنذار',
-    body: 'السيد/السيدة {{name}}،\n\nبالإشارة إلى ما صدر منكم بشأن {{reason}}، وبناءً على لائحة العمل الداخلية، نوجه إليكم هذا الإنذار الكتابي بمقتضى المادة {{article}}.\n\nوننبهكم إلى ضرورة الالتزام بتعليمات العمل، وإلا اتخذنا الإجراءات التأديبية الأشد.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}',
+    body: 'السيد/السيدة {{name}}،\n\nبالإشارة إلى ما صدر منكم بشأن {{reason}}، وبناءً على لائحة العمل الداخلية، نوجه إليكم هذا الإنذار الكتابي بمقتضى المادة {{article}}.\n\nوننبهكم إلى ضرورة الالتزام بتعليمات العمل، وإلا اتخذنا الإجراءات التأديبية الأشد.',
     note: 'محتاج مراجعة من محاسب/محامي على صياغة المادة القانونية.' }
 ];
 
@@ -4276,17 +4277,56 @@ function fillTemplate_(body, vars) {
   });
 }
 
+/* هوية الشركة من الإعدادات: هي اللي بتطبع في ترويسة وتذييل كل مستند.
+   مسار هو النظام، مش جهة العمل — الاسم اللي بيطلع في الخطاب هو اسم الشركة. */
+function companyIdentity_() {
+  function v(k) { return String(settingVal_(k, '') || '').trim(); }
+  return {
+    ok: true,
+    name: v('company.name'), nameEn: v('company.nameEn'), brandName: v('company.brandName'),
+    address: v('company.address'), phone: v('company.phone'),
+    commercialRegister: v('company.commercialRegister'), taxId: v('company.taxId'),
+    insuranceNo: v('company.insuranceNo'), logoUrl: v('company.logoUrl'), legalLine: v('company.legalLine')
+  };
+}
+
+/* صياغة المبلغ بالعربي الصحيح:
+   1 → جنيه مصري واحد · 2 → جنيهان مصريان · 3–10 → جنيهات مصرية · 11–99 → جنيهًا مصريًا · 100+ → جنيه مصري */
+function moneyAr_(value, unit) {
+  var n = Number(value);
+  if (!isFinite(n)) n = 0;
+  var neg = n < 0;
+  n = Math.abs(n);
+  var round = Math.round(n * 100) / 100;
+  var whole = Math.floor(round + 1e-9);
+  var frac = Math.round((round - whole) * 100);
+  var figures = round.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  var one = unit === 'usd' ? 'دولار أمريكي' : 'جنيه مصري';
+  var two = unit === 'usd' ? 'دولاران أمريكيان' : 'جنيهان مصريان';
+  var few = unit === 'usd' ? 'دولارات أمريكية' : 'جنيهات مصرية';
+  var many = unit === 'usd' ? 'دولارًا أمريكيًا' : 'جنيهًا مصريًا';
+  var phrase;
+  if (frac) phrase = figures + ' ' + one;
+  else if (whole === 1) phrase = one + ' واحد';
+  else if (whole === 2) phrase = two;
+  else if (whole >= 3 && whole <= 10) phrase = figures + ' ' + few;
+  else if (whole >= 11 && whole <= 99) phrase = figures + ' ' + many;
+  else phrase = figures + ' ' + one;
+  return (neg ? 'سالب ' : '') + phrase;
+}
+
 function letterVars_(emp, extra) {
   var dept = readAll_('Departments').filter(function (d) { return String(d.id) === String(emp.department); })[0];
   var today = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
   var vars = {
     name: emp.name || '', jobTitle: emp.jobTitle || '', department: dept ? dept.name : '',
     nationalId: emp.nationalId || '', insuranceNo: emp.insuranceNo || '',
-    basicSalary: String(numOr0_(emp.basicSalary)), allowances: String(numOr0_(emp.allowances)),
-    totalSalary: String(numOr0_(emp.basicSalary) + numOr0_(emp.allowances)),
+    /* المبالغ بتطلع بصياغتها الكاملة (رقم + وحدة) عشان القالب ما يكرّرهاش */
+    basicSalary: moneyAr_(numOr0_(emp.basicSalary)), allowances: moneyAr_(numOr0_(emp.allowances)),
+    totalSalary: moneyAr_(numOr0_(emp.basicSalary) + numOr0_(emp.allowances)),
     hireDate: String(emp.hireDate || '').slice(0, 10), contractType: emp.contractType || '',
     contractEnd: String(emp.contractEnd || '').slice(0, 10), today: today,
-    companyName: 'الشركة', serial: ''
+    companyName: companyIdentity_().name, serial: ''
   };
   Object.keys(extra || {}).forEach(function (k) { vars[k] = extra[k]; });
   return vars;
@@ -4320,17 +4360,22 @@ function issueLetter_(input) {
   return rec;
 }
 
-/* ترقية القوالب القديمة: خطاب التعريف بالراتب لازم يذكر الراتب — بنستبدل النص
-   الافتراضي القديم بس، ومش بنلمس أي قالب عدّله HR بنفسه. */
-var LETTER_LEGACY_SALARY_CERT = 'إلى من يهمه الأمر،\n\nنشهد بأن السيد/السيدة {{name}}، الحاصل/ة على الرقم القومي {{nationalId}}، يعمل/تعمل لدينا بوظيفة {{jobTitle}} بإدارة {{department}} منذ {{hireDate}}.\n\nويتقاضى/تتقاضى راتبًا أساسيًا شهريًا قدره {{basicSalary}} جنيهًا مصريًا، مضافًا إليه البدلات المقررة.\n\nأُعطي هذا الخطاب بناءً على طلبه/طلبها دون أدنى مسؤولية على الشركة تجاه أي جهة أخرى.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}';
-
+/* ترقية القوالب الافتراضية القديمة: بتشيل بلوك «الرقم/التاريخ» المكرر (الترويسة فيها
+   الاتنين) وبتحوّل صياغة المبالغ للصيغة الكاملة. بتلمس القوالب اللي لسه فيها العلامات
+   القديمة بس، ومش بتلمس أي قالب عدّله HR بنفسه. تشغيلها مرتين آمن (بعد الترقية مفيش علامة). */
 function upgradeLetterTemplates_() {
   try {
-    var want = LETTER_TEMPLATE_DEFAULTS.filter(function (t) { return t.code === 'salary_cert'; })[0];
-    var rows = readAll_('LetterTemplates').filter(function (t) { return String(t.code) === 'salary_cert'; });
-    rows.forEach(function (t) {
-      if (String(t.body || '') !== LETTER_LEGACY_SALARY_CERT) return;
-      t.body = want.body;
+    var want = {};
+    LETTER_TEMPLATE_DEFAULTS.forEach(function (t) { want[t.code] = t; });
+    readAll_('LetterTemplates').forEach(function (t) {
+      var def = want[String(t.code)];
+      if (!def) return;
+      var body = String(t.body || '');
+      var legacy = body.indexOf('الرقم: {{serial}}') >= 0 ||
+        body.indexOf('{{basicSalary}} جنيهًا مصريًا') >= 0 ||
+        body.indexOf('{{totalSalary}} جنيهًا مصريًا') >= 0;
+      if (!legacy) return;
+      t.body = def.body;
       t.updatedAt = new Date().toISOString();
       updateRow_('LetterTemplates', t);
       cacheClear_();
@@ -4395,7 +4440,8 @@ function myLetters_(token) {
   var ctx = requireUser_(token);
   if (!ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
   var rows = readAll_('Letters').filter(function (l) { return String(l.employeeId) === String(ctx.user.employeeId); });
-  return { ok: true, letters: rows };
+  /* هوية الشركة بتروح مع الخطابات عشان الترويسة والطباعة تطلع باسم جهة العمل */
+  return { ok: true, letters: rows, company: companyIdentity_() };
 }
 
 /* ==================== masar-cycles.js ==================== */

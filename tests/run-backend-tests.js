@@ -81,7 +81,9 @@ function load(env) {
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
     ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
     ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
-    ' phonePunchCheck_: phonePunchCheck_, groupSwitchAccrualDays_: groupSwitchAccrualDays_ };';
+    ' phonePunchCheck_: phonePunchCheck_, groupSwitchAccrualDays_: groupSwitchAccrualDays_,' +
+    ' moneyAr_: moneyAr_, companyIdentity_: companyIdentity_, letterVars_: letterVars_,' +
+    ' LETTER_TEMPLATE_DEFAULTS: LETTER_TEMPLATE_DEFAULTS };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -414,6 +416,38 @@ function load(env) {
   ok('كل الصيغ المقبولة عدت (' + accepted + '/' + good.length + ')', accepted === good.length);
   var inv = T.lateDeductionFor_(20, [{ id: 'z', fromMinute: 1, toMinute: 0, formula: 'nope * 2' }]);
   ok('شريحة بمعادلة غلط بتتعلم invalid مش بتختفي', inv.invalid && inv.invalid.length > 0);
+})();
+
+/* ---- صياغة المبالغ بالعربي في المستندات ---- */
+(function testMoneyAr() {
+  console.log('\n[صياغة المبالغ بالعربي]');
+  var env = makeEnv();
+  var T = load(env);
+  ok('1 → جنيه مصري واحد', T.moneyAr_(1) === 'جنيه مصري واحد', T.moneyAr_(1));
+  ok('2 → جنيهان مصريان', T.moneyAr_(2) === 'جنيهان مصريان', T.moneyAr_(2));
+  ok('3 → 3 جنيهات مصرية', T.moneyAr_(3) === '3 جنيهات مصرية', T.moneyAr_(3));
+  ok('10 → 10 جنيهات مصرية', T.moneyAr_(10) === '10 جنيهات مصرية', T.moneyAr_(10));
+  ok('11 → 11 جنيهًا مصريًا', T.moneyAr_(11) === '11 جنيهًا مصريًا', T.moneyAr_(11));
+  ok('99 → 99 جنيهًا مصريًا', T.moneyAr_(99) === '99 جنيهًا مصريًا', T.moneyAr_(99));
+  ok('100 → 100 جنيه مصري', T.moneyAr_(100) === '100 جنيه مصري', T.moneyAr_(100));
+  ok('14500 → 14,500 جنيه مصري', T.moneyAr_(14500) === '14,500 جنيه مصري', T.moneyAr_(14500));
+  ok('2500 → 2,500 جنيه مصري', T.moneyAr_(2500) === '2,500 جنيه مصري', T.moneyAr_(2500));
+  ok('1500.5 فيه كسور → صيغة المفرد', T.moneyAr_(1500.5).indexOf('جنيه مصري') > 0, T.moneyAr_(1500.5));
+  ok('سالب بيتكتب «سالب»', T.moneyAr_(-250).indexOf('سالب') === 0, T.moneyAr_(-250));
+  ok('0 → 0 جنيه مصري', T.moneyAr_(0) === '0 جنيه مصري', T.moneyAr_(0));
+})();
+
+/* ---- القوالب: مفيش تكرار للرقم/التاريخ ولا وحدة مكرّرة ---- */
+(function testLetterTemplates() {
+  console.log('\n[قوالب الخطابات]');
+  var env = makeEnv();
+  var T = load(env);
+  var dup = T.LETTER_TEMPLATE_DEFAULTS.filter(function (t) { return String(t.body).indexOf('الرقم: {{serial}}') >= 0; });
+  ok('مفيش قالب فيه بلوك الرقم/التاريخ المكرر', dup.length === 0, dup.map(function (t) { return t.code; }).join(','));
+  var doubleUnit = T.LETTER_TEMPLATE_DEFAULTS.filter(function (t) { return String(t.body).indexOf('}} جنيهًا مصريًا') >= 0; });
+  ok('مفيش وحدة مكرّرة بعد متغير المبلغ', doubleUnit.length === 0, doubleUnit.map(function (t) { return t.code; }).join(','));
+  var cert = T.LETTER_TEMPLATE_DEFAULTS.filter(function (t) { return t.code === 'salary_cert'; })[0];
+  ok('خطاب الراتب فيه الإجمالي والأساسي والبدلات', cert.body.indexOf('{{totalSalary}}') > 0 && cert.body.indexOf('{{basicSalary}}') > 0 && cert.body.indexOf('{{allowances}}') > 0);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
