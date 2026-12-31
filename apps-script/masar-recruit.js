@@ -190,3 +190,29 @@ function checkApplyRate_() {
   cache.put(bucket, String(count), 3700);
   if (count > 120) throw new Error('وصلنا عدد كبير من الطلبات حاليًا، حاول مرة أخرى بعد قليل');
 }
+
+/* طلب عرض من الموقع التعريفي — مسار عام بدون PIN، بحد بسيط ضد الإغراق */
+function requestDemo_(demo) {
+  if (demo.website) return { ok: true };  // honeypot
+  checkApplyRate_();
+  var name = String(demo.name || '').trim();
+  var phone = String(demo.phone || '').trim();
+  var company = String(demo.company || '').trim();
+  if (!name || !phone) throw new Error('الاسم ورقم الموبايل مطلوبين');
+  var key = phoneKey_(phone);
+  if (key.length < 10 || key.length > 15) throw new Error('رقم الموبايل غير صحيح');
+  if (demo.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(demo.email))) throw new Error('البريد الإلكتروني غير صحيح');
+  var dup = readAll_('DemoRequests').filter(function (d) {
+    return phoneKey_(d.phone) === key && String(d.createdAt || '').slice(0, 10) === Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+  })[0];
+  if (dup) return { ok: true, duplicate: true };
+  var rec = {
+    id: uid_(), name: name, company: company, phone: phone,
+    email: String(demo.email || '').trim(), employees: String(demo.employees || '').trim(),
+    message: String(demo.message || '').slice(0, 1000), source: 'site', status: 'new',
+    createdAt: new Date().toISOString()
+  };
+  appendRow_('DemoRequests', rec);
+  cacheClear_();
+  return { ok: true, id: rec.id };
+}
