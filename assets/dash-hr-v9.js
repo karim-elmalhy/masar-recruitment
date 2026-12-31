@@ -734,18 +734,18 @@
       ".sheet{max-width:760px;margin:0 auto}" +
       ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:10px;margin-bottom:14px}" +
       ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}" +
-      ".brand{display:flex;align-items:center;gap:10px}.brand b{font-size:16px}.brand span{display:block;font-size:11px;color:#6b7c79}" +
+      ".brand{display:flex;align-items:center;gap:10px}.brand b{font-size:16px}.brand span{display:block;font-size: 12px;color:#6b7c79}" +
       ".who{margin:6px 0 14px}.who h1{font-size:20px;margin:0 0 2px}.who .sub{color:#41524f;font-size:12px}" +
       "h2{font-size:13.5px;color:#0b5e52;border-bottom:1px solid #dbe7e4;padding-bottom:4px;margin:13px 0 7px}" +
       "table{width:100%;border-collapse:collapse;margin-bottom:6px}" +
-      "th{background:#f1f7f5;text-align:right;padding:6px 8px;border:1px solid #dbe7e4;font-size:11.5px}" +
+      "th{background:#f1f7f5;text-align:right;padding:6px 8px;border:1px solid #dbe7e4;font-size: 12px}" +
       "td{padding:5px 8px;border:1px solid #dbe7e4;font-size:12px}" +
       ".kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}" +
       ".kv div{display:flex;justify-content:space-between;border-bottom:1px dotted #d8e3e0;padding:3px 0}" +
-      ".empty{color:#6b7c79;font-size:11.5px;margin:2px 0 8px}" +
-      ".sign{margin-top:20px;display:flex;justify-content:space-between;font-size:11.5px;color:#41524f;page-break-inside:avoid}" +
+      ".empty{color:#6b7c79;font-size: 12px;margin:2px 0 8px}" +
+      ".sign{margin-top:20px;display:flex;justify-content:space-between;font-size: 12px;color:#41524f;page-break-inside:avoid}" +
       ".sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
-      ".foot{margin-top:10px;border-top:1px solid #dbe7e4;padding-top:6px;font-size:10.5px;color:#6b7c79;display:flex;justify-content:space-between;page-break-before:avoid}" +
+      ".foot{margin-top:10px;border-top:1px solid #dbe7e4;padding-top:6px;font-size: 12px;color:#6b7c79;display:flex;justify-content:space-between;page-break-before:avoid}" +
       "</style></head><body><div class='sheet'>" +
       "<div class='head'><div class='brand'><div class='mark'>م</div><div><b>" + esc(legal) + "</b><span>" +
         esc(brandEn || "مسار") + "</span></div></div><div style='font-size:13px;font-weight:800;color:#0b5e52'>ملف موظف</div></div>" +
@@ -1256,7 +1256,7 @@
       "td{padding:8px;border:1px solid #dbe7e4}" +
       "tr.strong td{font-weight:800;background:#f8fbfa}" +
       ".net{display:flex;justify-content:space-between;align-items:center;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-size:16px;font-weight:800;margin-top:6px}" +
-      ".foot{margin-top:22px;font-size:11.5px;color:#6b7c79;display:flex;justify-content:space-between;border-top:1px solid #dbe7e4;padding-top:10px}" +
+      ".foot{margin-top:22px;font-size: 12px;color:#6b7c79;display:flex;justify-content:space-between;border-top:1px solid #dbe7e4;padding-top:10px}" +
       ".sign{margin-top:34px;display:flex;justify-content:space-between;font-size:12px;color:#41524f}" +
       ".sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
       "</style></head><body><div class='slip'>" +
@@ -2021,7 +2021,7 @@
         '.dz:hover,.dz.over{border-color:var(--lime);background:var(--lime-soft)}' +
         '.dz svg{width:26px;height:26px;stroke:var(--brand);fill:none;stroke-width:1.6;margin-bottom:6px}' +
         '.dz b{display:block;font-size:13px;color:var(--ink)}' +
-        '.dz .dz-hint{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}' +
+        '.dz .dz-hint{display:block;font-size: 12px;color:var(--muted);margin-top:2px}' +
         '.dz .dz-file{display:none;margin-top:8px;font-size:12px;font-weight:700;color:var(--brand-2);background:var(--lime-soft);border:1px solid var(--lime-line);border-radius:4px;padding:4px 8px}' +
         '.dz .dz-file.on{display:inline-block}' +
         '.dz input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}' +

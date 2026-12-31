@@ -49,9 +49,12 @@
   /* خط */
   --font: "Noto Sans Arabic", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --fs-10: 10.5px;
-  --fs-11: 11px;
-  --fs-12: 12px;
+  /* أرضية الخط العربي: مفيش نص عربي أصغر من --fs-min (12px).
+     تحت كده الحروف بتتقفل على بعضها وتبان كأنها كلمة غلط. */
+  --fs-min: 12px;
+  --fs-10: var(--fs-min);
+  --fs-11: var(--fs-min);
+  --fs-12: var(--fs-min);
   --fs-13: 13px;
   --fs-14: 13.5px;
   --fs-16: 16px;

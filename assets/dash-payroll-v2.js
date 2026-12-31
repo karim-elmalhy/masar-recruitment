@@ -407,18 +407,18 @@
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
       "<title>كشف رواتب — " + esc(monthLabel(m)) + "</title><style>" +
       "@page{size:A4 landscape;margin:12mm}" +
-      "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff;font-size:11.5px}" +
+      "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff;font-size: 12px}" +
       ".sheet{max-width:1050px;margin:0 auto}" +
       ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:10px;margin-bottom:12px}" +
       ".brand{display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;border-radius:9px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
-      ".brand b{font-size:15px}.brand span{display:block;font-size:11px;color:#6b7c79}" +
+      ".brand b{font-size:15px}.brand span{display:block;font-size: 12px;color:#6b7c79}" +
       ".title{font-size:14px;font-weight:800;color:#0b5e52}" +
-      "table{width:100%;border-collapse:collapse}th{background:#f1f7f5;text-align:right;padding:6px 5px;border:1px solid #dbe7e4;font-size:10.5px}" +
-      "td{padding:5px;border:1px solid #dbe7e4;font-size:10.5px}td.n{text-align:left;white-space:nowrap}" +
+      "table{width:100%;border-collapse:collapse}th{background:#f1f7f5;text-align:right;padding:6px 5px;border:1px solid #dbe7e4;font-size: 12px}" +
+      "td{padding:5px;border:1px solid #dbe7e4;font-size: 12px}td.n{text-align:left;white-space:nowrap}" +
       "tr.tot td{font-weight:800;background:#f8fbfa}" +
-      ".sign{margin-top:22px;display:flex;justify-content:space-between;font-size:11px;color:#41524f}" +
+      ".sign{margin-top:22px;display:flex;justify-content:space-between;font-size: 12px;color:#41524f}" +
       ".sign div{width:30%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
-      ".foot{margin-top:12px;border-top:1px solid #dbe7e4;padding-top:6px;font-size:10px;color:#6b7c79;display:flex;justify-content:space-between}" +
+      ".foot{margin-top:12px;border-top:1px solid #dbe7e4;padding-top:6px;font-size: 12px;color:#6b7c79;display:flex;justify-content:space-between}" +
       "</style></head><body><div class='sheet'>" +
       "<div class='head'><div class='brand'><div class='mark'>" + esc(String(legal).trim().charAt(0) || "م") + "</div><div><b>" + esc(legal) +
         "</b><span>" + esc(brandEn || "مسار") + "</span></div></div>" +
@@ -493,7 +493,7 @@
       "td{padding:8px;border:1px solid #dbe7e4}tr.strong td{font-weight:800;background:#f8fbfa}" +
       ".net{display:flex;justify-content:space-between;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-size:16px;font-weight:800;margin-top:6px}" +
       ".sign{margin-top:34px;display:flex;justify-content:space-between;font-size:12px;color:#41524f}.sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
-      ".foot{margin-top:22px;font-size:11.5px;color:#6b7c79;display:flex;justify-content:space-between;border-top:1px solid #dbe7e4;padding-top:10px}</style></head><body><div class='slip'>" +
+      ".foot{margin-top:22px;font-size: 12px;color:#6b7c79;display:flex;justify-content:space-between;border-top:1px solid #dbe7e4;padding-top:10px}</style></head><body><div class='slip'>" +
       "<div class='head'><div class='brand'><div class='mark'>" + esc(String(brand).trim().charAt(0) || "م") + "</div><div><b>" + esc(brand) + "</b><span>" + esc(brandSub) + "</span></div></div>" +
       "<div class='title'>" + esc(monthLabel(l.month)) + "</div></div>" +
       "<div class='meta'>" +
@@ -509,7 +509,7 @@
       "<table><thead><tr><th colspan='2'>الاستقطاعات</th></tr></thead><tbody>" + rows(deductions) +
         "<tr class='strong'><td>إجمالي الاستقطاعات</td><td>" + esc(amt(ded)) + "</td></tr></tbody></table>" +
       "<div class='net'><span>الصافي المستحق</span><span>" + esc(amt(net)) + "</span></div>" +
-      (slip && num(slip.employerInsurance) ? "<p style='font-size:11.5px;color:#6b7c79;margin-top:8px'>حصة صاحب العمل في التأمينات (مش من الراتب): " + esc(money(slip.employerInsurance)) + "</p>" : "") +
+      (slip && num(slip.employerInsurance) ? "<p style='font-size: 12px;color:#6b7c79;margin-top:8px'>حصة صاحب العمل في التأمينات (مش من الراتب): " + esc(money(slip.employerInsurance)) + "</p>" : "") +
       "<div class='sign'><div>توقيع الموظف</div><div>الموارد البشرية</div></div>" +
       "<div class='foot'><span>اتصدر في " + esc(D.fmtDate(today())) + "</span><span>" + esc(brand) + "</span></div>" +
       "</div></body></html>";

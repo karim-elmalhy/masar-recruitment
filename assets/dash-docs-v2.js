@@ -149,7 +149,7 @@
       ".subject{font-weight:800;font-size:16px;margin:0 0 18px}.body{white-space:pre-wrap;font-size:14.5px}" +
       ".sign{margin-top:52px;display:flex;justify-content:space-between;font-size:12.5px;color:#41524f}" +
       ".sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
-      ".foot{margin-top:34px;font-size:11px;color:#8a9a96;text-align:center;border-top:1px solid #dbe7e4;padding-top:8px}</style></head><body><div class='sheet'>" +
+      ".foot{margin-top:34px;font-size: 12px;color:#8a9a96;text-align:center;border-top:1px solid #dbe7e4;padding-top:8px}</style></head><body><div class='sheet'>" +
       "<div class='head'><div class='brand'>" + esc(brand()) + "<small>إدارة الموارد البشرية</small></div>" +
       "<div class='serial'>الرقم<bdi dir='ltr'>" + esc(l.serial) + "</bdi><b>" + esc(D.fmtDate(l.issuedAt)) + "</b></div></div>" +
       "<div class='subject'>" + esc(l.subject || "") + "</div>" +

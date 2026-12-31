@@ -53,7 +53,7 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
 .shell.side-collapsed .nav-btn .count,
 .shell.side-collapsed .nav-grp-btn .count {
   position: absolute; inset-inline-end: 4px; top: 2px;
-  min-width: 16px; height: 16px; line-height: 16px; font-size: 10px;
+  min-width: 16px; height: 16px; line-height: 16px; font-size: var(--fs-min);
   padding: 0 3px; border-radius: 999px; background: var(--brand, #4d7c0f); color: #fff;
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -154,7 +154,7 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   font-size: 12.5px; font-weight: 600; color: #22322b; white-space: nowrap;
 }
 .chip.ok { background: #eaf5ee; border-color: #cfe6d7; color: #14532d; }
-.perm-rest { margin: 8px 0 0; font-size: 11.5px; color: #7a8580; }
+.perm-rest { margin: 8px 0 0; font-size: var(--fs-min); color: #7a8580; }
 .perm-card .mc-top { align-items: center; }
 
 @media (max-width: 900px) {
@@ -173,7 +173,7 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   /* الشرطة بتيجي جنب الاسم، والعداد بيروح لآخر الصف */
   .shell.drawer-open .sidebar .nav-grp-btn .nav-icon, .sidebar.nav-open .nav-grp-btn .nav-icon { order: 0; flex: none; }
   .shell.drawer-open .sidebar .nav-grp-btn .nav-grp-name, .sidebar.nav-open .nav-grp-btn .nav-grp-name { order: 1; }
-  .shell.drawer-open .sidebar .nav-grp-btn .nav-caret, .sidebar.nav-open .nav-grp-btn .nav-caret { order: 2; margin: 0; font-size: 10px; opacity: .7; flex: none; }
+  .shell.drawer-open .sidebar .nav-grp-btn .nav-caret, .sidebar.nav-open .nav-grp-btn .nav-caret { order: 2; margin: 0; font-size: var(--fs-min); opacity: .7; flex: none; }
   .shell.drawer-open .sidebar .nav-grp-btn .count, .sidebar.nav-open .nav-grp-btn .count { order: 3; margin-inline-start: auto; flex: none; }
   .shell.drawer-open .sidebar .nav-sub, .sidebar.nav-open .nav-sub { display: none; width: 100%; padding: 2px 0 6px; }
   .shell.drawer-open .sidebar .nav-grp.open .nav-sub, .sidebar.nav-open .nav-grp.open .nav-sub { display: block; }

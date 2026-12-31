@@ -70,7 +70,7 @@ body, .kpi-label, .kpi-value, .kpi .kpi-value, .kpi .num, .btn, .input, .select,
 /* ===== كثافة الديسكتوب: شريط مؤشرات واحد + جداول مضغوطة ===== */
 .kpi-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .kpi-strip .kpi { padding: 10px 12px; min-height: 0; }
-.kpi-strip .kpi-label { font-size: 11.5px; line-height: 1.5; }
+.kpi-strip .kpi-label { font-size: var(--fs-min); line-height: 1.5; }
 .kpi-strip .kpi-value { font-size: 17px; margin-top: 2px; }
 @media (max-width: 1100px) { .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 720px)  { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-strip .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; } }
@@ -79,7 +79,7 @@ table.data.dense th, table.data.dense td { padding: 7px 9px; }
 table.data .money { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.data .money.strong { font-weight: 700; }
 table.data .cell-name { font-weight: 700; }
-table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-weight: 400; }
+table.data .cell-sub, .cell-sub { font-size: var(--fs-min); color: var(--muted); font-weight: 400; }
 .pill { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 10px; border-radius: 999px; background: #eef1ee; color: #22322b; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .pill.ok { background: #e7f4ec; color: #14532d; }
 .pill.warn { background: #fdf3e3; color: #7a4a06; }
@@ -93,12 +93,12 @@ table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-w
 .fh-sub { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
 .fh-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .fh-chips .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 10px; background: #f4f7f5; font-size: 12.5px; max-width: 100%; }
-.fh-chips .chip i { font-style: normal; color: var(--muted); font-size: 11.5px; }
+.fh-chips .chip i { font-style: normal; color: var(--muted); font-size: var(--fs-min); }
 .fh-chips .chip b { font-weight: 700; }
 .extra-data { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
 .extra-data > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--brand-700); min-height: 32px; display: flex; align-items: center; gap: 6px; }
 .extra-data > summary::marker { content: ""; }
-.extra-data > summary::before { content: "▾"; font-size: 11px; }
+.extra-data > summary::before { content: "▾"; font-size: var(--fs-min); }
 .extra-data[open] > summary::before { content: "▴"; }
 .extra-data .kv { margin-top: 8px; }
 @media (max-width: 720px) {
@@ -123,7 +123,7 @@ table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-w
 .att-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .day-counters { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; }
 .day-counters .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 10px; background: #f4f7f5; font-size: 12.5px; white-space: nowrap; flex: none; }
-.day-counters .chip i { font-style: normal; color: var(--muted); font-size: 11.5px; }
+.day-counters .chip i { font-style: normal; color: var(--muted); font-size: var(--fs-min); }
 .day-counters .chip b { font-weight: 800; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
   .att-filters .select { max-width: none !important; flex: 1 1 auto; }
@@ -134,7 +134,7 @@ table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-w
 
 /* ===== الحضور: كروت موبايل مضغوطة + شريط تبويبات واحد ===== */
 .att-card .att-punch-line { font-size: 12.5px; color: #3c4a44; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.att-card .att-dept-chip { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 8px; background: #f4f7f5; color: var(--muted); font-size: 11.5px; }
+.att-card .att-dept-chip { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 8px; background: #f4f7f5; color: var(--muted); font-size: var(--fs-min); }
 .att-card .file-actions { margin: 8px 0 0; display: block; }
 .att-card .file-actions .btn { width: 100%; min-height: 44px; }
 @media (max-width: 720px) {
@@ -147,7 +147,7 @@ table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-w
 /* ===== بنود المرتب: ملخص في شرائح ===== */
 .sal-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .sal-summary .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 10px; background: #f4f7f5; font-size: 12.5px; }
-.sal-summary .chip i { font-style: normal; color: var(--muted); font-size: 11.5px; }
+.sal-summary .chip i { font-style: normal; color: var(--muted); font-size: var(--fs-min); }
 .sal-summary .chip b { font-weight: 800; font-variant-numeric: tabular-nums; }
 label.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 8px; min-height: 44px; }
 
@@ -169,7 +169,7 @@ label.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13
   .sal-main { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; font-size: 13px; }
   .sal-main b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sal-amt { font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
-  .sal-main .pill { font-size: 11px; min-height: 20px; padding: 0 6px; white-space: nowrap; }
+  .sal-main .pill { font-size: var(--fs-min); min-height: 20px; padding: 0 6px; white-space: nowrap; }
   .sal-acts { display: flex; gap: 4px; flex: 0 0 auto; }
   .icon-btn { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
     border: 1px solid var(--line); background: #fff; border-radius: 10px; color: var(--ink); padding: 0; }
@@ -179,3 +179,9 @@ label.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13
 
 /* سطر التنبيه في نافذة البند: حجم أوضح عشان الحروف ما تبانش مفصولة */
 .sal-hint { margin: 8px 0 0; font-size: 13.5px; font-weight: 500; line-height: 1.6; color: #5a6b62; }
+
+/* القائمة الجانبية المقفولة على الموبايل كانت بتوسّع الصفحة 18px لبرة —
+   clip بيقصّها من غير ما يعمل حاوية سكرول، فـsticky بيفضل شغال */
+@media (max-width: 900px) {
+  .shell { overflow-x: clip; }
+}
