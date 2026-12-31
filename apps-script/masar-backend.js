@@ -49,7 +49,8 @@ var SHEETS = {
   Departments: ['id','name','managerId','parentId','notes','createdAt'],
   Employees: ['id','code','name','phone','email','nationalId','birthDate','gender','address',
     'department','jobTitle','grade','managerId','hireDate','contractType','contractEnd','contractStatus',
-    'basicSalary','allowances','insuranceNo','bankAccount','status','documents','notes','createdAt','updatedAt'],
+    'basicSalary','allowances','insuranceNo','bankAccount','status','documents','notes','createdAt','updatedAt',
+    'shiftId','weeklyOff'],
   Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
   Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt',
     'managerStatus','managerBy','managerAt','hrStatus','hrBy','hrAt','history'],
@@ -73,6 +74,10 @@ var SHEETS = {
     'fields','audience','active','sortOrder'],
   CaseEvents: ['id','caseId','at','actorId','actorName','action','note','visibility'],
   Documents: ['id','employeeId','type','title','number','issuedAt','expiresAt','fileUrl','note','uploadedBy','createdAt'],
+  /* ===== المرحلة العاشرة: ورديات، أذونات، مأموريات ===== */
+  Shifts: ['id','name','startTime','endTime','graceMinutes','breakStart','breakEnd','breakMinutes','workDays','active','note','createdAt','updatedAt'],
+  Permissions: ['id','employeeId','employeeName','date','type','fromTime','toTime','minutes','reason','status','decidedBy','decidedAt','note','createdAt','updatedAt'],
+  Missions: ['id','employeeId','employeeName','scope','destination','purpose','fromDate','toDate','days','status','decidedBy','decidedAt','note','createdAt','updatedAt'],
   Requests: ['id','employeeId','employeeName','type','subject','details','status','priority',
     'assignedTo','response','createdAt','updatedAt',
     'serviceCode','currentStep','slaDue','closedAt','satisfaction','visibility','fields'],
@@ -142,6 +147,13 @@ function doPost(e) {
       case 'saveDocument':    requirePin_(body.pin); return json_({ ok: true, document: saveDocument_(body.document || {}) });
       case 'deleteDocument':  requirePin_(body.pin); if (!deleteRow_('Documents', body.id)) throw new Error('المستند غير موجود'); return json_({ ok: true });
       case 'myDocuments':     return json_(myDocuments_(body.token || ''));
+      case 'employeeDocuments': requirePin_(body.pin); return json_(documentsFor_(body.employeeId || ''));
+      case 'saveShift':       requirePin_(body.pin); return json_({ ok: true, shift: saveShift_(body.shift || {}) });
+      case 'deleteShift':     requirePin_(body.pin); if (!deleteRow_('Shifts', body.id)) throw new Error('الوردية غير موجودة'); return json_({ ok: true });
+      case 'savePermission':  requirePin_(body.pin); return json_({ ok: true, permission: savePermission_(body.permission || {}) });
+      case 'decidePermission':requirePin_(body.pin); return json_(decidePermission_(body.id, body.decision, body.note || '', body.by || 'HR'));
+      case 'saveMission':     requirePin_(body.pin); return json_({ ok: true, mission: saveMission_(body.mission || {}) });
+      case 'decideMission':   requirePin_(body.pin); return json_(decideMission_(body.id, body.decision, body.note || '', body.by || 'HR'));
       case 'listUsers':       requirePin_(body.pin); return json_({ ok: true, users: readAll_('Users').map(publicUser_) });
       case 'publicReview':    return json_(publicReview_(body.token || ''));
       case 'submitSelfReview':return json_(submitSelfReview_(body.token || '', body.scores || {}, body.note || ''));
@@ -388,6 +400,10 @@ function hrData_() {
     letters: readAll_('Letters'),
     reviewCycles: reviewCycleRows_(),
     settings: settingRows_(),
+    shifts: readAll_('Shifts'),
+    permissions: readAll_('Permissions'),
+    missions: readAll_('Missions'),
+    documents: readAll_('Documents'),
     jobs: readAll_('Jobs'),
     candidates: readAll_('Candidates'),
     logs: readAll_('Logs'),
@@ -594,7 +610,7 @@ function saveDepartment_(dept) {
 function saveAttendance_(record) {
   if (!record.employeeId) throw new Error('الموظف مطلوب');
   if (!record.date) throw new Error('التاريخ مطلوب');
-  var allowed = ['present', 'late', 'absent', 'leave', 'holiday', 'remote'];
+  var allowed = ['present', 'late', 'absent', 'leave', 'holiday', 'remote', 'permission', 'mission'];
   if (allowed.indexOf(record.status) < 0) throw new Error('حالة حضور غير صحيحة');
   var existing = readAll_('Attendance').filter(function (r) {
     return r.employeeId === record.employeeId && String(r.date).slice(0, 10) === String(record.date).slice(0, 10);
@@ -2039,6 +2055,155 @@ function saveDocument_(doc) {
     appendRow_('Documents', rec);
   }
   return rec;
+}
+
+/* ---------- مستندات الموظف (لوحة HR) ---------- */
+function documentsFor_(employeeId) {
+  var todayStr = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+  var rows = readAll_('Documents').filter(function (d) {
+    return !employeeId || String(d.employeeId) === String(employeeId);
+  });
+  return {
+    ok: true,
+    documents: rows.map(function (d) {
+      var exp = String(d.expiresAt || '').slice(0, 10);
+      return merge_(d, {
+        expired: exp ? exp < todayStr : false,
+        expiringSoon: exp ? (exp >= todayStr && exp <= addDays_(todayStr, 60)) : false
+      });
+    })
+  };
+}
+
+/* ---------- الورديات ---------- */
+function saveShift_(shift) {
+  if (!shift.name) throw new Error('اسم الوردية مطلوب');
+  var rec = merge_({}, shift);
+  rec.startTime = rec.startTime || '09:00';
+  rec.endTime = rec.endTime || '17:00';
+  rec.graceMinutes = numOr0_(rec.graceMinutes);
+  rec.breakMinutes = numOr0_(rec.breakMinutes);
+  rec.workDays = rec.workDays === undefined || rec.workDays === '' ? '0,1,2,3,4' : String(rec.workDays);
+  rec.active = (rec.active === undefined || rec.active === '' || rec.active === true || rec.active === '1') ? '1' : '0';
+  rec.updatedAt = new Date().toISOString();
+  if (rec.id) {
+    var cur = findRow_('Shifts', rec.id);
+    if (!cur) throw new Error('الوردية غير موجودة');
+    rec = merge_(merge_(cur, shift), { updatedAt: rec.updatedAt, id: cur.id });
+    updateRow_('Shifts', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Shifts', rec);
+  }
+  return rec;
+}
+
+/* ---------- الأذونات (تأخير / انصراف مبكر) ---------- */
+var PERMISSION_TYPES = ['late_arrival', 'early_leave'];
+
+function savePermission_(p) {
+  if (!p.employeeId) throw new Error('الموظف مطلوب');
+  if (!p.date) throw new Error('التاريخ مطلوب');
+  if (PERMISSION_TYPES.indexOf(p.type) < 0) throw new Error('نوع الإذن غير صحيح');
+  var rec = merge_({}, p);
+  rec.minutes = numOr0_(rec.minutes);
+  rec.status = rec.status || 'pending';
+  rec.updatedAt = new Date().toISOString();
+  if (rec.id) {
+    var cur = findRow_('Permissions', rec.id);
+    if (!cur) throw new Error('الإذن غير موجود');
+    rec = merge_(merge_(cur, p), { updatedAt: rec.updatedAt, id: cur.id });
+    updateRow_('Permissions', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Permissions', rec);
+  }
+  return rec;
+}
+
+function decidePermission_(id, decision, note, by) {
+  if (['approved', 'rejected'].indexOf(decision) < 0) throw new Error('قرار غير صحيح');
+  var rec = findRow_('Permissions', id);
+  if (!rec) throw new Error('الإذن غير موجود');
+  rec.status = decision;
+  rec.decidedBy = by || 'HR';
+  rec.decidedAt = new Date().toISOString();
+  if (note) rec.note = note;
+  updateRow_('Permissions', rec);
+  if (decision !== 'approved') return { ok: true, permission: rec };
+  /* الإذن المعتمد بينعكس على سجل الحضور */
+  var att = saveAttendance_({
+    employeeId: rec.employeeId,
+    date: String(rec.date).slice(0, 10),
+    status: 'permission',
+    note: (rec.type === 'late_arrival' ? 'إذن تأخير' : 'إذن انصراف') +
+      (rec.minutes ? ' — ' + rec.minutes + ' دقيقة' : '') + (rec.fromTime ? ' (' + rec.fromTime + (rec.toTime ? '–' + rec.toTime : '') + ')' : '')
+  });
+  return { ok: true, permission: rec, attendance: att };
+}
+
+/* ---------- المأموريات ---------- */
+var MISSION_SCOPES = ['internal', 'external'];
+
+function saveMission_(m) {
+  if (!m.employeeId) throw new Error('الموظف مطلوب');
+  if (!m.fromDate) throw new Error('تاريخ البداية مطلوب');
+  m.scope = m.scope || 'internal';
+  if (MISSION_SCOPES.indexOf(m.scope) < 0) throw new Error('نوع المأمورية غير صحيح');
+  var rec = merge_({}, m);
+  rec.toDate = rec.toDate || rec.fromDate;
+  rec.status = rec.status || 'pending';
+  rec.updatedAt = new Date().toISOString();
+  if (rec.id) {
+    var cur = findRow_('Missions', rec.id);
+    if (!cur) throw new Error('المأمورية غير موجودة');
+    rec = merge_(merge_(cur, m), { updatedAt: rec.updatedAt, id: cur.id });
+    updateRow_('Missions', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Missions', rec);
+  }
+  rec.days = missionDays_(rec);
+  return rec;
+}
+
+function missionDays_(m) {
+  var a = String(m.fromDate || '').slice(0, 10);
+  var b = String(m.toDate || m.fromDate || '').slice(0, 10);
+  if (!a || !b) return 1;
+  var d1 = new Date(a + 'T00:00:00Z').getTime();
+  var d2 = new Date(b + 'T00:00:00Z').getTime();
+  if (isNaN(d1) || isNaN(d2) || d2 < d1) return 1;
+  return Math.min(31, Math.round((d2 - d1) / 86400000) + 1);
+}
+
+function decideMission_(id, decision, note, by) {
+  if (['approved', 'rejected'].indexOf(decision) < 0) throw new Error('قرار غير صحيح');
+  var rec = findRow_('Missions', id);
+  if (!rec) throw new Error('المأمورية غير موجودة');
+  rec.status = decision;
+  rec.decidedBy = by || 'HR';
+  rec.decidedAt = new Date().toISOString();
+  if (note) rec.note = note;
+  rec.days = missionDays_(rec);
+  updateRow_('Missions', rec);
+  if (decision !== 'approved') return { ok: true, mission: rec };
+  /* المأمورية المعتمدة بتتسجل حضور «مأمورية» لكل يوم */
+  var start = String(rec.fromDate).slice(0, 10);
+  var n = rec.days;
+  var written = [];
+  for (var i = 0; i < n; i++) {
+    written.push(saveAttendance_({
+      employeeId: rec.employeeId,
+      date: addDays_(start, i),
+      status: 'mission',
+      note: (rec.scope === 'external' ? 'مأمورية خارجية' : 'مأمورية داخلية') + (rec.destination ? ' — ' + rec.destination : '')
+    }));
+  }
+  return { ok: true, mission: rec, attendance: written };
 }
 
 function myDocuments_(token) {
