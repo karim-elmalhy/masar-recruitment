@@ -1369,11 +1369,15 @@
 
     var cards = list.map(function (r) {
       var e = empById(r.employeeId);
+      /* الحالة هي أهم حاجة في السطر: بتقعد جنب الاسم. والدرجة والتقدير بيظهروا بس لما يبقوا موجودين،
+         مش شرطة سايبة في دايرة بتتقري كزرار بايظ. */
       return '<div class="mobile-card" data-act="open-review" data-id="' + esc(r.id) + '">' +
         '<div class="mc-top"><div class="mc-name truncate">' + esc(r.employeeName || (e ? e.name : "—")) + '</div><span class="spacer"></span>' +
-        '<span class="badge ' + (RATING_BADGE[r.rating] || "") + '">' + esc(r.rating || "—") + "</span></div>" +
-        '<div class="cell-sub">' + esc(r.period) + (r.total === "" || r.total == null ? "" : " · " + esc(r.total) + " من 5") +
-        " · " + (r.status === "final" ? "نهائي" : "مسودة") + "</div></div>";
+        '<span class="badge ' + (r.status === "final" ? "ok" : "") + '">' + (r.status === "final" ? "نهائي" : "مسودة") + "</span></div>" +
+        '<div class="cell-sub">' + esc(r.period) +
+          (r.total === "" || r.total == null ? "" : " · الدرجة " + esc(r.total) + " من 5") +
+          (r.rating ? " · " + esc(r.rating) : "") +
+        "</div></div>";
     }).join("");
 
     return {

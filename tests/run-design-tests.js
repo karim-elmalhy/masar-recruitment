@@ -84,5 +84,67 @@ ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.
   ok('مفيش رقم عريان جنب اسم جمع في البوابة', bare.length === 0, bare.slice(0, 5).join(' | '));
 })();
 
+/* ---- صف الموبايل لازم يحمل حالته: الشاشة الضيقة مش بتشيل الأعمدة، فالحالة لازم تفضل في السطر ---- */
+(function testMobileRowsCarryStatus() {
+  console.log('\n[صف الموبايل بيحمل حالته]');
+  var state = {
+    pin: 'x',
+    hr: {
+      employees: [{ id: 'E1', name: 'أ. سامي', jobTitle: 'مدير تشغيل', status: 'active', code: 'E1' }],
+      reviews: [
+        { id: 'R1', employeeId: 'E1', employeeName: 'أ. سامي', period: '2026', status: 'draft' },
+        { id: 'R2', employeeId: 'E1', employeeName: 'أ. سامي', period: '2026', status: 'final', total: 4.5, rating: 'ممتاز' }
+      ],
+      reviewCycles: [],
+      trainings: [{ id: 'T1', title: 'برنامج', provider: 'جهة', status: 'planned', hours: 6, cost: 1000 }],
+      trainingEnrollments: [{ id: 'N1', trainingId: 'T1', employeeId: 'E1', employeeName: 'أ. سامي', status: 'attended' }],
+      custody: [{ id: 'C1', employeeId: 'E1', employeeName: 'أ. سامي', itemName: 'لابتوب', itemType: 'laptop', status: 'handed', handedAt: '2026-01-05', value: 20000 }],
+      grievances: [{ id: 'G1', employeeId: 'E1', employeeName: 'أ. سامي', subject: 'شكوى', status: 'open', createdAt: '2026-01-05' }],
+      requests: [{ id: 'Q1', employeeId: 'E1', employeeName: 'أ. سامي', type: 'advance', subject: 'سلفة', status: 'pending', priority: 'normal', createdAt: '2026-01-05' }]
+    }
+  };
+  var calls = [];
+  var D = {
+    S: state, VIEWS: {}, esc: function (v) { return String(v == null ? '' : v); },
+    num: function (v) { var n = Number(v); return isFinite(n) ? n : 0; },
+    money: function (v) { return String(v); },
+    fmtDate: function (v) { return v ? '٥ يناير ٢٠٢٦' : '—'; },
+    fmtDateTime: function (v) { return String(v || ''); },
+    pl: function (n, one) { return n + ' ' + one; },
+    api: function () { return Promise.resolve({}); },
+    modal: function () {}, toast: function () {}, closeModal: function () {},
+    loadHr: function () { return Promise.resolve(); }, render: function () {},
+    canDo: function () { return true; }
+  };
+  D.D = D;
+  var sandbox = { window: { D: D, DashActions: {}, MasarCount: { phrase: function () { return ''; }, pl: function () { return ''; } } }, console: console, Date: Date, setTimeout: setTimeout };
+  sandbox.window.window = sandbox.window;
+  ['dash-hr-v9.js', 'dash-hr-v10.js'].forEach(function (f) {
+    try { vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8'), sandbox, { filename: f }); }
+    catch (e) { calls.push(f + ': ' + e.message); }
+  });
+  ok('ملفات الشاشات اتحمّلت للاختبار', calls.length === 0, calls.join(' | '));
+
+  var views = ['performance', 'training', 'assets', 'grievances', 'requests'];
+  var missing = [];
+  views.forEach(function (name) {
+    var v = D.VIEWS[name];
+    if (typeof v !== 'function') { missing.push(name + ': مفيش شاشة'); return; }
+    var html;
+    try { html = v().html; } catch (e) { missing.push(name + ': ' + e.message); return; }
+    /* الكارت بيخلص عند أول جدول أو كارت تاني — من غير كده آخر كارت بيلتقط الجداول كلها */
+    var cards = html.split('class="mobile-card"').slice(1).map(function (c) {
+      return c.split('<div class="card desk-only"')[0].split('<div class="table-wrap"')[0];
+    });
+    if (!cards.length) return;
+    cards.forEach(function (c) {
+      var chunk = c.slice(0, 900);
+      if (!/class="badge/.test(chunk)) missing.push(name + ': صف من غير شارة حالة');
+      if (/>\s*—\s*</.test(chunk)) missing.push(name + ': شرطة سايبة في صف الموبايل');
+    });
+  });
+  ok('كل صف موبايل فيه شارة الحالة ومفيش شرطة سايبة', missing.length === 0, missing.slice(0, 6).join(' | '));
+})();
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);
