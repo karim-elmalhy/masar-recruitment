@@ -51,6 +51,13 @@ var SHEETS = {
     'department','jobTitle','grade','managerId','hireDate','contractType','contractEnd','contractStatus',
     'basicSalary','allowances','insuranceNo','bankAccount','status','documents','notes','createdAt','updatedAt',
     'shiftId','weeklyOff'],
+  /* ===== v10: جداول إضافية ===== */
+  Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','createdAt','updatedAt'],
+  Grievances: ['id','employeeId','employeeName','subject','details','against','status','decision','decidedBy','decidedAt','createdAt','updatedAt'],
+  Trainings: ['id','title','provider','mode','startDate','endDate','cost','hours','capacity','status','skills','description','createdAt','updatedAt'],
+  TrainingEnrollments: ['id','trainingId','employeeId','employeeName','status','score','certificateUrl','completedAt','note','createdAt','updatedAt'],
+  Custody: ['id','employeeId','employeeName','itemType','itemName','serial','value','handedAt','dueBack','returnedAt','status','note','createdAt','updatedAt'],
+  OnboardingTasks: ['id','employeeId','candidateId','employeeName','task','owner','dueDate','done','doneAt','note','createdAt','updatedAt'],
   Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
   Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt',
     'managerStatus','managerBy','managerAt','hrStatus','hrBy','hrAt','history'],
@@ -194,6 +201,9 @@ function doPost(e) {
       case 'deleteLoan':      requireAction_(body, 'deleteLoan'); if (!deleteRow_('Loans', body.id)) throw new Error('السلفة غير موجودة'); cacheClear_(); return json_({ ok: true });
       case 'saveReview':      requireAction_(body, 'saveReview'); return json_({ ok: true, review: saveReview_(body.review || {}) });
       case 'deleteReview':    requireAction_(body, 'deleteReview'); if (!deleteRow_('Reviews', body.id)) throw new Error('التقييم غير موجود'); return json_({ ok: true });
+      /* ===== v10: الجزاءات ===== */
+      case 'savePenalty':     return json_({ ok: true, penalty: savePenalty_(requireAction_(body, 'savePenalty'), body.penalty || {}) });
+      case 'deletePenalty':   requireAction_(body, 'deletePenalty'); if (!deleteRow_('Penalties', body.id)) throw new Error('الجزاء غير موجود'); return json_({ ok: true });
       case 'saveRequest':     requireAction_(body, 'saveRequest'); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
       case 'deleteRequest':   requireAction_(body, 'deleteRequest'); if (!deleteRow_('Requests', body.id)) throw new Error('الطلب غير موجود'); return json_({ ok: true });
       /* ===== المرحلة التاسعة: سجل التغييرات والإشعارات ===== */
@@ -337,6 +347,7 @@ function safeCell_(v) {
 /* بادئة المعرّف البديل لكل جدول بيوصل منه الواجهة لسجل واحد */
 var ID_PREFIX = {
   Employees: 'emp_', Departments: 'dept_', Jobs: 'job_', Candidates: 'cand_',
+  Penalties: 'pen_', Grievances: 'grv_', Trainings: 'trn_', TrainingEnrollments: 'enr_', Custody: 'cus_', OnboardingTasks: 'onb_',
   Leaves: 'leave_', Attendance: 'att_', Payroll: 'pay_', Loans: 'loan_',
   Reviews: 'rev_', Objectives: 'obj_', Documents: 'doc_', Requests: 'req_',
   Letters: 'ltr_', Shifts: 'shift_', Permissions: 'perm_', Missions: 'mis_',
@@ -490,9 +501,51 @@ var HRDATA_KEY_DOMAIN = {
   reviews: 'reviews', objectives: 'objectives', reviewCycles: 'reviewCycles',
   letters: 'letters', letterTemplates: 'letterTemplates',
   documents: 'documents', requests: 'requests',
+  penalties: 'relations', grievances: 'relations', trainings: 'training',
+  trainingEnrollments: 'training', custody: 'assets', onboardingTasks: 'onboarding',
   jobs: 'jobs', candidates: 'candidates', logs: 'logs',
   settings: 'settings'
 };
+
+/* جزاء: بيتحفظ كمسودة أو معتمد. المعتمد بس هو اللي بيتخصم في الرواتب. */
+var PENALTY_TYPES = ['warning', 'deduction', 'suspension', 'termination'];
+var PENALTY_STATUS = ['draft', 'approved', 'applied', 'cancelled'];
+
+function savePenalty_(ctx, p) {
+  var empId = String(p.employeeId || '');
+  if (!empId) throw new Error('الموظف مطلوب');
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === empId; })[0];
+  if (!emp) throw new Error('الموظف مش موجود');
+  if (!p.reason) throw new Error('سبب الجزاء مطلوب');
+  var type = PENALTY_TYPES.indexOf(p.type) >= 0 ? p.type : 'warning';
+  var amount = Number(p.amount || 0);
+  if (isNaN(amount) || amount < 0) throw new Error('قيمة الجزاء لازم تكون صفر أو أكتر');
+  if (type === 'deduction' && amount <= 0) throw new Error('جزاء الخصم لازم يكون ليه قيمة');
+  if (amount > 100000) throw new Error('قيمة الجزاء كبيرة بشكل غير معتاد — راجع الرقم');
+  var status = PENALTY_STATUS.indexOf(p.status) >= 0 ? p.status : 'draft';
+  var rec = merge_({}, p);
+  rec.employeeId = empId;
+  rec.employeeName = emp.name || p.employeeName || '';
+  rec.type = type;
+  rec.amount = amount;
+  rec.status = status;
+  rec.issuedBy = (ctx && ctx.user && (ctx.user.name || ctx.user.id)) || 'المالك';
+  rec.issuedAt = rec.issuedAt || nowIso_();
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Penalties', rec.id);
+    if (!cur) throw new Error('الجزاء غير موجود');
+    rec = merge_(cur, rec);
+    rec.amount = amount; rec.status = status; rec.type = type;
+    updateRow_('Penalties', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Penalties', rec);
+  }
+  cacheClear_();
+  return rec;
+}
 
 function hrData_(ctx) {
   var data = hrDataAll_();
@@ -516,6 +569,12 @@ function hrDataAll_() {
     payroll: readAll_('Payroll'),
     reviews: readAll_('Reviews'),
     requests: readAll_('Requests'),
+    penalties: readAll_('Penalties'),
+    grievances: readAll_('Grievances'),
+    trainings: readAll_('Trainings'),
+    trainingEnrollments: readAll_('TrainingEnrollments'),
+    custody: readAll_('Custody'),
+    onboardingTasks: readAll_('OnboardingTasks'),
     objectives: readAll_('Objectives'),
     leaveTypes: leaveTypeRows_(),
     leaveBalances: readAll_('LeaveBalances'),
@@ -583,6 +642,7 @@ var ACTION_DOMAIN = {
   deleteLoan: 'payroll',
   saveReview: 'performance',
   deleteReview: 'performance',
+  savePenalty: 'relations', deletePenalty: 'relations',
   saveRequest: 'requests',
   deleteRequest: 'requests',
   auditList: 'audit',
@@ -623,7 +683,7 @@ var ACTION_DOMAIN = {
 var ROLE_DOMAINS = {
   hr_admin: ['*'],
   hr_manager: ['core', 'recruitment', 'employees', 'departments', 'attendance', 'leaves',
-    'documents', 'requests', 'performance', 'letters'],
+    'documents', 'requests', 'performance', 'letters', 'relations'],
   payroll_officer: ['core', 'payroll'],
   recruiter: ['core', 'recruitment'],
   manager: [],
@@ -641,7 +701,7 @@ var ROLE_DATA = {
   hr_manager: ['employees', 'departments', 'attendance', 'shifts', 'permissions', 'missions',
     'leaves', 'leaveTypes', 'leaveBalances', 'holidays', 'approvalSteps',
     'reviews', 'objectives', 'reviewCycles', 'letters', 'letterTemplates',
-    'documents', 'requests', 'jobs', 'candidates', 'logs'],
+    'documents', 'requests', 'jobs', 'candidates', 'logs', 'relations', 'training', 'assets', 'onboarding'],
   payroll_officer: ['employees', 'departments', 'attendance', 'payroll', 'loans', 'letters', 'letterTemplates'],
   recruiter: ['jobs', 'candidates', 'logs', 'departments'],
   manager: [],

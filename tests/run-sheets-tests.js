@@ -115,7 +115,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
-    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_,' +
     ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -279,6 +279,56 @@ function load(env) {
   ok('مسؤول التوظيف مبياخدش الرواتب ولا الموظفين', rec.payroll === undefined && rec.employees === undefined);
 
   ok('الرد بيقول اتقلّم لأي دور', rec.trimmedForRole === 'recruiter', String(rec.trimmedForRole));
+})();
+
+/* ---- 7) الجزاءات (v10) ---- */
+(function testPenalties() {
+  console.log('\n[7] الجزاءات');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var es = ss.insertSheet('Employees');
+  es.appendRow(T.SHEETS.Employees);
+  var ecols = T.SHEETS.Employees;
+  es.appendRow(ecols.map(function (c) { return ({ id: 'emp_1', code: 'MSR-001', name: 'سلمى فتحي', status: 'active' })[c] || ''; }));
+  var us = ss.insertSheet('Users');
+  us.appendRow(T.SHEETS.Users);
+  us.appendRow(T.SHEETS.Users.map(function (c) { return ({ id: 'usr_1', name: 'هدى', role: 'hr_manager', active: 'true', employeeId: 'emp_9' })[c] || ''; }));
+  us.appendRow(T.SHEETS.Users.map(function (c) { return ({ id: 'usr_2', name: 'منى', role: 'payroll_officer', active: 'true', employeeId: 'emp_8' })[c] || ''; }));
+  var ctxHr = T.requireAction_({ token: T.makeToken_('usr_1', 'hr_manager') }, 'savePenalty');
+
+  var rec = T.savePenalty_(ctxHr, { employeeId: 'emp_1', type: 'deduction', reason: 'تأخير متكرر', amount: 250, effectiveDate: '2026-12-01', status: 'approved' });
+  ok('الجزاء اتحفظ بمعرّف', !!rec.id && String(rec.id).length > 5, rec.id);
+  ok('اسم الموظف اتنسخ من ملفه', rec.employeeName === 'سلمى فتحي', rec.employeeName);
+  ok('القيمة رقم', rec.amount === 250, String(rec.amount));
+  ok('الفاعل اتسجل', rec.issuedBy === 'هدى', rec.issuedBy);
+  ok('الحالة approved', rec.status === 'approved', rec.status);
+
+  var list = T.readAll_('Penalties');
+  ok('الجزاء ظاهر في الجدول', list.length === 1 && list[0].reason === 'تأخير متكرر');
+
+  function bad(label, payload, match) {
+    try { T.savePenalty_(ctxHr, payload); ok(label, false, 'مفيش خطأ'); }
+    catch (e) { ok(label, String(e.message).indexOf(match) >= 0, String(e.message)); }
+  }
+  bad('من غير موظف مرفوض', { reason: 'x' }, 'الموظف مطلوب');
+  bad('موظف مش موجود مرفوض', { employeeId: 'emp_999', reason: 'x' }, 'مش موجود');
+  bad('من غير سبب مرفوض', { employeeId: 'emp_1' }, 'سبب الجزاء مطلوب');
+  bad('خصم بقيمة صفر مرفوض', { employeeId: 'emp_1', reason: 'x', type: 'deduction', amount: 0 }, 'لازم يكون ليه قيمة');
+  bad('قيمة كبيرة مرفوضة', { employeeId: 'emp_1', reason: 'x', amount: 500000 }, 'كبيرة');
+
+  ok('مسؤول الرواتب ممنوع من الجزاءات', (function () {
+    try { T.requireAction_({ token: T.makeToken_('usr_2', 'payroll_officer') }, 'savePenalty'); return false; }
+    catch (e) { return true; }
+  })());
+
+  var hrData = T.hrData_(ctxHr);
+  ok('الجزاءات بقت في بيانات اللوحة', Array.isArray(hrData.penalties) && hrData.penalties.length === 1);
+  ok('الجداول الجديدة موجودة كمان', !!hrData.trainings && !!hrData.custody && !!hrData.onboardingTasks);
+  ok('مسؤول الرواتب مبياخدش الجزاءات', (function () {
+    var d = T.hrData_(T.requireAction_({ token: T.makeToken_('usr_2', 'payroll_officer') }, 'hrData'));
+    return d.penalties === undefined;
+  })());
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
