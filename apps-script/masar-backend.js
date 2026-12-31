@@ -3530,7 +3530,10 @@ function deleteLateBracket_(id) {
 function computePayrollLine_(input) {
   var line = merge_({}, input);
   var items = line.employeeId ? salaryItemsFor_(line.employeeId) : [];
-  var useItems = items.length > 0 && line.useItems !== false;
+  /* البنود بتحكم المرتب بس لو فيها بند أساسي — غير كده بنرجع للأساسي
+     والبدلات اللي على ملف الموظف بدل ما ندفع صفر */
+  var hasBasicItem = items.some(function (it) { return String(it.kind) === 'basic'; });
+  var useItems = items.length > 0 && hasBasicItem && line.useItems !== false;
   var itemTotals = useItems ? salaryTotalsFromItems_(items) : null;
   var basic = useItems ? itemTotals.basic : numOr0_(line.basic);
   var allowances = useItems ? itemTotals.allowances : numOr0_(line.allowances);
@@ -3742,6 +3745,14 @@ function saveSalaryItem_(item) {
         String(r.id) !== String(item.id || '') && salaryItemActive_(r);
     });
     if (otherBasic.length) throw new Error('الموظف عنده بند أساسي بالفعل — عدّله بدل ما تضيف واحد تاني');
+  }
+  /* من غير بند أساسي، المسير بيقرا البنود وبيلاقي أساسي صفر — يعني مرتب ناقص.
+     الأساسي الأول إجباري قبل أي بدل. */
+  if (kind !== 'basic') {
+    var hasBasic = readAll_('SalaryItems').some(function (r) {
+      return String(r.employeeId) === String(item.employeeId) && String(r.kind) === 'basic' && salaryItemActive_(r);
+    });
+    if (!hasBasic) throw new Error('ضيف بند «أساسي» الأول — المسير بيقرا البنود، ومن غير أساسي المرتب بيطلع ناقص');
   }
   var insurable = item.insurable === true || String(item.insurable) === '1' || String(item.insurable).toLowerCase() === 'true';
   var rec = merge_(existing || {}, {
