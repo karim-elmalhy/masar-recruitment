@@ -1146,13 +1146,22 @@
   }
   function perEmployeeAttendance(month) {
     return activeEmployees().map(function (e) {
-      var c = { present: 0, late: 0, absent: 0, leave: 0, remote: 0, holiday: 0 };
+      var c = { present: 0, late: 0, absent: 0, leave: 0, remote: 0, holiday: 0, permission: 0, mission: 0 };
       (S.hr.attendance || []).forEach(function (r) {
         if (r.employeeId !== e.id) return;
         if (String(r.date || "").slice(0, 7) !== month) return;
         if (c[r.status] !== undefined) c[r.status]++;
       });
-      var total = c.present + c.late + c.absent + c.leave + c.remote + c.holiday;
+      /* الأذونات والمأموريات من جداولها هي، مش من حالة الحضور */
+      c.permission = (S.hr.permissions || []).filter(function (p) {
+        return String(p.employeeId) === String(e.id) && String(p.date || "").slice(0, 7) === month &&
+          String(p.status || "") !== "rejected";
+      }).length;
+      c.mission = (S.hr.missions || []).filter(function (m) {
+        return String(m.employeeId) === String(e.id) && String(m.fromDate || "").slice(0, 7) === month &&
+          String(m.status || "") !== "rejected";
+      }).length;
+      var total = c.present + c.late + c.absent + c.leave + c.remote + c.holiday + c.permission + c.mission;
       var worked = c.present + c.late + c.remote;
       return { emp: e, c: c, total: total, rate: total ? Math.round(worked / total * 100) : 0 };
     }).sort(function (a, b) { return b.total - a.total; });
@@ -2033,7 +2042,7 @@
     var rows = perEmp.map(function (r) {
       return "<tr><td><b>" + esc(r.emp.name) + '</b><div class="cell-sub">' + esc(r.emp.code || "") + "</div></td>" +
         "<td>" + r.c.present + "</td><td>" + r.c.late + "</td><td>" + r.c.absent + "</td><td>" + r.c.leave +
-        "</td><td>" + r.c.permission + "</td><td>" + r.c.mission + "</td><td>" + r.c.remote + "</td><td>" + r.total +
+        "</td><td>" + (r.c.permission || 0) + "</td><td>" + (r.c.mission || 0) + "</td><td>" + r.c.remote + "</td><td>" + r.total +
         "</td><td>" + (r.total ? r.rate + "%" : "—") + "</td></tr>";
     }).join("");
     return {
