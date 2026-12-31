@@ -45,6 +45,27 @@ html{overflow-x:hidden}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/ds-c-v1.css">
+<style>
+/* هيرو «ج»: خلفية جرافيت، شبكة خطوط، لوحة مواصفات بأرقام مونو */
+.hero.site-hero { background: var(--dark); color: #fff; position: relative; overflow: hidden; padding: 60px 0 46px; }
+.hero.site-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px);
+  background-size: 44px 44px; }
+.hero.site-hero .container { position: relative; z-index: 1; }
+.site-hero h1 { color: #fff; }
+.site-hero .lede { color: var(--on-dark-2); }
+.site-hero .eyebrow { color: var(--lime); font-family: var(--mono); font-size: var(--fs-10); letter-spacing: .06em; }
+.site-hero .chip { background: transparent; border-color: var(--dark-line); color: var(--on-dark-2); }
+.site-hero .btn-ghost { color: #fff; border-color: var(--dark-line); }
+.site-hero .btn-ghost:hover { background: var(--dark-3); border-color: var(--dark-3); color: #fff; }
+.site-hero .hero-card { background: var(--dark-2); border: 1px solid var(--dark-line); border-radius: var(--r); padding: 0; overflow: hidden; box-shadow: none; }
+.site-hero .hero-stats { display: block; padding: 0; }
+.site-hero .hero-stats > div { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--dark-line); font-size: var(--fs-12); color: var(--on-dark-2); }
+.site-hero .hero-stats > div > b { font-family: var(--mono); color: var(--lime); font-size: var(--fs-13); font-weight: 700; }
+.site-hero .hero-note { border-top: 1px solid var(--dark-line); padding: 12px 14px; color: var(--on-dark-3); font-size: var(--fs-11); line-height: 1.9; }
+.site-hero .hero-note-line b { color: var(--on-dark); }
+@media (max-width: 900px) { .hero.site-hero { padding: 34px 0 28px; } }
+</style>
 <script src="assets/masar-icons-v1.js" defer></script>
 </head>
 <body>
