@@ -63,7 +63,7 @@ var SHEETS = {
     'basicSalary','allowances','insuranceNo','bankAccount','leaveGroupCode',
     'phonePunchAllowed','phonePunchLocationId','phonePunchDeviceId',
     'status','documents','notes','createdAt','updatedAt',
-    'shiftId','weeklyOff'],
+    'shiftId','weeklyOff','workNature','disabilityStatus'],
   /* ===== v10: جداول إضافية ===== */
   Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','appliedMonth','appliedRunId','createdAt','updatedAt'],
   Grievances: ['id','employeeId','employeeName','subject','details','against','status','decision','decidedBy','decidedAt','createdAt','updatedAt'],
@@ -1954,7 +1954,7 @@ function decideLeave_(token, id, decision, level) {
 var LEAVE_TYPE_DEFAULTS = [
   { code: 'annual', name: 'سنوية', paid: 'true', daysPerYear: 21, carryoverMax: 14, requiresDoc: 'false',
     minServiceMonths: 0, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 1,
-    note: '21 يومًا سنويًا (م.47). تبقى 30 يومًا لو الخدمة فوق 10 سنين أو السن فوق 50. محتاج مراجعة من محاسب.' },
+    note: 'ق. العمل 14/2025: 15 يومًا أول سنة (بتناسب بعد 6 شهور)، 21 من السنة التانية، 30 من 10 سنين أو سن 50، و45 لأصحاب الإعاقة. الشرائح في الإعدادات.' },
   { code: 'casual', name: 'عارضة', paid: 'true', daysPerYear: 7, carryoverMax: 0, requiresDoc: 'false',
     minServiceMonths: 0, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 2,
     note: '7 أيام عارضة في السنة (م.51)، متجمّعش ولا بترحّل. محتاج مراجعة من محاسب.' },
@@ -2003,7 +2003,21 @@ var HOLIDAY_DEFAULTS = [
 
 var SETTING_DEFAULTS = [
   { key: 'leave.workWeek', value: 'sun-thu', label: 'أسبوع العمل', note: 'الجمعة والسبت راحة أسبوعية. لو الشركة بتشتغل غير كده غيّرها هنا.' },
-  { key: 'leave.annual.days', value: 21, label: 'أيام الإجازة السنوية', note: 'محتاج مراجعة من محاسب — المادة 47 من قانون العمل 12/2003.' },
+  /* قانون العمل 14/2025 (نافذ من 1 سبتمبر 2025) بدل 12/2003 — الشرائح دي بيانات مش كود،
+     وHR تقدر تحط شرط تعاقدي أحسن من الحد القانوني من غير ما تلمس البرنامج. */
+  { key: 'leave.annual.effectiveFrom', value: '2025-09-01', label: 'تاريخ نفاذ قواعد الإجازة السنوية', note: 'قانون العمل 14/2025.' },
+  { key: 'leave.annual.tier1Days', value: 15, label: 'السنوية في أول سنة خدمة', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.annual.tier2Days', value: 21, label: 'السنوية من السنة التانية', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.annual.tier2FromYear', value: 2, label: 'بداية شريحة 21 يومًا (سنة الخدمة)', note: '' },
+  { key: 'leave.annual.tier3Days', value: 30, label: 'السنوية من 10 سنين أو سن 50', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.annual.tier3FromYear', value: 10, label: 'بداية شريحة 30 يومًا (سنة الخدمة)', note: '' },
+  { key: 'leave.annual.tier3FromAge', value: 50, label: 'بداية شريحة 30 يومًا (السن)', note: '' },
+  { key: 'leave.annual.disabilityDays', value: 45, label: 'السنوية لأصحاب الإعاقة أو القزامة', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.annual.hazardExtraDays', value: 7, label: 'أيام إضافية للأعمال الخطرة/الضارة/النائية', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.annual.proRataMinMonths', value: 6, label: 'أقل مدة خدمة لقبول إجازة بالتناسب في أول سنة', note: 'أقل من كده مفيش استحقاق.' },
+  { key: 'leave.annual.mustTakeDays', value: 15, label: 'أقل أيام لازم تاخد في السنة (منها 6 متصلة)', note: 'الموظف ما يقدرش يتنازل عن إجازته.' },
+  { key: 'leave.annual.settleEveryYears', value: 3, label: 'أقصى مدة قبل تسوية الرصيد أو صرفه', note: '' },
+  { key: 'leave.annual.days', value: 21, label: 'أيام الإجازة السنوية (مرجع قديم)', note: 'بيُستخدم لو الشرائح فوق مش مضبوطة.' },
   { key: 'leave.annual.longServiceYears', value: 10, label: 'سنين الخدمة اللي بترفع السنوية', note: 'محتاج مراجعة من محاسب.' },
   { key: 'leave.annual.daysLongService', value: 30, label: 'السنوية بعد المدة الطويلة أو سن 50', note: 'محتاج مراجعة من محاسب.' },
   { key: 'leave.carryover.max', value: 14, label: 'أقصى ترحيل إجازات للسنة الجديدة', note: 'محتاج مراجعة من محاسب.' },
@@ -2491,7 +2505,9 @@ function runMonthlyAccrual_(month) {
   emps.forEach(function (e) {
     leaveTypesForEmployee_(e).forEach(function (t) {
       if (String(t.accrual) !== 'monthly') return;
-      var amount = monthlyAccrualAmount_(t.daysPerYear);
+      var perYear = numOr0_(t.daysPerYear);
+      if (String(t.code) === 'annual') perYear = annualEntitlement_(e, m + '-01').days;
+      var amount = monthlyAccrualAmount_(perYear);
       if (!amount) return;
       var refId = 'accr:' + m + ':' + t.code;
       var exists = readAll_('LeaveMovements').some(function (mv) {
@@ -2569,6 +2585,62 @@ function balanceStatement_(empId, year, typeCode) {
   };
 }
 
+/* استحقاق الإجازة السنوية حسب قانون العمل 14/2025 — كله من الإعدادات، والقاعدة اللي
+   اتحسب عليها الرصيد بترجع مع الرصيد عشان تتعرض للموظف وHR. */
+function annualEntitlement_(emp, asOf) {
+  var ref = asOf ? new Date(asOf) : new Date();
+  if (isNaN(ref.getTime())) ref = new Date();
+  function yearsBetween(from) {
+    var f = new Date(String(from || '').slice(0, 10) + 'T00:00:00Z');
+    if (isNaN(f.getTime())) return null;
+    return (ref - f) / (365.25 * 86400000);
+  }
+  function monthsBetween(from) {
+    var f = new Date(String(from || '').slice(0, 10) + 'T00:00:00Z');
+    if (isNaN(f.getTime())) return null;
+    return Math.floor((ref - f) / (30.44 * 86400000));
+  }
+  var years = yearsBetween(emp.hireDate);
+  var age = yearsBetween(emp.birthDate);
+  var months = monthsBetween(emp.hireDate);
+  var t1 = settingNum_('leave.annual.tier1Days', 15);
+  var t2 = settingNum_('leave.annual.tier2Days', 21);
+  var t3 = settingNum_('leave.annual.tier3Days', 30);
+  var dis = settingNum_('leave.annual.disabilityDays', 45);
+  var hazard = settingNum_('leave.annual.hazardExtraDays', 7);
+  var minMonths = settingNum_('leave.annual.proRataMinMonths', 6);
+  var flag = String(emp.disabilityStatus || '').toLowerCase();
+  var isDisabled = /disab|dwarf|إعاقة|اعاقة|قزامة/.test(flag);
+  var isHazard = /hazard|خطرة|ضارة|نائية/.test(String(emp.workNature || '').toLowerCase());
+
+  var days, rule;
+  if (isDisabled) {
+    days = dis; rule = 'إعاقة أو قزامة — ' + dis + ' يومًا (ق. العمل 14/2025)';
+  } else if (years === null) {
+    days = t2; rule = 'مفيش تاريخ تعيين — الشريحة الافتراضية ' + t2 + ' يومًا';
+  } else if (years >= settingNum_('leave.annual.tier3FromYear', 10) ||
+    (age !== null && age >= settingNum_('leave.annual.tier3FromAge', 50))) {
+    days = t3; rule = 'خدمة 10 سنين أو أكثر أو سن 50 — ' + t3 + ' يومًا (ق. العمل 14/2025)';
+  } else if (years >= settingNum_('leave.annual.tier2FromYear', 2)) {
+    days = t2; rule = 'من السنة التانية — ' + t2 + ' يومًا (ق. العمل 14/2025)';
+  } else {
+    days = t1; rule = 'أول سنة خدمة — ' + t1 + ' يومًا (ق. العمل 14/2025)';
+  }
+  /* أول سنة: بتناسب بشرط 6 شهور خدمة على الأقل */
+  if (!isDisabled && years !== null && years < 1) {
+    if (months >= minMonths) {
+      var prorated = Math.round((days * months / 12) * 100) / 100;
+      rule += ' · محسوبة بالتناسب (' + months + ' شهر)';
+      days = prorated;
+    } else {
+      rule += ' · الخدمة أقل من ' + minMonths + ' شهور: مفيش استحقاق';
+      days = 0;
+    }
+  }
+  if (isHazard) { days = Math.round((days + hazard) * 100) / 100; rule += ' + ' + hazard + ' أيام عمل خطرة'; }
+  return { days: days, rule: rule, years: years, months: months, age: age };
+}
+
 function balanceFor_(empId, year, typeCode) {
   var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(empId); })[0];
   if (!emp) return null;
@@ -2594,19 +2666,17 @@ function balanceFor_(empId, year, typeCode) {
       used: ms.used, pending: pend, approvedCount: appr,
       remaining: Math.round(ms.total * 100) / 100,
       available: Math.round((ms.total - pend) * 100) / 100,
-      source: 'movements', note: ''
+      source: 'movements', note: '',
+      rule: String(typeCode) === 'annual' ? annualEntitlement_(emp, y + '-12-31').rule : ''
     };
   }
   var entitled = numOr0_(type.daysPerYear);
   var bonusNote = '';
-  if (String(typeCode) === 'annual' && emp.hireDate) {
-    var endOfYear = new Date(y + '-12-31T00:00:00Z');
-    var years = (endOfYear - new Date(String(emp.hireDate).slice(0, 10) + 'T00:00:00Z')) / (365.25 * 86400000);
-    var age = emp.birthDate ? (endOfYear - new Date(String(emp.birthDate).slice(0, 10) + 'T00:00:00Z')) / (365.25 * 86400000) : 0;
-    if (years >= settingNum_('leave.annual.longServiceYears', 10) || age >= 50) {
-      var longDays = settingNum_('leave.annual.daysLongService', 30);
-      if (longDays > entitled) { entitled = longDays; bonusNote = 'رُفعت للمدة الطويلة/السن'; }
-    }
+  var ruleNote = '';
+  if (String(typeCode) === 'annual') {
+    var ent = annualEntitlement_(emp, y + '-12-31');
+    entitled = ent.days;
+    ruleNote = ent.rule;
   }
   var balRows = readAll_('LeaveBalances').filter(function (b) {
     return String(b.employeeId) === String(empId) && String(b.year) === y && String(b.typeCode) === String(typeCode);
@@ -2627,7 +2697,7 @@ function balanceFor_(empId, year, typeCode) {
     employeeId: empId, employeeName: emp.name, year: y, typeCode: typeCode, typeName: type.name,
     paid: String(type.paid) === 'true', entitled: entitled, carried: carried, adjusted: adjusted,
     used: used, pending: pending, approvedCount: approvedCount,
-    remaining: total - used, available: total - used - pending, note: bonusNote
+    remaining: total - used, available: total - used - pending, note: bonusNote, rule: ruleNote
   };
 }
 
@@ -2685,10 +2755,16 @@ function generateBalances_(year) {
         var left = b ? Math.max(0, b.remaining) : 0;
         carried = Math.min(left, Math.min(numOr0_(t.carryoverMax), maxCarry));
       }
+      var entDays = numOr0_(t.daysPerYear);
+      var entRule = '';
+      if (String(t.code) === 'annual') {
+        var ent = annualEntitlement_(e, y + '-12-31');
+        entDays = ent.days; entRule = ent.rule;
+      }
       appendRow_('LeaveBalances', {
         id: uid_(), employeeId: e.id, year: y, typeCode: t.code,
-        entitled: numOr0_(t.daysPerYear), carried: carried, adjusted: 0,
-        note: carried ? 'مرحّل من ' + prev : 'رصيد سنة ' + y,
+        entitled: entDays, carried: carried, adjusted: 0,
+        note: (carried ? 'مرحّل من ' + prev + ' · ' : 'رصيد سنة ' + y + ' · ') + entRule,
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
       });
       made++;

@@ -177,6 +177,7 @@
 
   function leaveBalanceHTML(d) {
     var list = d.leaves || [];
+    var annual = (d.balances || []).filter(function (b) { return String(b.typeCode) === "annual"; })[0];
     var approved = list.filter(function (l) { return l.status === "approved"; }).reduce(function (a, l) { return a + Number(l.days || 0); }, 0);
     var pending = list.filter(function (l) { return l.status === "pending"; }).reduce(function (a, l) { return a + Number(l.days || 0); }, 0);
     var rejected = list.filter(function (l) { return l.status === "rejected"; }).length;
@@ -185,7 +186,11 @@
       '<div class="me-bal-n"><bdi dir="ltr">' + pending + '</bdi><span>يوم معلق</span></div>' +
       '<div class="me-bal-n"><bdi dir="ltr">' + rejected + '</bdi><span>طلب مرفوض</span></div></div>' +
       '<div class="me-bar" role="img" aria-label="نسبة الإجازات المعتمدة"><span style="width:' + Math.round((approved / total) * 100) + '%"></span></div>' +
-      '<p class="small muted" style="margin-top:8px">الرصيد السنوي بيتظبط من إعدادات HR — الأرقام هنا من سجلك الفعلي.</p>';
+      (annual ? '<div class="me-row" style="margin-top:8px"><span class="muted">استحقاقك السنوي ' + esc(annual.year || "") + '</span><b><bdi dir="ltr">' +
+          esc(annual.entitled) + '</bdi> يوم</b></div>' +
+        (annual.remaining !== undefined ? '<div class="me-row"><span class="muted">المتبقي</span><b><bdi dir="ltr">' + esc(annual.remaining) + '</bdi> يوم</b></div>' : "") +
+        (annual.rule ? '<p class="small muted" style="margin-top:6px">محسوب على: ' + esc(annual.rule) + "</p>" : "")
+        : '<p class="small muted" style="margin-top:8px">الرصيد السنوي بيتظبط من إعدادات HR — الأرقام هنا من سجلك الفعلي.</p>');
   }
 
   function attendSummaryHTML(d) {

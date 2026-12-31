@@ -82,7 +82,7 @@ function load(env) {
     ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
     ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
     ' phonePunchCheck_: phonePunchCheck_, groupSwitchAccrualDays_: groupSwitchAccrualDays_,' +
-    ' moneyAr_: moneyAr_, companyIdentity_: companyIdentity_, letterVars_: letterVars_,' +
+    ' moneyAr_: moneyAr_, companyIdentity_: companyIdentity_, letterVars_: letterVars_, annualEntitlement_: annualEntitlement_,' +
     ' LETTER_TEMPLATE_DEFAULTS: LETTER_TEMPLATE_DEFAULTS };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -448,6 +448,33 @@ function load(env) {
   ok('مفيش وحدة مكرّرة بعد متغير المبلغ', doubleUnit.length === 0, doubleUnit.map(function (t) { return t.code; }).join(','));
   var cert = T.LETTER_TEMPLATE_DEFAULTS.filter(function (t) { return t.code === 'salary_cert'; })[0];
   ok('خطاب الراتب فيه الإجمالي والأساسي والبدلات', cert.body.indexOf('{{totalSalary}}') > 0 && cert.body.indexOf('{{basicSalary}}') > 0 && cert.body.indexOf('{{allowances}}') > 0);
+})();
+
+/* ---- الإجازة السنوية حسب قانون العمل 14/2025 ---- */
+(function testAnnualEntitlement() {
+  console.log('\n[الاستحقاق السنوي — ق 14/2025]');
+  var env = makeEnv();
+  var T = load(env);
+  function ent(hire, birth, extra) {
+    return T.annualEntitlement_(Object.assign({ hireDate: hire, birthDate: birth || '' }, extra || {}), '2026-12-31');
+  }
+  var first = ent('2026-03-01');
+  ok('أول سنة (10 شهور خدمة) بتناسب من 15', first.days === 12.5, String(first.days));
+  ok('قاعدة أول سنة مكتوبة', first.rule.indexOf('أول سنة') >= 0, first.rule);
+  var short = ent('2026-09-01');
+  ok('أقل من 6 شهور مفيش استحقاق', short.days === 0, String(short.days) + ' · ' + short.rule);
+  var second = ent('2024-06-01');
+  ok('من السنة التانية 21', second.days === 21, String(second.days));
+  var tenth = ent('2015-01-01');
+  ok('من 10 سنين 30', tenth.days === 30, String(tenth.days));
+  var aged = ent('2020-01-01', '1974-05-01');
+  ok('سن 50 بيرفع لـ30', aged.days === 30, String(aged.days));
+  var dis = ent('2024-06-01', '', { disabilityStatus: 'disability' });
+  ok('إعاقة/قزامة 45', dis.days === 45, String(dis.days));
+  var hazard = ent('2015-01-01', '', { workNature: 'hazard' });
+  ok('عمل خطر +7', hazard.days === 37, String(hazard.days));
+  var noHire = T.annualEntitlement_({ hireDate: '' }, '2026-12-31');
+  ok('من غير تاريخ تعيين بترجع الشريحة التانية بقاعدة واضحة', noHire.days === 21 && noHire.rule.indexOf('مفيش تاريخ') >= 0, noHire.rule);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
