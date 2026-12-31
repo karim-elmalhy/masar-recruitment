@@ -57,6 +57,8 @@
     var b = blockers(e);
     return { emp: e, blockers: b, ready: b.length === 0 };
   }
+  /* نفس قاعدة الإخلاء متاحة للتقارير — رقمين لنفس الحاجة مرفوضين */
+  window.MasarClearance = clearanceFor;
 
   VIEWS.offboarding = function () {
     var rows = activeEmps().map(clearanceFor);

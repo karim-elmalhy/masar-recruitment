@@ -52,12 +52,20 @@
     var held = arr("custody").filter(function (c) { return String(c.status) === "handed"; });
     var heldValue = held.reduce(function (a, c) { return a + (num(c.value) || 0); }, 0);
 
+    /* نفس قاعدة شاشة الإنهاء (عهد + سلف + طلبات). قبل كده كانت بتتجاهل السلف،
+       فاللوحة قالت 4 جاهزين والشاشة قالت 3 لنفس الموظفين. */
     var readyOff = emps.filter(function (e) {
+      if (window.MasarClearance) return window.MasarClearance(e).ready;
       var hasCustody = arr("custody").some(function (c) { return String(c.employeeId) === String(e.id) && String(c.status) === "handed"; });
       var hasReq = arr("requests").some(function (r) {
         return String(r.employeeId) === String(e.id) && (r.status === "open" || r.status === "in_progress");
       });
-      return !hasCustody && !hasReq;
+      var hasLoan = arr("loans").some(function (l) {
+        var st = String(l.status || "");
+        return String(l.employeeId) === String(e.id) && st !== "closed" && st !== "paid" && st !== "settled" &&
+          (num(l.remaining) || num(l.amount) || 0) > 0;
+      });
+      return !hasCustody && !hasReq && !hasLoan;
     }).length;
 
     return {
