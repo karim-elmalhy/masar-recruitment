@@ -168,10 +168,22 @@
       var parts = String(CFG.companyName).split(/\s*[–-]\s*/);
       $("brandName").textContent = parts[0] || "مسار";
       document.title = "تقييم ذاتي — " + (parts[0] || "مسار");
+
     }
     if (!token) { fail("الرابط ناقص. اطلب من HR يبعتلك اللينك كامل."); return; }
     api({ action: "publicReview", token: token }).then(function (res) {
       if (!res || !res.ok) { fail((res && res.error) || "الرابط غير صحيح أو انتهى."); return; }
+      /* المستند بيطلع باسم جهة العمل: الاسم واللوجو من إعدادات الشركة */
+      var co = res.company || {};
+      if (co.name) {
+        $("brandName").textContent = co.name;
+        document.title = "تقييم ذاتي — " + co.name;
+      }
+      var mk = document.querySelector(".sr-mark");
+      if (mk) {
+        if (co.logoUrl) mk.innerHTML = '<img src="' + co.logoUrl + '" alt="" style="height:26px;max-width:60px;object-fit:contain">';
+        else mk.style.display = "none";
+      }
       $("loading").hidden = true;
       if (res.submitted) {
         $("doneCard").hidden = false;

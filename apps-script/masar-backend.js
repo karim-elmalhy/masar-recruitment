@@ -3885,7 +3885,13 @@ function publicReview_(token) {
       scoreWork: rv.selfScoreWork, scoreQuality: rv.selfScoreQuality, scoreTeamwork: rv.selfScoreTeamwork,
       scoreInitiative: rv.selfScoreInitiative, scoreDiscipline: rv.selfScoreDiscipline
     },
-    note: rv.selfNote || ''
+    note: rv.selfNote || '',
+    /* اسم جهة العمل ولوجوها — المستند بيطلع باسم الشركة، مش باسم المنتج.
+       الحقول دي بس (مش العنوان ولا السجل التجاري) لأن الصفحة عامة بلينك. */
+    company: (function () {
+      var ci = companyIdentity_();
+      return { name: ci.name || ci.brandName || '', logoUrl: ci.logoUrl || '' };
+    })()
   };
 }
 
