@@ -265,7 +265,7 @@
     };
 
     var summary = '<div class="card"><div class="card-head"><h3>البيانات</h3></div><div class="kv">' +
-      kv("الكود", e.code) + kv("المسمى", e.jobTitle) + kv("الإدارة", deptName(e.department)) +
+      kv("الكود", e.code) + kv("الرقم القومي", e.nationalId) + kv("المسمى", e.jobTitle) + kv("الإدارة", deptName(e.department)) +
       kv("الدرجة", e.grade) + kv("الموبايل", e.phone) + kv("الإيميل", e.email) +
       kv("تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : "") +
       kv("نوع العقد", e.contractType) + kv("نهاية العقد", e.contractEnd ? D.fmtDate(e.contractEnd) : "") +
@@ -1590,7 +1590,8 @@
       return '<option value="' + esc(d.id) + '"' + (e.department === d.id ? " selected" : "") + ">" + esc(d.name) + "</option>";
     }).join("");
     D.modal("<h2>" + (emp ? "تعديل بيانات موظف" : "موظف جديد") + "</h2>" +
-      '<div class="grid two">' + f("الاسم *", "eName", "text", e.name) + f("الموبايل", "ePhone", "tel", e.phone) +
+      '<div class="grid two">' + f("الاسم *", "eName", "text", e.name) + f("الرقم القومي", "eNat", "text", e.nationalId) +
+        f("الموبايل", "ePhone", "tel", e.phone) +
         f("الإيميل", "eEmail", "email", e.email) + f("المسمى الوظيفي", "eJob", "text", e.jobTitle) +
         '<div class="field"><label for="eDept">الإدارة</label><select class="select" id="eDept">' + deptOpts + "</select></div>" +
         f("الدرجة", "eGrade", "text", e.grade) + f("تاريخ التعيين", "eHire", "date", (e.hireDate || "").slice(0, 10)) +
@@ -1617,7 +1618,7 @@
     function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
     if (!v("eName")) { D.toast("اكتب اسم الموظف", true); return; }
     var emp = {
-      name: v("eName"), phone: v("ePhone"), email: v("eEmail"), jobTitle: v("eJob"),
+      name: v("eName"), nationalId: v("eNat"), phone: v("ePhone"), email: v("eEmail"), jobTitle: v("eJob"),
       department: v("eDept"), grade: v("eGrade"), hireDate: v("eHire"), contractType: v("eCType"),
       contractEnd: v("eCEnd"), basicSalary: v("eSalary"), allowances: v("eAllow"),
       insuranceNo: v("eIns"), status: v("eStatus"), notes: v("eNotes"),
