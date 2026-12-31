@@ -116,7 +116,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
-    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, saveTraining_: saveTraining_, enrollTraining_: enrollTraining_, setEnrollmentStatus_: setEnrollmentStatus_, saveCustody_: saveCustody_, returnCustody_: returnCustody_, saveOnboardingTask_: saveOnboardingTask_, onboardingData_: onboardingData_, runPayroll_: runPayroll_,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, saveTraining_: saveTraining_, enrollTraining_: enrollTraining_, setEnrollmentStatus_: setEnrollmentStatus_, saveCustody_: saveCustody_, returnCustody_: returnCustody_, saveOnboardingTask_: saveOnboardingTask_, onboardingData_: onboardingData_, mySpace_: mySpace_, orgTree_: orgTree_, runPayroll_: runPayroll_,' +
     ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -506,6 +506,72 @@ function load(env) {
     try { T.requireAction_({ token: T.makeToken_('usr_2', 'payroll_officer') }, 'saveTraining'); return false; }
     catch (e) { return true; }
   })());
+})();
+
+/* ---- 11) الخدمة الذاتية والشجرة التنظيمية ---- */
+(function testMySpaceAndOrg() {
+  console.log('\n[11] الخدمة الذاتية والشجرة');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  function sheetOf(name, rows) {
+    var sh = ss.insertSheet(name);
+    sh.appendRow(T.SHEETS[name]);
+    rows.forEach(function (r) { sh.appendRow(T.SHEETS[name].map(function (c) { return r[c] === undefined ? '' : r[c]; })); });
+    return sh;
+  }
+  sheetOf('Employees', [
+    { id: 'emp_1', code: 'MSR-001', name: 'سلمى فتحي', status: 'active', department: 'dept_1', jobTitle: 'محاسب', basicSalary: 14500, managerId: 'emp_2' },
+    { id: 'emp_2', code: 'MSR-002', name: 'حسن علي', status: 'active', department: 'dept_1', jobTitle: 'مدير مالي' },
+    { id: 'emp_3', code: 'MSR-003', name: 'منى سمير', status: 'active', department: 'dept_2', jobTitle: 'مسؤول توظيف' }
+  ]);
+  sheetOf('Departments', [{ id: 'dept_1', name: 'المالية', managerId: 'emp_2' }, { id: 'dept_2', name: 'التوظيف' }]);
+  sheetOf('Users', [
+    { id: 'usr_1', name: 'سلمى', role: 'employee', active: 'true', employeeId: 'emp_1' },
+    { id: 'usr_2', name: 'حسن', role: 'manager', active: 'true', employeeId: 'emp_2' },
+    { id: 'usr_3', name: 'هدى', role: 'hr_manager', active: 'true', employeeId: 'emp_9' },
+    { id: 'usr_4', name: 'بلا ملف', role: 'employee', active: 'true' }
+  ]);
+  sheetOf('Leaves', [
+    { id: 'lv_1', employeeId: 'emp_1', type: 'annual', status: 'pending', days: 2 },
+    { id: 'lv_2', employeeId: 'emp_2', type: 'annual', status: 'approved', days: 5 }
+  ]);
+  sheetOf('Payroll', [
+    { id: 'pay_1', employeeId: 'emp_1', month: '2026-11', net: 13000, basic: 14500 },
+    { id: 'pay_2', employeeId: 'emp_1', month: '2026-12', net: 14000, basic: 14500 },
+    { id: 'pay_3', employeeId: 'emp_2', month: '2026-12', net: 20000, basic: 21000 }
+  ]);
+  sheetOf('Custody', [
+    { id: 'cus_1', employeeId: 'emp_1', itemName: 'لابتوب', status: 'handed' },
+    { id: 'cus_2', employeeId: 'emp_1', itemName: 'موبايل قديم', status: 'returned' }
+  ]);
+
+  var space = T.mySpace_(T.makeToken_('usr_1', 'employee'));
+  ok('بياناتي: الملف صح', space.employee.id === 'emp_1', space.employee.id);
+  ok('بياناتي: إجازاتي بس', space.leaves.length === 1 && space.leaves[0].id === 'lv_1', String(space.leaves.length));
+  ok('بياناتي: آخر قسيمة هي الأحدث', space.lastPayslip && space.lastPayslip.month === '2026-12', space.lastPayslip && space.lastPayslip.month);
+  ok('بياناتي: العهد المستردة مش ظاهرة', space.custody.length === 1 && space.custody[0].itemName === 'لابتوب');
+  ok('بياناتي: مفيش رواتب حد تاني', space.lastPayslip.net === 14000, String(space.lastPayslip.net));
+  ok('حساب من غير ملف موظف بيترفض', (function () {
+    try { T.mySpace_(T.makeToken_('usr_4', 'employee')); return false; }
+    catch (e) { return String(e.message).indexOf('مش مربوط') >= 0; }
+  })());
+  ok('من غير توكن مرفوض', (function () { try { T.mySpace_(''); return false; } catch (e) { return true; } })());
+
+  var all = T.orgTree_({ token: T.makeToken_('usr_3', 'hr_manager') });
+  ok('الشجرة: HR بيشوف الكل', all.nodes.length === 3, String(all.nodes.length));
+  ok('الشجرة: الإدارات بعدد أفرادها', all.departments.filter(function (d) { return d.id === 'dept_1'; })[0].headcount === 2);
+  ok('الشجرة: الجذور من غير مدير', all.roots.length === 2, JSON.stringify(all.roots));
+  ok('الشجرة: المناصب متجمعة', all.positions.length === 3, String(all.positions.length));
+
+  var mgr = T.orgTree_({ token: T.makeToken_('usr_2', 'manager') });
+  ok('الشجرة: المدير بيشوف إدارته بس', mgr.nodes.every(function (n) { return n.department === 'dept_1'; }), JSON.stringify(mgr.nodes.map(function (n) { return n.department; })));
+  ok('الشجرة: نطاق المدير متسجل', mgr.scope === 'dept_1', mgr.scope);
+  ok('الشجرة: الموظف ممنوع', (function () { try { T.orgTree_({ token: T.makeToken_('usr_1', 'employee') }); return false; } catch (e) { return true; } })());
+  ok('schemaVersion بقى 10', (function () {
+    var d = T.hrDataAll_();
+    return d.schemaVersion === 10;
+  })(), String(T.hrDataAll_().schemaVersion));
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

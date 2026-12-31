@@ -5,6 +5,17 @@
  * كل الملفات القديمة — وأي ملف تاني في المشروع، بما فيهم Code.gs الأصلي —
  * لازم تتمسح الأول، لأن Code.gs فيه doGet/doPost بتوعه ولو فضل هيعمل تعارض.
  *
+ * v10 فوق v9 (كله إضافي — مفيش حاجة اتشالت أو اتغيّر اسمها):
+ *   + جداول: Penalties, Grievances, Trainings, TrainingEnrollments, Custody, OnboardingTasks
+ *   + أعمدة: Penalties.appliedMonth / appliedRunId، Payroll.runId
+ *   + أكشنز: savePenalty, deletePenalty, saveGrievance, decideGrievance, saveTraining, deleteTraining,
+ *            enrollTraining, setEnrollmentStatus, saveCustody, returnCustody, saveOnboardingTask,
+ *            onboardingData, mySpace, orgTree
+ *   + صلاحيات: requireAction_ فوق الـ PIN — أدوار hr_manager / payroll_officer / recruiter بنطاقات،
+ *            والمالك (PIN) بس هو اللي بيوصل لـ audit / settings / users
+ *   + أمان: قفل PIN بعد 5 محاولات (15 دقيقة)، حد محاولات دخول، تصريح كشف الراتب، تقليم hrData حسب الدور
+ *   + الرواتب: الجزاء المعتمد بيتخصم في المسير مرة واحدة لكل شهر
+ *
  * الإعداد (مرة واحدة):
  *   1) Project Settings > Script Properties: أضف ADMIN_PIN = كلمة السر اللي تختارها
  *   2) Deploy > New deployment > Web app
@@ -216,6 +227,9 @@ function doPost(e) {
       case 'returnCustody':   return json_(returnCustody_(requireAction_(body, 'returnCustody'), body.id || '', body.note || ''));
       case 'saveOnboardingTask': return json_(saveOnboardingTask_(requireAction_(body, 'saveOnboardingTask'), body.task || {}));
       case 'onboardingData':  return json_(onboardingData_(requireAction_(body, 'onboardingData')));
+      /* ===== v10: الخدمة الذاتية والشجرة التنظيمية ===== */
+      case 'mySpace':         return json_(mySpace_(body.token || ''));
+      case 'orgTree':         return json_(orgTree_(body));
       case 'saveRequest':     requireAction_(body, 'saveRequest'); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
       case 'deleteRequest':   requireAction_(body, 'deleteRequest'); if (!deleteRow_('Requests', body.id)) throw new Error('الطلب غير موجود'); return json_({ ok: true });
       /* ===== المرحلة التاسعة: سجل التغييرات والإشعارات ===== */
@@ -770,6 +784,92 @@ function onboardingData_(ctx) {
   };
 }
 
+/* ---------- v10: الخدمة الذاتية ----------
+   كل حاجة هنا بتاعة صاحب التوكن بس — مفيش أي employeeId من الطلب. */
+function mySpace_(token) {
+  var ctx = requireUser_(token, ['employee', 'manager', 'hr_admin']);
+  var empId = String((ctx.user && ctx.user.employeeId) || '');
+  if (!empId) throw new Error('حسابك مش مربوط بملف موظف. كلّم HR.');
+  var emp = findEmp_(empId);
+  if (!emp) throw new Error('ملف الموظف مش موجود');
+  var mine = function (rows) {
+    return (rows || []).filter(function (r) { return String(r.employeeId) === empId; });
+  };
+  var payslips = mine(readAll_('Payroll')).sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
+  var balances = mine(readAll_('LeaveBalances'));
+  var enrollments = mine(readAll_('TrainingEnrollments'));
+  var trainings = readAll_('Trainings');
+  return {
+    ok: true,
+    employee: {
+      id: emp.id, code: emp.code, name: emp.name, jobTitle: emp.jobTitle, department: emp.department,
+      hireDate: emp.hireDate, contractType: emp.contractType, contractEnd: emp.contractEnd, managerId: emp.managerId,
+      phone: emp.phone, email: emp.email
+    },
+    leaves: mine(readAll_('Leaves')).slice(0, 50),
+    balances: balances,
+    lastPayslip: payslips[0] || null,
+    penalties: mine(readAll_('Penalties')),
+    grievances: mine(readAll_('Grievances')),
+    trainings: enrollments.map(function (en) {
+      var t = trainings.filter(function (x) { return String(x.id) === String(en.trainingId); })[0] || {};
+      return {
+        id: en.id, trainingId: en.trainingId, title: t.title || '', provider: t.provider || '',
+        startDate: t.startDate || '', endDate: t.endDate || '', status: en.status,
+        score: en.score, certificateUrl: en.certificateUrl || ''
+      };
+    }),
+    custody: mine(readAll_('Custody')).filter(function (c) { return String(c.status) !== 'returned'; }),
+    onboarding: mine(readAll_('OnboardingTasks')),
+    documents: mine(readAll_('Documents')).slice(0, 50)
+  };
+}
+
+/* ---------- v10: الشجرة التنظيمية ----------
+   الإدارات + خطوط الإدارة + المناصب. المدير بيشوف إدارته، HR بيشوف الكل. */
+function orgTree_(body) {
+  var ctx;
+  if (body && body.pin) {
+    ctx = requireAction_(body, 'hrData');
+  } else {
+    ctx = requireUser_(body && body.token || '', ['hr_admin', 'hr_manager', 'manager', 'recruiter']);
+  }
+  var emps = readAll_('Employees').filter(function (e) { return String(e.status) === 'active'; });
+  var depts = readAll_('Departments');
+  var me = String((ctx.user && ctx.user.employeeId) || '');
+  var myDept = '';
+  if (ctx.role === 'manager' && me) {
+    var mine = emps.filter(function (e) { return String(e.id) === me; })[0];
+    myDept = mine ? String(mine.department || '') : '';
+    if (myDept) emps = emps.filter(function (e) { return String(e.department) === myDept || String(e.managerId) === me; });
+  }
+  var nodes = emps.map(function (e) {
+    return {
+      id: e.id, name: e.name, code: e.code, jobTitle: e.jobTitle, grade: e.grade,
+      department: e.department, managerId: e.managerId || '', isManager: emps.some(function (x) { return String(x.managerId) === String(e.id); })
+    };
+  });
+  var roots = nodes.filter(function (n) { return !n.managerId || !nodes.some(function (x) { return String(x.id) === String(n.managerId); }); });
+  return {
+    ok: true,
+    scope: ctx.role === 'manager' ? (myDept || 'team') : 'all',
+    departments: depts.map(function (d) {
+      return {
+        id: d.id, name: d.name, managerId: d.managerId || '',
+        headcount: nodes.filter(function (n) { return String(n.department) === String(d.id); }).length
+      };
+    }),
+    nodes: nodes,
+    roots: roots.map(function (r) { return r.id; }),
+    positions: (function () {
+      var byTitle = {};
+      nodes.forEach(function (n) { var t = n.jobTitle || 'بدون مسمى'; byTitle[t] = (byTitle[t] || 0) + 1; });
+      return Object.keys(byTitle).map(function (t) { return { title: t, count: byTitle[t] }; })
+        .sort(function (a, b) { return b.count - a.count; });
+    })()
+  };
+}
+
 function hrData_(ctx) {
   var data = hrDataAll_();
   if (!ctx || !ctx.role || ctx.owner) return data;
@@ -784,7 +884,7 @@ function hrData_(ctx) {
 
 function hrDataAll_() {
   return {
-    ok: true, schemaVersion: 9,
+    ok: true, schemaVersion: 10,
     employees: readAll_('Employees'),
     departments: readAll_('Departments'),
     attendance: readAll_('Attendance'),
