@@ -41,6 +41,11 @@ html{overflow-x:hidden}
   .demo-form .full { grid-column: 1 / -1; }
   @media (max-width: 640px) { .demo-form { grid-template-columns: 1fr; } }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/ds-c-v1.css">
+<script src="assets/masar-icons-v1.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#modules">تخطَّ إلى المحتوى</a>
@@ -106,14 +111,14 @@ html{overflow-x:hidden}
         <p>كل وحدة بتشتغل على نفس البيانات — تعدّل موظف في مكان، باقي الشاشات بتتحدّث.</p>
       </div>
       <div class="mod-grid">
-        <div class="mod"><div class="ico">💼</div><h3>التوظيف</h3><p>إعلان الوظائف، صفحة تقديم من الموبايل، مراحل المرشح من «جديد» لحد «تم التعيين»، وتقييم مقابلة بمعايير.</p></div>
-        <div class="mod"><div class="ico">👥</div><h3>الموظفين</h3><p>ملف كامل لكل موظف: العقد، الراتب والبدلات، رقم التأمينات، الإدارة، ومدير مباشر.</p></div>
-        <div class="mod"><div class="ico">🕒</div><h3>الحضور</h3><p>تسجيل يومي بضغطة، متأخرات، وإجازات مربوطة بالحضور تلقائيًا.</p></div>
-        <div class="mod"><div class="ico">🗓️</div><h3>الإجازات والأرصدة</h3><p>أنواع إجازات قابلة للتعديل، أرصدة بتتحسب من الطلبات، عطلات رسمية مستبعدة من الحساب، ومسار اعتماد متعدد المستويات.</p></div>
-        <div class="mod"><div class="ico">💵</div><h3>الرواتب</h3><p>أجر تأميني محصور، 11% تأمينات، ضريبة بشرائح، صندوق الشهداء، سلف، كشف راتب للطباعة، وملف تحويل بنكي.</p></div>
-        <div class="mod"><div class="ico">⭐</div><h3>التقييم والأداء</h3><p>دورات تقييم، تقييم ذاتي بلينك للموظف، تقييم المدير، وإقرار الموظف بالنتيجة.</p></div>
-        <div class="mod"><div class="ico">📩</div><h3>الطلبات</h3><p>كتالوج خدمات (شهادة راتب، سلفة، تعديل بيانات، شكوى) بخط زمني ومسؤول وSLA لكل نوع.</p></div>
-        <div class="mod"><div class="ico">📄</div><h3>الخطابات والمستندات</h3><p>قوالب خطابات بترقيم تسلسلي وطباعة بترويسة، وتنبيهات قبل انتهاء المستندات والعقود.</p></div>
+        <div class="mod"><div class="ico" data-icon="briefcase"></div><h3>التوظيف</h3><p>إعلان الوظائف، صفحة تقديم من الموبايل، مراحل المرشح من «جديد» لحد «تم التعيين»، وتقييم مقابلة بمعايير.</p></div>
+        <div class="mod"><div class="ico" data-icon="users"></div><h3>الموظفين</h3><p>ملف كامل لكل موظف: العقد، الراتب والبدلات، رقم التأمينات، الإدارة، ومدير مباشر.</p></div>
+        <div class="mod"><div class="ico" data-icon="clock"></div><h3>الحضور</h3><p>تسجيل يومي بضغطة، متأخرات، وإجازات مربوطة بالحضور تلقائيًا.</p></div>
+        <div class="mod"><div class="ico" data-icon="calendar"></div><h3>الإجازات والأرصدة</h3><p>أنواع إجازات قابلة للتعديل، أرصدة بتتحسب من الطلبات، عطلات رسمية مستبعدة من الحساب، ومسار اعتماد متعدد المستويات.</p></div>
+        <div class="mod"><div class="ico" data-icon="wallet"></div><h3>الرواتب</h3><p>أجر تأميني محصور، 11% تأمينات، ضريبة بشرائح، صندوق الشهداء، سلف، كشف راتب للطباعة، وملف تحويل بنكي.</p></div>
+        <div class="mod"><div class="ico" data-icon="star"></div><h3>التقييم والأداء</h3><p>دورات تقييم، تقييم ذاتي بلينك للموظف، تقييم المدير، وإقرار الموظف بالنتيجة.</p></div>
+        <div class="mod"><div class="ico" data-icon="inbox"></div><h3>الطلبات</h3><p>كتالوج خدمات (شهادة راتب، سلفة، تعديل بيانات، شكوى) بخط زمني ومسؤول وSLA لكل نوع.</p></div>
+        <div class="mod"><div class="ico" data-icon="docs"></div><h3>الخطابات والمستندات</h3><p>قوالب خطابات بترقيم تسلسلي وطباعة بترويسة، وتنبيهات قبل انتهاء المستندات والعقود.</p></div>
         <div class="mod"><div class="ico">🔐</div><h3>بوابة الموظف والمدير</h3><p>كل واحد يشوف مرتبه وإجازاته ومستنداته وتقييمه، والمدير يعتمد لفريقه — من الموبايل.</p></div>
       </div>
     </div>
