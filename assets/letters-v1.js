@@ -23,10 +23,14 @@
     var n = width || 22;
     return '<span class="ltr-dots">' + new Array(n + 1).join(".") + "</span>";
   }
+  /* التواريخ في أي ورقة رسمية بأسماء الشهور العربية — «15/05/2022» مش مقروءة في خطاب */
+  var AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
   function dt(v) {
     var s = String(v || "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || "";
-    return s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4);
+    var d = Number(s.slice(8, 10)), m = Number(s.slice(5, 7));
+    if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return s;
+    return d + " " + AR_MONTHS[m - 1] + " " + s.slice(0, 4);
   }
 
   /* ---- القطع (slots) ---- */
