@@ -865,6 +865,22 @@ function myAttendance_(token, month) {
   /* كل أيام الشهر: اللي ملهوش بصمة بياخد حالته الحقيقية (راحة أسبوعية/عطلة/مفيش سجل) */
   var hm = holidayMap_();
   var ww = String(settingVal_('leave.workWeek', 'sun-thu'));
+  /* الإجازات المعتمدة في الشهر: عشان يوم الإجازة ما يبانش «مفيش بصمات» */
+  var leaveDays = {};
+  readAll_('Leaves').forEach(function (l) {
+    if (String(l.employeeId) !== empId || l.status !== 'approved') return;
+    var from = String(l.fromDate || '').slice(0, 10), to = String(l.toDate || l.fromDate || '').slice(0, 10);
+    if (!from || from > (m + '-31') || to < (m + '-01')) return;
+    var t = leaveTypeOf_(l.type);
+    var label = (t && t.name) || l.type || 'إجازة';
+    var dcur = new Date(from + 'T00:00:00Z');
+    var dend = new Date(to + 'T00:00:00Z');
+    for (var k = 0; k < 40 && dcur <= dend; k++) {
+      var isoL = Utilities.formatDate(dcur, 'UTC', 'yyyy-MM-dd');
+      if (isoL.slice(0, 7) === m) leaveDays[isoL] = label;
+      dcur.setUTCDate(dcur.getUTCDate() + 1);
+    }
+  });
   var y0 = Number(m.slice(0, 4)), mo0 = Number(m.slice(5, 7));
   var lastDay = new Date(Date.UTC(y0, mo0, 0)).getUTCDate();
   var rows = [];
@@ -879,19 +895,23 @@ function myAttendance_(token, month) {
       continue;
     }
     var dt = new Date(iso + 'T00:00:00Z');
-    if (hm[iso]) rows.push({ date: iso, status: 'holiday', checkIn: '', checkOut: '', minutesLate: 0, note: hm[iso] });
+    if (leaveDays[iso]) rows.push({ date: iso, status: 'leave', checkIn: '', checkOut: '', minutesLate: 0, note: leaveDays[iso] });
+    else if (hm[iso]) rows.push({ date: iso, status: 'holiday', checkIn: '', checkOut: '', minutesLate: 0, note: hm[iso] });
     else if (isWeekend_(dt, ww)) rows.push({ date: iso, status: 'weekly_off', checkIn: '', checkOut: '', minutesLate: 0 });
     else rows.push({ date: iso, status: 'no_record', checkIn: '', checkOut: '', minutesLate: 0 });
   }
-  var counts = { present: 0, late: 0, absent: 0, leave: 0, off: 0, other: 0 };
+  /* العدادات لازم تجمع على أيام الشهر بالظبط */
+  var counts = { present: 0, late: 0, absent: 0, leave: 0, off: 0, no_record: 0, other: 0 };
   rows.forEach(function (r) {
     if (r.status === 'present') counts.present++;
     else if (r.status === 'late') counts.late++;
     else if (r.status === 'absent') counts.absent++;
     else if (r.status === 'leave') counts.leave++;
     else if (r.status === 'weekly_off' || r.status === 'holiday') counts.off++;
+    else if (r.status === 'no_record' || !r.status) counts.no_record++;
     else counts.other++;
   });
+  counts.total = rows.length;
   return {
     ok: true, month: m, employeeName: emp.name,
     shift: shift ? { name: shift.name, startTime: shift.startTime, endTime: shift.endTime, graceMinutes: numOr0_(shift.graceMinutes) } : null,

@@ -385,10 +385,12 @@
         '<div class="me-empty">' + esc(att.error || "تعذّر تحميل الحضور") + "</div></div>";
     }
     var c = att.counts || {};
+    var total = (c.present || 0) + (c.late || 0) + (c.absent || 0) + (c.leave || 0) + (c.off || 0) + (c.no_record || 0);
     var summary = '<div class="me-row" style="flex-wrap:wrap;gap:6px">' +
       badge("حضور " + (c.present || 0), "ok") + badge("تأخير " + (c.late || 0), (c.late ? "warn" : "ok")) +
       badge("غياب " + (c.absent || 0), (c.absent ? "bad" : "ok")) + badge("إجازة " + (c.leave || 0), "ok") +
-      badge("راحة/عطلة " + (c.off || 0), "") + "</div>";
+      badge("راحة/عطلة " + (c.off || 0), "") + badge("بدون سجل " + (c.no_record || 0), (c.no_record ? "warn" : "")) +
+      '<span class="small muted" style="align-self:center">إجمالي أيام الشهر ' + total + "</span></div>";
     var shiftLine = att.shift
       ? '<div class="small muted">ورديتك: ' + esc(att.shift.name || "") + " " + esc(att.shift.startTime || "") + "–" + esc(att.shift.endTime || "") +
         (att.shift.graceMinutes ? " · سماح " + att.shift.graceMinutes + " دقيقة" : "") + "</div>"
@@ -397,7 +399,11 @@
       var dow = new Date(String(r.date) + "T00:00:00Z").getUTCDay();
       var punches = (r.checkIn || r.checkOut)
         ? "دخول " + esc(r.checkIn || "—") + " · خروج " + esc(r.checkOut || "—")
-        : (r.status === "weekly_off" ? "يوم راحة" : r.status === "holiday" ? "عطلة رسمية" : "مفيش بصمات");
+        : r.status === "leave" ? ("إجازة معتمدة — " + esc(r.note || "إجازة"))
+        : r.status === "weekly_off" ? "يوم راحة"
+        : r.status === "holiday" ? ("عطلة رسمية" + (r.note ? " — " + esc(r.note) : ""))
+        : r.status === "no_record" ? "مفيش بصمات ولا سجل"
+        : "مفيش بصمات";
       var late = r.minutesLate ? " · متأخر " + r.minutesLate + " د" : "";
       var kind = r.status === "absent" ? "bad" : r.status === "late" ? "warn" : (r.status === "weekly_off" || r.status === "holiday" || r.status === "no_record") ? "" : "ok";
       return '<div class="me-row att-row"><div class="att-head"><b>' + esc(fmtDate(r.date)) + "</b>" +
