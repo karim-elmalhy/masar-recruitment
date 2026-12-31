@@ -27,6 +27,14 @@
     return arr("employees").filter(function (e) { return String(e.id) === String(id); })[0] || null;
   }
   function today() { return new Date().toISOString().slice(0, 10); }
+  /* الموظف المختار من الزرار اللي اتضغط في ملف الموظف (delegated event) */
+  function empFromEvent(ev) {
+    try {
+      var el = ev && ev.target && ev.target.closest ? ev.target.closest("[data-emp]") : null;
+      return el ? (el.getAttribute("data-emp") || "") : "";
+    } catch (e) { return ""; }
+  }
+
   function money(v) { return (num(v) || 0).toLocaleString("ar-EG"); }
 
   VIEWS.penalties = function () {
@@ -96,9 +104,13 @@
       '<button class="btn primary" data-act="penalty-save">حفظ</button></div>';
   }
 
-  A["penalty-edit"] = function (id) {
+  A["penalty-edit"] = function (id, act, ev) {
     var p = id ? penalties().filter(function (x) { return String(x.id) === String(id); })[0] : null;
-    D.modal(form(p || {}));
+    var form0 = p ? p : {};
+    /* لو اتفتح من ملف موظف، الجزاء بيتسجل على نفس الموظف */
+    var empId = empFromEvent(ev);
+    if (!p && empId) form0.employeeId = empId;
+    D.modal(form(form0));
   };
 
   A["penalty-save"] = function () {

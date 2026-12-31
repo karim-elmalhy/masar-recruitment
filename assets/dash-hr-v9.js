@@ -473,6 +473,133 @@
             esc(l.status === "approved" ? "معتمدة" : l.status === "rejected" ? "مرفوضة" : "معلقة") + "</span></td></tr>";
         }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش إجازات مسجلة.</p>') + "</div>";
 
+    /* ---------- تبويبات الملف: كل تاب بيقرا بنفس employeeId ---------- */
+    var EMP_TABS = [
+      ["data", "البيانات"], ["att", "الحضور"], ["leave", "الإجازات والأرصدة"],
+      ["pay", "الرواتب والقسائم"], ["docs", "المستندات"], ["req", "الطلبات"],
+      ["pen", "الجزاءات والتظلمات"], ["cust", "العهد"], ["train", "التدريب"],
+      ["perf", "الأهداف والتقييم"], ["onb", "مهام التأهيل"]
+    ];
+    if (S.empTabEmp !== e.id) { S.empTab = "data"; S.empTabEmp = e.id; }
+    var tab = S.empTab || "data";
+    function byEmp(k) {
+      return (S.hr[k] || []).filter(function (r) { return String(r.employeeId) === String(e.id); });
+    }
+    function emptyRow(text) { return '<p class="small muted">' + esc(text) + "</p>"; }
+
+    var payLines = byEmp("payroll").sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
+    var payCard = '<div class="card"><div class="card-head"><h3>الرواتب والقسائم</h3><span class="spacer"></span>' +
+      '<button class="btn small" data-act="emp-goto" data-id="payroll" data-emp="' + esc(e.id) + '">مسير الرواتب</button></div>' +
+      (payLines.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الشهر</th><th>الأساسي</th><th>البدلات</th><th>الخصومات</th><th>الصافي</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        payLines.map(function (l) {
+          return "<tr><td>" + esc(monthLabel(l.month)) + "</td><td>" + esc(money(l.basic)) + "</td><td>" + esc(money(l.allowances)) +
+            "</td><td>" + esc(money((num(l.absenceDeduction) || 0) + (num(l.insurance) || 0) + (num(l.tax) || 0) + (num(l.otherDeductions) || 0))) +
+            "</td><td><b>" + esc(money(l.net)) + "</b></td><td>" + statusBadge(l.status === "paid" ? "approved" : l.status) + "</td>" +
+            '<td><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">قسيمة</button></td></tr>';
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("مفيش سطور رواتب للموظف ده. شغّل المسير من شاشة الرواتب.")) + "</div>";
+
+    var reqs = byEmp("requests").sort(function (a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+    var reqCard = '<div class="card"><div class="card-head"><h3>الطلبات</h3></div>' +
+      (reqs.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموضوع</th><th>النوع</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>' +
+        reqs.map(function (r) {
+          return "<tr><td>" + esc(r.subject || "—") + "</td><td>" + esc(r.type || "—") + "</td><td>" + statusBadge(r.status) +
+            "</td><td>" + esc(String(r.createdAt || "").slice(0, 10)) + "</td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("مفيش طلبات على الموظف ده.")) + "</div>";
+
+    var pens = byEmp("penalties");
+    var grvs = byEmp("grievances");
+    var penCard = '<div class="card"><div class="card-head"><h3>الجزاءات</h3><span class="spacer"></span>' +
+      '<button class="btn small" data-act="penalty-edit" data-emp="' + esc(e.id) + '">تسجيل جزاء</button></div>' +
+      (pens.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>السبب</th><th>القيمة</th><th>السريان</th><th>الحالة</th><th>الشهر المخصوم</th></tr></thead><tbody>' +
+        pens.map(function (p) {
+          var PT = { warning: "إنذار", deduction: "خصم", suspension: "وقف عن العمل", termination: "إنهاء خدمة" };
+          var PS = { draft: "مسودة", approved: "معتمد", applied: "مطبّق", cancelled: "ملغي" };
+          return "<tr><td>" + esc(PT[p.type] || p.type || "—") + "</td><td>" + esc(p.reason || "—") + "</td><td>" + esc(money(p.amount)) +
+            "</td><td>" + esc(p.effectiveDate || "—") + '</td><td><span class="badge">' + esc(PS[p.status] || p.status || "—") + "</span></td>" +
+            "<td>" + esc(p.appliedMonth || "—") + "</td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("مفيش جزاءات على الموظف ده.")) + "</div>" +
+      '<div class="card"><div class="card-head"><h3>التظلمات</h3></div>' +
+      (grvs.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموضوع</th><th>الحالة</th><th>القرار</th><th>قررها</th></tr></thead><tbody>' +
+        grvs.map(function (g) {
+          var GS = { open: "مفتوح", under_review: "تحت المراجعة", accepted: "مقبول", rejected: "مرفوض" };
+          return "<tr><td>" + esc(g.subject || "—") + '</td><td><span class="badge">' + esc(GS[g.status] || g.status || "—") + "</span></td><td>" +
+            esc(g.decision || "—") + "</td><td>" + esc(g.decidedBy || "—") + "</td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("مفيش تظلمات من الموظف ده.")) + "</div>";
+
+    var custs = byEmp("custody");
+    var custCard = '<div class="card"><div class="card-head"><h3>العهد</h3><span class="spacer"></span>' +
+      '<button class="btn small" data-act="custody-edit" data-emp="' + esc(e.id) + '">تسليم عهدة</button></div>' +
+      (custs.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>العهدة</th><th>السيريال</th><th>القيمة</th><th>التسليم</th><th>الاسترداد</th><th>الحالة</th></tr></thead><tbody>' +
+        custs.map(function (c) {
+          return "<tr><td>" + esc(c.itemName || "—") + '</td><td dir="ltr">' + esc(c.serial || "—") + "</td><td>" + esc(money(c.value)) +
+            "</td><td>" + esc(c.handedAt || "—") + "</td><td>" + esc(c.returnedAt || "—") + '</td><td><span class="badge ' +
+            (c.status === "returned" ? "ok" : "") + '">' + esc(c.status === "returned" ? "مستردة" : c.status === "lost" ? "مفقودة" : "مُسلّمة") + "</span></td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("مفيش عهد مسجّلة على الموظف ده.")) + "</div>";
+
+    var trs = S.hr.trainings || [];
+    var enrolls = byEmp("trainingEnrollments");
+    var trainCard = '<div class="card"><div class="card-head"><h3>التدريب</h3><span class="spacer"></span>' +
+      '<button class="btn small" data-act="enroll-new" data-emp="' + esc(e.id) + '">ترشيح لبرنامج</button></div>' +
+      (enrolls.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>البرنامج</th><th>من</th><th>إلى</th><th>الحالة</th><th>الدرجة</th><th>الشهادة</th></tr></thead><tbody>' +
+        enrolls.map(function (en) {
+          var t = trs.filter(function (x) { return String(x.id) === String(en.trainingId); })[0] || {};
+          return "<tr><td>" + esc(t.title || "—") + "</td><td>" + esc(t.startDate || "—") + "</td><td>" + esc(t.endDate || "—") +
+            '</td><td><span class="badge">' + esc(en.status || "—") + "</span></td><td>" + esc(en.score === undefined || en.score === "" ? "—" : en.score) +
+            "</td><td>" + (en.certificateUrl ? '<a class="btn small" href="' + esc(en.certificateUrl) + '" target="_blank" rel="noopener">فتح</a>' : "—") + "</td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("الموظف مش مرحّل على أي برنامج تدريبي.")) + "</div>";
+
+    var revs = byEmp("reviews").sort(function (a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+    var revCard = '<div class="card"><div class="card-head"><h3>التقييمات</h3></div>' +
+      (revs.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الفترة</th><th>الدرجة</th><th>التقدير</th><th>المقيّم</th><th>الحالة</th></tr></thead><tbody>' +
+        revs.map(function (r) {
+          return "<tr><td>" + esc(r.period || r.cycle || "—") + "</td><td>" + esc(r.total === undefined ? "—" : r.total) +
+            "</td><td>" + esc(r.rating || "—") + "</td><td>" + esc(r.reviewer || "—") + "</td><td>" + statusBadge(r.status) + "</td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("مفيش تقييمات مسجلة للموظف ده.")) + "</div>";
+
+    var onbs = byEmp("onboardingTasks");
+    var onbCard = '<div class="card"><div class="card-head"><h3>مهام التأهيل</h3><span class="spacer"></span>' +
+      '<button class="btn small" data-act="onboarding-edit" data-emp="' + esc(e.id) + '">مهمة جديدة</button></div>' +
+      (onbs.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الاستحقاق</th><th>الحالة</th></tr></thead><tbody>' +
+        onbs.map(function (t) {
+          return "<tr><td>" + esc(t.task || "—") + "</td><td>" + esc(t.owner || "—") + "</td><td>" + esc(t.dueDate || "—") +
+            '</td><td><span class="badge ' + (t.done ? "ok" : "") + '">' + (t.done ? "خلصت" : "مفتوحة") + "</span></td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("مفيش مهام تأهيل على الموظف ده.")) + "</div>";
+
+    var balRows = (S.hr.leaveBalances || []).filter(function (b) { return String(b.employeeId) === String(e.id); });
+    var balCard = '<div class="card"><div class="card-head"><h3>أرصدة الإجازات</h3></div>' +
+      (balRows.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>السنة</th><th>الرصيد</th><th>المستخدم</th><th>المتبقي</th></tr></thead><tbody>' +
+        balRows.map(function (b) {
+          return "<tr><td>" + esc(b.type || b.leaveType || "—") + "</td><td>" + esc(b.year || "—") + "</td><td>" + esc(num(b.entitled || b.total)) +
+            "</td><td>" + esc(num(b.used)) + "</td><td><b>" + esc(num(b.remaining === undefined ? (num(b.entitled || b.total) - num(b.used)) : b.remaining)) + "</b></td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : emptyRow("مفيش أرصدة مسجلة — الأرصدة بتتولد من سياسة الإجازات.")) + "</div>";
+
+    var contentByTab = {
+      data: summary + objCard,
+      att: attCard,
+      leave: leavesCard + balCard,
+      pay: payCard,
+      docs: docsCard,
+      req: reqCard,
+      pen: penCard,
+      cust: custCard,
+      train: trainCard,
+      perf: revCard + objCard,
+      onb: onbCard
+    };
+    var tabsBar = '<div class="file-actions" style="flex-wrap:wrap;gap:6px;margin:14px 0">' +
+      EMP_TABS.map(function (t) {
+        return '<button class="btn small' + (tab === t[0] ? " primary" : "") + '" type="button" data-act="emp-tab" data-id="' + t[0] + '">' + esc(t[1]) + "</button>";
+      }).join("") + "</div>";
+
     return {
       title: e.name || "ملف الموظف",
       crumb: (e.code || "") + (e.jobTitle ? " · " + e.jobTitle : ""),
@@ -495,11 +622,12 @@
               ? '<button class="btn small primary" data-act="restore-employee" data-id="' + esc(e.id) + '">استرجاع الملف</button>'
               : '<button class="btn small danger" data-act="delete-employee" data-id="' + esc(e.id) + '">أرشفة</button>') +
           "</div></div>" +
-        '<div class="file-layout"><div class="file-col">' + summary + objCard + "</div>" +
-          '<div class="file-col side-2">' + attCard + "</div>" +
-          '<div class="file-col">' + leavesCard + docsCard + "</div></div>"
+        tabsBar +
+        '<div class="file-layout"><div class="file-col">' + (contentByTab[tab] || summary) + "</div></div>"
     };
   };
+
+  A["emp-tab"] = function (id) { S.empTab = id || "data"; D.render(); };
 
   /* ---------------- مسار الموافقة على الإجازة ---------------- */
   function levelBadge(status, label) {

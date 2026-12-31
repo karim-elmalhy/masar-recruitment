@@ -17,6 +17,14 @@
     return arr("employees").filter(function (e) { return String(e.id) === String(id); })[0] || null;
   }
   function today() { return new Date().toISOString().slice(0, 10); }
+  /* الموظف المختار من الزرار اللي اتضغط في ملف الموظف (delegated event) */
+  function empFromEvent(ev) {
+    try {
+      var el = ev && ev.target && ev.target.closest ? ev.target.closest("[data-emp]") : null;
+      return el ? (el.getAttribute("data-emp") || "") : "";
+    } catch (e) { return ""; }
+  }
+
   function val(id) { var el = document.getElementById(id); return el ? el.value : ""; }
   function fail(id, m) { var el = document.getElementById(id); if (el) { el.hidden = false; el.textContent = m; } }
   function empOptions(sel) {
@@ -172,9 +180,10 @@
       startDate: val("trStart"), endDate: val("trEnd"), hours: val("trHours"), cost: val("trCost"), status: val("trStatus")
     }, function () { D.toast("اتحفظ البرنامج"); });
   };
-  A["enroll-new"] = function (trainingId) {
+  A["enroll-new"] = function (trainingId, act, ev) {
+    var preEmp = empFromEvent(ev);
     D.modal("<h2>ترشيح موظف</h2>" +
-      '<div class="field"><label for="enEmp">الموظف</label><select class="input" id="enEmp">' + empOptions("") + "</select></div>" +
+      '<div class="field"><label for="enEmp">الموظف</label><select class="input" id="enEmp">' + empOptions(preEmp) + "</select></div>" +
       '<div class="field"><label for="enStatus">الحالة</label><select class="input" id="enStatus">' +
       Object.keys(E_STATUS).map(function (k) { return '<option value="' + k + '">' + E_STATUS[k] + "</option>"; }).join("") +
       "</select></div>" +
@@ -236,9 +245,11 @@
         '<div class="card">' + body + "</div>"
     };
   };
-  A["custody-edit"] = function (id) {
+  A["custody-edit"] = function (id, act, ev) {
     var c = id ? custody().filter(function (x) { return String(x.id) === String(id); })[0] : {};
     c = c || {};
+    var empId = empFromEvent(ev);
+    if (!c.id && empId) c.employeeId = empId;
     D.modal("<h2>" + (c.id ? "تعديل عهدة" : "تسليم عهدة") + "</h2>" +
       '<input type="hidden" id="cuId" value="' + esc(c.id || "") + '">' +
       '<div class="field"><label for="cuEmp">الموظف</label><select class="input" id="cuEmp">' + empOptions(c.employeeId) + "</select></div>" +
@@ -292,9 +303,11 @@
         '<div class="card">' + body + "</div>"
     };
   };
-  A["onboarding-edit"] = function (id) {
+  A["onboarding-edit"] = function (id, act, ev) {
     var t = id ? tasks().filter(function (x) { return String(x.id) === String(id); })[0] : {};
     t = t || {};
+    var empId = empFromEvent(ev);
+    if (!t.id && empId) t.employeeId = empId;
     D.modal("<h2>" + (t.id ? "تعديل مهمة" : "مهمة تأهيل") + "</h2>" +
       '<input type="hidden" id="obId" value="' + esc(t.id || "") + '">' +
       '<div class="field"><label for="obEmp">الموظف</label><select class="input" id="obEmp">' + empOptions(t.employeeId) + "</select></div>" +
