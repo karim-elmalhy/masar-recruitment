@@ -29,6 +29,13 @@
     hit = list.filter(function (e) { return String(e.nationalId || "").trim() === key; })[0];
     return hit || null;
   }
+  /* صلاحيات الجلسة: الباك-إند بيرجّعها في hrData، والمالك عنده '*' */
+  function canDo(group) {
+    var perms = (S.hr && S.hr.myPermissions) || ["*"];
+    return perms.indexOf("*") >= 0 || perms.indexOf(group) >= 0;
+  }
+  if (window.D) window.D.canDo = canDo;
+
   function deptName(id) {
     var d = (S.hr.departments || []).filter(function (x) { return x.id === id; })[0];
     return d ? d.name : "";
@@ -609,9 +616,11 @@
           "</div>" +
           '<div class="file-actions">' +
             '<button class="btn small" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
-            (e.status === "ended"
-              ? '<button class="btn small primary" data-act="restore-employee" data-id="' + esc(e.id) + '">استرجاع الملف</button>'
-              : '<button class="btn small danger" data-act="delete-employee" data-id="' + esc(e.id) + '">أرشفة</button>') +
+            (canDo("employees.archive")
+              ? (e.status === "ended"
+                ? '<button class="btn small primary" data-act="restore-employee" data-id="' + esc(e.id) + '">استرجاع الملف</button>'
+                : '<button class="btn small danger" data-act="delete-employee" data-id="' + esc(e.id) + '">أرشفة</button>')
+              : "") +
           "</div></div>" +
         tabsBar +
         '<div class="file-layout"><div class="file-col">' + (contentByTab[tab] || summary) + "</div></div>"
@@ -833,8 +842,10 @@
       '<div class="result-line" style="margin-top:12px"><span>' + esc(monthLabel(month)) + " · إجمالي الصافي: " + esc(money(totals.net)) + "</span>" +
       '<span class="spacer"></span>' +
       '<button class="btn small" data-act="pay-csv" type="button">تصدير Excel</button>' +
-      '<button class="btn small' + (anyPaid ? "" : " primary") + '" data-act="pay-approve" data-id="approved" type="button"' + (anyPaid ? " disabled" : "") + ">اعتماد الدورة</button>" +
-      '<button class="btn small" data-act="pay-approve" data-id="paid" type="button"' + (lines.length ? "" : " disabled") + ">تسجيل الصرف</button>" +
+      (canDo("payroll.approve")
+        ? '<button class="btn small' + (anyPaid ? "" : " primary") + '" data-act="pay-approve" data-id="approved" type="button"' + (anyPaid ? " disabled" : "") + ">اعتماد الدورة</button>" +
+          '<button class="btn small" data-act="pay-approve" data-id="paid" type="button"' + (lines.length ? "" : " disabled") + ">تسجيل الصرف</button>"
+        : '<span class="small muted">الاعتماد محتاج صلاحية اعتماد الرواتب</span>') +
       "</div></div>";
 
     return {

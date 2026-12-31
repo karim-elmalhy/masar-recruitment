@@ -116,7 +116,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
-    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, saveTraining_: saveTraining_, enrollTraining_: enrollTraining_, setEnrollmentStatus_: setEnrollmentStatus_, saveCustody_: saveCustody_, returnCustody_: returnCustody_, saveOnboardingTask_: saveOnboardingTask_, onboardingData_: onboardingData_, mySpace_: mySpace_, orgTree_: orgTree_, ACTION_GROUP: ACTION_GROUP, ROLE_GROUPS: ROLE_GROUPS, saveCv_: saveCv_, login_: login_, runPayroll_: runPayroll_,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, saveTraining_: saveTraining_, enrollTraining_: enrollTraining_, setEnrollmentStatus_: setEnrollmentStatus_, saveCustody_: saveCustody_, returnCustody_: returnCustody_, saveOnboardingTask_: saveOnboardingTask_, onboardingData_: onboardingData_, mySpace_: mySpace_, orgTree_: orgTree_, ACTION_GROUP: ACTION_GROUP, ROLE_GROUPS: ROLE_GROUPS, saveCv_: saveCv_, login_: login_, hashPass_: hashPass_, runPayroll_: runPayroll_,' +
     ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -262,7 +262,7 @@ function load(env) {
 
   var full = Object.keys(T.hrDataAll_());
   var owner = T.hrData_({ role: 'hr_admin', owner: true });
-  ok('المالك بياخد كل المفاتيح', Object.keys(owner).length === full.length, Object.keys(owner).length + '/' + full.length);
+  ok('المالك بياخد كل المفاتيح', Object.keys(owner).length >= full.length, Object.keys(owner).length + '/' + full.length);
 
   var hr = T.hrData_(T.requireAction_({ token: T.makeToken_('usr_1', 'hr_manager') }, 'hrData'));
   ok('مدير HR مبياخدش الرواتب', hr.payroll === undefined && hr.loans === undefined);
@@ -610,11 +610,11 @@ function load(env) {
 
   ok('hrData بيرجّع صلاحيات الجلسة', (function () {
     var d = T.hrData_(T.requireAction_({ token: hr }, 'hrData'));
-    return Object.prototype.toString.call(d.permissions) === '[object Array]' && d.permissions.indexOf('employees.write') >= 0;
+    return Object.prototype.toString.call(d.myPermissions) === '[object Array]' && d.myPermissions.indexOf('employees.write') >= 0;
   })());
   ok('المالك صلاحياته *', (function () {
     var d = T.hrData_(T.requireAction_({ pin: '12345678' }, 'hrData'));
-    return d.permissions && d.permissions[0] === '*';
+    return d.myPermissions && d.myPermissions[0] === '*';
   })());
 
   /* حدود الـ CV */
@@ -641,6 +641,30 @@ function load(env) {
   var log = T.readAll_('AuditLog').filter(function (r) { return String(r.action).indexOf('login') === 0; });
   ok('المحاولة الفاشلة اتسجلت في السجل', log.length >= 1 && log[0].action === 'login_failed', JSON.stringify(log.slice(0, 1)));
   ok('السجل فيه مصدر الدخول', log[0].source === 'login', String(log[0].source));
+})();
+
+/* ---- 13) شيت Users قديم من غير عمود grants ---- */
+(function testOldUsersSheet() {
+  console.log('\n[13] توافق الشيت القديم (مفيش عمود grants)');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var us = ss.insertSheet('Users');
+  /* رؤوس v9 بالحرف، من غير grants */
+  us.appendRow(['id','employeeId','name','email','phone','role','scope','authMethod','passHash','salt','active','lastLoginAt','createdAt','updatedAt']);
+  var salt = 'salt1';
+  us.appendRow(['usr_1','emp_1','هدى','hoda@masar.example','','hr_manager','all','password',T.hashPass_('pass1234', salt), salt,'true','','','']);
+  env.PropertiesService.getScriptProperties().setProperty('ADMIN_PIN', '12345678');
+
+  var res = T.login_('hoda@masar.example', 'pass1234');
+  ok('الدخول شغال على شيت قديم', res.ok === true && !!res.token, JSON.stringify(res).slice(0, 80));
+  ok('الأكشنز شغالة', (function () {
+    try { T.requireAction_({ token: res.token }, 'saveEmployee'); return true; } catch (e) { return false; }
+  })());
+  ok('العمود grants اتضاف لوحده', (function () {
+    var hdr = us.getRange(1, 1, 1, us.getLastColumn()).getValues()[0].map(String);
+    return hdr.indexOf('grants') >= 0;
+  })(), JSON.stringify(us.getRange(1, 1, 1, us.getLastColumn()).getValues()[0]));
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

@@ -872,9 +872,9 @@ function orgTree_(body) {
 
 function hrData_(ctx) {
   var data = hrDataAll_();
-  /* الواجهة بتستخدم دي عشان تخفي الأزرار اللي هتفشل */
-  if (ctx && ctx.owner) data.permissions = ['*'];
-  else if (ctx && ctx.role) data.permissions = (ROLE_GROUPS[ctx.role] || []).concat(userGrants_(ctx.user));
+  /* صلاحيات الجلسة — باسم مختلف عن جدول Permissions اللي بيرجع في نفس الرد */
+  if (ctx && ctx.owner) data.myPermissions = ['*'];
+  else if (ctx && ctx.role) data.myPermissions = (ROLE_GROUPS[ctx.role] || []).concat(userGrants_(ctx.user));
   if (!ctx || !ctx.role || ctx.owner) return data;
   var allow = ROLE_DATA[ctx.role] || [];
   if (allow.indexOf('*') >= 0) return data;
