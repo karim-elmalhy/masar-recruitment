@@ -1472,6 +1472,42 @@
     });
 
     /* عناصر <select> بتنفّذ إجراءها على change مش على click */
+    /* تصدير موحّد لأي شاشة فيها جدول: Excel أو PDF من نفس الجدول المعروض */
+    function currentTable() {
+      var t = document.querySelector("main table.data") || document.querySelector("main table");
+      if (!t) return null;
+      var head = [].map.call(t.querySelectorAll("thead th"), function (h) { return h.innerText.trim(); }).filter(function (x) { return x !== ""; });
+      var rows = [].map.call(t.querySelectorAll("tbody tr"), function (tr) {
+        return [].map.call(tr.children, function (td) { return td.innerText.replace(/\s+/g, " ").trim(); });
+      });
+      if (!head.length || !rows.length) return null;
+      return { head: head, rows: rows };
+    }
+    function exportCurrent(kind) {
+      var t = currentTable();
+      if (!t) { toast("الشاشة دي مفيش فيها جدول يتصدّر", true); return; }
+      var title = (document.querySelector("main h1, main h2") || {}).innerText || document.title;
+      var name = "masar-" + (S.view || "export");
+      if (!window.MasarExport) { toast("مكتبة التصدير مش محمّلة", true); return; }
+      if (kind === "excel") MasarExport.excel(name, title, t.head, t.rows);
+      else MasarExport.pdf(title, t.head, t.rows);
+      toast(kind === "excel" ? "اتصدّر Excel" : "اتفتح ملف الطباعة/PDF");
+    }
+    window.DashActions = window.DashActions || {};
+    window.DashActions["export-excel"] = function () { exportCurrent("excel"); };
+    window.DashActions["export-pdf"] = function () { exportCurrent("pdf"); };
+    /* زرارين تصدير في الشريط العلوي — بيشتغلوا على جدول الشاشة الحالية */
+    (function mountExport() {
+      var bar = document.querySelector(".topbar");
+      if (!bar || document.getElementById("exportBar")) return;
+      var wrap = document.createElement("div");
+      wrap.id = "exportBar";
+      wrap.style.cssText = "display:flex;gap:6px;margin-inline-start:8px";
+      wrap.innerHTML = '<button class="btn small" type="button" data-act="export-excel" title="تصدير Excel">Excel</button>' +
+        '<button class="btn small" type="button" data-act="export-pdf" title="طباعة / PDF">PDF</button>';
+      bar.appendChild(wrap);
+    })();
+
     document.addEventListener("change", function (ev) {
       var el = ev.target.closest ? ev.target.closest("select[data-act]") : null;
       if (!el) return;

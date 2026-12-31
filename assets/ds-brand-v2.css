@@ -94,3 +94,10 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   width: 3px; border-radius: 0; background: var(--lime, #a3e635);
 }
 .sidebar, .sidebar * { animation: none !important; }
+
+/* كارت الطلب على الموبايل: النوع والاسم في سطرين مرتبين مش متداخلين */
+@media (max-width: 600px) {
+  .card-head h2 { font-size: 15px; line-height: 1.5; }
+  .card-head { flex-wrap: wrap; gap: 6px; }
+  .card-head .badge { white-space: normal; }
+}
