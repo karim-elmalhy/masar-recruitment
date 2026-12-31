@@ -251,13 +251,24 @@
       ["نورهان فؤاد", "مسؤول تشغيل", "d3", "2022-03-14", 12500],
       ["عمر جلال", "مندوب مبيعات", "d2", "2025-02-10", 8000]
     ];
+    /* الموظف التجريبي بيحمل نفس أعمدة جدول Employees بالظبط — عشان الكارت
+       والقائمة والرواتب والتقارير يعرضوا نفس الأرقام، مفيش خانة فاضية بلا سبب */
     var employees = people.map(function (p, i) {
+      var basic = p[4];
       return {
         id: "emp_demo_" + (i + 1), code: "MSR-0" + (10 + i), name: p[0], jobTitle: p[1],
         department: p[2], hireDate: p[3], status: "active",
         phone: "0100000000" + i, email: "emp" + (i + 1) + "@masar.example",
         contractType: "دائم", contractEnd: (y + 1) + "-" + ("0" + ((i % 6) + 1)).slice(-2) + "-28",
-        managerId: i === 0 ? "" : "emp_demo_1"
+        managerId: i === 0 ? "" : "emp_demo_1",
+        grade: "G" + ((i % 3) + 1),
+        basicSalary: basic,
+        allowances: Math.round(basic * 0.15),
+        insuranceNo: "INS-" + (1000 + i),
+        nationalId: "290010112345" + ("0" + (10 + i)).slice(-2),
+        birthDate: (1990 + (i % 8)) + "-0" + ((i % 9) + 1) + "-1" + (i % 9),
+        address: "الإسكندرية — عنوان تجريبي",
+        shiftId: "", weeklyOff: ""
       };
     });
     var statuses = ["present", "present", "present", "late", "present", "absent", "present", "remote", "leave"];
@@ -286,8 +297,16 @@
         var basic = people[i][4];
         var allow = Math.round(basic * 0.15);
         var ded = mi === 0 ? 0 : Math.round(basic * 0.02);
-        payroll.push({ id: "pay_" + m + "_" + i, employeeId: e.id, month: m, basic: basic, allowances: allow,
-          deductions: ded, net: basic + allow - ded, status: mi === 0 ? "draft" : "paid" });
+        /* نفس مكوّنات جدول Payroll الحقيقي: إجمالي، تأمينات 11%، ضريبة، شهداء، صافي */
+        var gross = basic + allow;
+        var ins = Math.round(gross * 0.11);
+        var tax = Math.round(Math.max(0, (gross - ins - 6000)) * 0.10);
+        var martyrs = Math.round(gross * 0.002);
+        payroll.push({ id: "pay_" + m + "_" + i, employeeId: e.id, employeeName: e.name, month: m,
+          basic: basic, allowances: allow, overtime: 0, bonus: 0,
+          gross: gross, employeeInsurance: ins, insurance: ins, tax: tax, martyrsFund: martyrs,
+          loanDeduction: 0, absenceDeduction: ded, otherDeductions: 0,
+          net: gross - ins - tax - martyrs - ded, status: mi === 0 ? "draft" : "paid" });
       });
     });
     var reviews = [
@@ -722,7 +741,14 @@
     }
     var nd = document.getElementById("notifDot");
     if (nd) nd.hidden = !((S.hr && (S.hr.leaves || []).filter(function (l) { return l.status === "pending"; }).length) || 0);
-    $("content").innerHTML = out.html;
+    /* شريط «مفلتر على موظف» — بيظهر في أي شاشة اتفتحت من ملف الموظف */
+    var focusBar = "";
+    if (S.empFocus) {
+      var fe = (S.hr && S.hr.employees || []).filter(function (x) { return String(x.id) === String(S.empFocus); })[0];
+      focusBar = '<div class="focus-bar"><span>مفلتر على: <b>' + esc(fe ? fe.name : "موظف") + "</b></span>" +
+        '<button class="btn small" type="button" data-act="emp-focus-clear">إظهار الكل</button></div>';
+    }
+    $("content").innerHTML = focusBar + out.html;
     if (out.after) out.after();
     $("sideNote").textContent = DEMO ? "وضع تجريبي — بيانات وهمية" : "متصل بالباك-إند";
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
