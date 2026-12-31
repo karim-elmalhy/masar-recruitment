@@ -210,15 +210,7 @@
   };
 
   (function registerNav() {
-    var NAV = D.NAV;
-    if (!Array.isArray(NAV)) return;
-    var has = {};
-    NAV.forEach(function (n) { if (!n.group) has[n[0]] = true; });
-    if (has.cycles) return;
-    var at = -1;
-    for (var i = 0; i < NAV.length; i++) { if (!NAV[i].group && NAV[i][0] === "performance") { at = i; break; } }
-    if (at < 0) return;
-    NAV.splice(at, 0, ["cycles", "دورات التقييم", "🔁"]);
+    if (D.addNav) D.addNav("perf", [["cycles", "دورات التقييم"]]);
   })();
 
   window.CycleViews = VIEWS;
