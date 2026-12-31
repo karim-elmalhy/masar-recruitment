@@ -241,7 +241,7 @@
             '<td class="nowrap"><button class="btn small" data-act="edit-late-bracket" data-id="' + esc(b.id) + '">تعديل</button> ' +
             '<button class="btn small danger" data-act="del-late-bracket" data-id="' + esc(b.id) + '">حذف</button></td></tr>';
         }).join("") + "</tbody></table></div>"
-      : '<p class="small muted">مفيش شرائح — أي تأخير بدون خصم.</p>';
+      : (window.MasarSetupHint ? window.MasarSetupHint("مفيش شرائح تأخير — أي تأخير دلوقتي بدون خصم", 3) : '<p class="small muted">مفيش شرائح — أي تأخير بدون خصم.</p>');
     return '<div class="card"><div class="card-head"><h2>شرائح التأخير</h2><span class="spacer"></span>' +
       '<button class="btn small primary" data-act="edit-late-bracket">شريحة جديدة</button></div>' +
       '<p class="small muted">كل شريحة ليها معادلة: <bdi dir="ltr">minutes * 0.5</bdi> نص دقيقة عن كل دقيقة، <bdi dir="ltr">minutes</bdi> دقيقة بدقيقة، ' +

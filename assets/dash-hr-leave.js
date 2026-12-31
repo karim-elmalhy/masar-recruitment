@@ -612,7 +612,7 @@
                 (String(t.requiresDoc) === "true" ? "<span>مستند مطلوب</span>" : "") + "</div>" +
               '<div class="file-actions"><button class="btn small" data-act="edit-leave-type" data-id="' + esc(t.id) + '">تعديل</button>' +
                 '<button class="btn small danger" data-act="del-leave-type" data-id="' + esc(t.id) + '">حذف</button></div></div>';
-          }).join("") + "</div>" : '<p class="small muted">مفيش أنواع — اضغط «نوع جديد».</p>') +
+          }).join("") + "</div>" : (window.MasarSetupHint ? window.MasarSetupHint("مفيش أنواع إجازات لسه", 2) : '<p class="small muted">مفيش أنواع — اضغط «نوع جديد».</p>')) +
         "</div>" +
         '<div class="card"><div class="card-head"><h2>مسار الاعتماد</h2><span class="spacer"></span>' +
           '<button class="btn small" data-act="edit-approval">مسار جديد</button></div>' +

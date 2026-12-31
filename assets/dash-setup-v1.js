@@ -211,8 +211,9 @@
   function stepReview() {
     var items = reviewItems();
     var list = items.map(function (it) {
-      return '<div class="result-line" style="border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap;gap:8px">' +
-        '<span class="badge warn">ناقص</span><span>' + esc(it.text) + '</span><span class="spacer"></span>' +
+      return '<div class="setup-review-row">' +
+        '<span class="badge warn">ناقص</span>' +
+        '<span class="setup-review-text">' + esc(it.text) + "</span>" +
         (it.step >= 0 ? '<button class="btn small" data-act="setup-go" data-id="' + it.step + '">افتح الخطوة</button>' : "") +
         "</div>";
     }).join("");
@@ -234,7 +235,7 @@
   VIEWS.setup = function () {
     var s = st();
     var step = STEPS[s.step] || STEPS[0];
-    var stepper = '<div class="chip-row" style="margin-bottom:12px">' + STEPS.map(function (x, i) {
+    var stepper = '<div class="setup-steps">' + STEPS.map(function (x, i) {
       return '<button class="chip' + (i === s.step ? " ok" : "") + '" data-act="setup-go" data-id="' + i + '" type="button">' +
         (i + 1) + ". " + esc(x.name) + "</button>";
     }).join("") + "</div>";
@@ -337,6 +338,15 @@
   };
 
   A["setup-finish"] = function () {
+    /* النجمة على الحقل معناها إجباري: الأرقام القانونية بتمنع الإنهاء لحد ما تتسجل */
+    var missing = COMPANY_FIELDS.filter(function (f) {
+      return f[3] && !String(setting(f[0]) || "").trim();
+    }).map(function (f) { return f[1]; });
+    if (missing.length) {
+      st().error = "مش هينفع ننهي المعالج قبل ما تسجّل: " + missing.join(" · ");
+      D.render();
+      return;
+    }
     api({ action: "saveSetting", key: "setup.done", value: "true" })
       .then(function () {
         st().done = true;
@@ -347,6 +357,21 @@
         });
       })
       .catch(failed);
+  };
+
+  /* أي شاشة فاضية تقدر تنادي الخطوة اللي بتملّيها — الباب واحد مش رسالة عامة */
+  A["setup-goto"] = function (id) {
+    var s2 = st();
+    s2.step = Math.max(0, Math.min(STEPS.length - 1, Number(id) || 0));
+    s2.saved = "";
+    writeStep(s2.step);
+    if (D.setView) D.setView("setup");
+  };
+  window.MasarSetupHint = function (text, step) {
+    return '<div class="empty" style="text-align:start"><strong>' + text + "</strong>" +
+      '<div class="file-actions" style="margin-top:10px;justify-content:flex-start">' +
+      '<button class="btn small primary" data-act="setup-goto" data-id="' + Number(step) + '">افتح خطوة المعالج</button>' +
+      "</div></div>";
   };
 
   if (D.addNav) D.addNav("settings", [["setup", "أول تشغيل"]]);

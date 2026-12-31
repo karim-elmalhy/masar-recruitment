@@ -170,7 +170,7 @@
     }).join("");
     var deptCard = '<div class="card"><div class="card-head"><h2>توزيع الموظفين</h2><span class="spacer"></span>' +
         '<button class="btn small" data-act="go" data-id="reports">التقارير</button></div>' +
-      (deptBars ? '<div class="bars two">' + deptBars + "</div>" : '<p class="small muted">مفيش إدارات مسجلة.</p>') + "</div>";
+      (deptBars ? '<div class="bars two">' + deptBars + "</div>" : (window.MasarSetupHint ? window.MasarSetupHint("مفيش إدارات مسجلة", 1) : '<p class="small muted">مفيش إدارات مسجلة.</p>')) + "</div>";
 
     var extra = '<div class="grid two" style="margin-top:14px">' + pendCard + logCard + "</div>" +
       '<div class="wide-row">' + todayCard + "</div>" + '<div class="wide-row">' + deptCard + "</div>";
@@ -1954,7 +1954,7 @@
               var mgr = empById(d.managerId);
               return "<tr><td>" + esc(d.name) + "</td><td>" + esc(mgr ? mgr.name : "—") + "</td>" +
                 '<td><button class="btn small danger" data-act="delete-dept" data-id="' + esc(d.id) + '">حذف</button></td></tr>';
-            }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش إدارات مسجلة.</p>') +
+            }).join("") + "</tbody></table></div>" : (window.MasarSetupHint ? window.MasarSetupHint("مفيش إدارات مسجلة", 1) : '<p class="small muted">مفيش إدارات مسجلة.</p>')) +
         "</div>" +
         '<div class="card"><div class="card-head"><h2>الورديات وأيام الراحة</h2></div>' +
           '<p class="small muted">الورديات بقت صفحة لوحدها جوه «الحضور والانصراف»: وقت العمل، سماح التأخير، البريك، وأيام العمل. يوم الراحة الأسبوعي بيتحدد لكل موظف من صفحته.</p>' +

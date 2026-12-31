@@ -278,3 +278,10 @@ body.drawer-locked { overflow: hidden; }
   .shell.side-collapsed .side-btn::before { content: none; }
   .shell.side-collapsed .side-brand { justify-content: space-between; padding-inline: 14px; }
 }
+
+/* شريط خطوات المعالج: شبكة بترتيب مضمون — flex-wrap في RTL كان بيلف ١٢٣ ثم ٦٥٤ */
+.setup-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 6px; direction: rtl; margin-bottom: 12px; }
+.setup-steps .chip { width: 100%; justify-content: center; text-align: center; }
+.setup-review-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: 8px 0; }
+.setup-review-row .setup-review-text { flex: 1 1 160px; }
+.setup-review-row .btn { margin-inline-start: auto; }
