@@ -71,7 +71,7 @@ var SHEETS = {
   OnboardingTasks: ['id','employeeId','candidateId','employeeName','task','owner','dueDate','done','doneAt','note','createdAt','updatedAt'],
   Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
   Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt',
-    'managerStatus','managerBy','managerAt','hrStatus','hrBy','hrAt','history'],
+    'managerStatus','managerBy','managerAt','hrStatus','hrBy','hrAt','history','substitute','substituteName'],
   Settings: ['key','value','label','note','updatedAt'],
   /* ===== المرحلة الثانية ===== */
   Payroll: ['id','month','employeeId','employeeName','basic','allowances','overtime','bonus',

@@ -553,6 +553,8 @@
         '<div class="field"><label for="lvFrom">من</label><input class="input" id="lvFrom" type="date"></div>' +
         '<div class="field"><label for="lvTo">إلى</label><input class="input" id="lvTo" type="date"></div></div>' +
       '<div id="lvPreview" class="hint-box" style="margin-top:10px">اختار التواريخ عشان نحسب أيام العمل والرصيد.</div>' +
+      '<div class="field" style="margin-top:10px"><label for="lvSub">من ينوب عني في العمل</label><select class="select" id="lvSub"><option value="">— اختر —</option>' +
+        emps.map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name) + "</option>"; }).join("") + "</select></div>" +
       '<div class="field" style="margin-top:10px"><label for="lvReason">السبب</label><input class="input" id="lvReason"></div>' +
       '<div class="modal-foot"><button class="btn primary" data-act="save-leave">حفظ</button>' +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
@@ -590,6 +592,13 @@
     function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
     var leave = { employeeId: v("lvEmp"), type: v("lvType") || "annual", fromDate: v("lvFrom"), toDate: v("lvTo"), reason: v("lvReason") };
     if (!leave.fromDate || !leave.toDate) { D.toast("حدد التواريخ", true); return; }
+    var subId = v("lvSub");
+    if (subId) {
+      if (String(subId) === String(leave.employeeId)) { D.toast("الموظف ما ينوبش عن نفسه — اختار زميل تاني.", true); return; }
+      var sub = activeEmployees().filter(function (e) { return String(e.id) === String(subId); })[0] || {};
+      leave.substitute = subId;
+      leave.substituteName = sub.name || "";
+    }
     D.api({ action: "saveLeave", pin: S.pin, leave: leave }).then(function () {
       D.closeModal(); D.toast("اتسجل الطلب ودخل مسار الاعتماد");
       refresh();
