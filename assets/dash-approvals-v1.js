@@ -28,7 +28,9 @@
       out.push({ kind: "mission", id: m.id, who: m.employeeName || empName(m.employeeId), what: "مأمورية " + (m.destination || "") + " · " + dt(m.fromDate), detail: m.purpose || "", type: "مأمورية" });
     });
     arr("requests").filter(function (r) { return String(r.status) === "pending"; }).forEach(function (r) {
-      out.push({ kind: "request", id: r.id, who: r.employeeName || empName(r.employeeId), what: r.subject || "طلب", detail: r.note || "", type: "طلب" });
+      out.push({ kind: "request", id: r.id, who: r.employeeName || empName(r.employeeId), what: r.subject || "طلب",
+        detail: r.note || "", type: String(r.type) === "data_change" ? "تعديل بيانات" : "طلب",
+        done: String(r.type) === "data_change" });
     });
     return out;
   }
@@ -48,7 +50,10 @@
         '<div class="approval-actions">' +
           '<button class="btn primary" data-act="approval-yes" data-id="' + esc(it.id) + '" data-kind="' + esc(it.kind) + '">موافقة</button>' +
           '<button class="btn danger" data-act="approval-no" data-id="' + esc(it.id) + '" data-kind="' + esc(it.kind) + '">رفض</button>' +
-        "</div></div>";
+          (it.done ? '<button class="btn" data-act="approval-done" data-id="' + esc(it.id) + '">تم التنفيذ</button>' : "") +
+        "</div>" +
+        (it.done ? '<p class="small muted" style="margin:8px 0 0">«تم التنفيذ» بيطبّق التعديل على ملف الموظف. الموافقة بتسجّل القرار بس.</p>' : "") +
+        "</div>";
     }).join("");
     return {
       title: "موافقاتي", crumb: "طلبات مستنية قرارك",
@@ -73,6 +78,14 @@
   }
   A["approval-yes"] = function (id, el) { decide(el.getAttribute("data-kind"), id, "approved"); };
   A["approval-no"] = function (id, el) { decide(el.getAttribute("data-kind"), id, "rejected"); };
+  /* تنفيذ الطلب: بيقفل الطلب وبينفّذ أثره (تعديل البيانات بيتطبّق على الملف) */
+  A["approval-done"] = function (id) {
+    var reason = (document.getElementById("rsn_" + id) || {}).value || "";
+    D.api({ action: "saveRequest", pin: S.pin, request: { id: id, status: "done", note: reason } }).then(function () {
+      D.toast("اتنفّذ الطلب");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر تنفيذ الطلب", true); });
+  };
 
   if (D.addNav) D.addNav("home", [["approvals", "موافقاتي"]]);
 })();

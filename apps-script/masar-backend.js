@@ -3808,10 +3808,18 @@ function saveRequest_(request, decision) {
     if (!current) throw new Error('الطلب غير موجود');
     rec = merge_(current, request);
     if (decision) {
+      /* «موافقة» من اللوحة معناها الطلب دخل التنفيذ، مش حالة خامسة */
+      if (String(decision) === 'approved') decision = 'in_progress';
       if (allowed.indexOf(decision) < 0) throw new Error('حالة طلب غير صحيحة');
       rec.status = decision;
     }
+    if (String(rec.status) === 'approved') rec.status = 'in_progress';
     if (rec.status && allowed.indexOf(rec.status) < 0) throw new Error('حالة طلب غير صحيحة');
+    /* تعديل بيانات: التطبيق على الملف وقت «تم» بس — نفس قاعدة caseDecision_ */
+    if (String(rec.status) === 'done' && String(rec.type) === 'data_change' && !rec.appliedAt) {
+      applyDataChange_(rec);
+      rec.appliedAt = new Date().toISOString();
+    }
     rec.updatedAt = new Date().toISOString();
     updateRow_('Requests', rec);
     return rec;
