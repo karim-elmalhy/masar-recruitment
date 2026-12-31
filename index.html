@@ -26,16 +26,16 @@ html{overflow-x:hidden}
   .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .mod-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
   .mod { background: #fff; border: 1px solid #e3ece9; border-radius: 14px; padding: 16px; }
-  .mod h3 { margin: 0 0 6px; font-size: 16px; color: #0b5e52; }
-  .mod p { margin: 0; font-size: 13.5px; color: #5b6b68; line-height: 1.8; }
-  .mod .ico { width: 34px; height: 34px; border-radius: 10px; background: #eaf4f1; color: #0b5e52; display: grid; place-items: center; margin-bottom: 10px; font-size: 17px; }
+  .mod h3 { margin: 0 0 6px; font-size: 16px; color: #3f5233; }
+  .mod p { margin: 0; font-size: 13.5px; color: #75797b; line-height: 1.8; }
+  .mod .ico { width: 34px; height: 34px; border-radius: 10px; background: #eef1ea; color: #3f5233; display: grid; place-items: center; margin-bottom: 10px; font-size: 17px; }
   .steps-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; counter-reset: st; }
   .step-card { background: #fff; border: 1px solid #e3ece9; border-radius: 14px; padding: 16px 16px 16px 44px; position: relative; }
-  .step-card::before { counter-increment: st; content: counter(st); position: absolute; inset-inline-start: 14px; top: 16px; width: 24px; height: 24px; border-radius: 50%; background: #0b5e52; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .step-card::before { counter-increment: st; content: counter(st); position: absolute; inset-inline-start: 14px; top: 16px; width: 24px; height: 24px; border-radius: 50%; background: #3f5233; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
   .step-card b { display: block; margin-bottom: 4px; }
-  .step-card span { font-size: 13.5px; color: #5b6b68; line-height: 1.8; }
+  .step-card span { font-size: 13.5px; color: #75797b; line-height: 1.8; }
   .price-card { background: #fff; border: 1px solid #e3ece9; border-radius: 16px; padding: 20px; }
-  .price-card .tag { display: inline-block; font-size: 12px; font-weight: 700; color: #0b5e52; background: #eaf4f1; border-radius: 99px; padding: 3px 10px; }
+  .price-card .tag { display: inline-block; font-size: 12px; font-weight: 700; color: #3f5233; background: #eef1ea; border-radius: 99px; padding: 3px 10px; }
   .price-card ul { margin: 12px 0 0; padding-inline-start: 18px; font-size: 13.5px; color: #41524f; line-height: 2; }
   .demo-form { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
   .demo-form .full { grid-column: 1 / -1; }
@@ -46,6 +46,7 @@ html{overflow-x:hidden}
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/ds-c-v1.css">
 <link rel="stylesheet" href="assets/ds-olive-site-v1.css">
+<link rel="stylesheet" href="assets/ds-olive-fix-v1.css">
 <style>
 /* هيرو «ج»: خلفية جرافيت، شبكة خطوط، لوحة مواصفات بأرقام مونو */
 .hero.site-hero { background: var(--dark); color: #fff; position: relative; overflow: hidden; padding: 60px 0 46px; }
