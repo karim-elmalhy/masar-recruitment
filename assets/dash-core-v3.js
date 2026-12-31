@@ -15,7 +15,11 @@
     var qp = new URLSearchParams(window.location.search);
     if (qp.has("api")) apiUrl = qp.get("api");
   } catch (e) {}
-  var DEMO = !apiUrl;
+  /* وضع العرض التجريبي: ?demo=1 بيفتح اللوحة ببيانات تجريبية من غير ما يلمس
+     الباك-إند الحقيقي — مفيد للعرض على عميل أو لمراجعة الشكل. */
+  var FORCE_DEMO = false;
+  try { FORCE_DEMO = new URLSearchParams(window.location.search).has("demo"); } catch (e) {}
+  var DEMO = !apiUrl || FORCE_DEMO;
   var DEMO_KEY = "masar.dash.demo.v1";
 
   var STAGES = [
