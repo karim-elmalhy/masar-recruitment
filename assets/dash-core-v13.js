@@ -398,7 +398,8 @@
       leaves: leaves, payroll: payroll, reviews: reviews, requests: requests, objectives: [],
       leaveTypes: [{ code: "annual", name: "سنوية" }, { code: "sick", name: "مرضية" }],
       leaveBalances: [], holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
-      reviewCycles: [], settings: [],
+      reviewCycles: [],
+      settings: [{ key: "company.name", value: "Virginia Olive", label: "اسم الشركة في ترويسة النماذج" }, { key: "company.legalLine", value: "", label: "السطر القانوني" }],
       capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, auth: true }
     };
   }
