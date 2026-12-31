@@ -79,7 +79,8 @@ function load(env) {
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
     ' classifyAttendanceRows_: classifyAttendanceRows_, teamIds_: teamIds_,' +
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
-    ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_ };';
+    ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
+    ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -311,6 +312,39 @@ function load(env) {
   ok('حركة من غير نوع بتتحسب تسوية', T.leaveMovementsSummary_([{ days: 4 }]).settlement === 4);
   ok('حركة من غير أيام = صفر', T.leaveMovementsSummary_([{ kind: 'accrual' }]).total === 0);
   ok('رصيد سالب مسموح لو الحركات كده', T.leaveMovementsSummary_([{ kind: 'leave', days: -3 }]).total === -3);
+})();
+
+/* ---- شرائح التأخير ---- */
+(function testLateBrackets() {
+  console.log('\n[شرائح التأخير]');
+  var env = makeEnv();
+  var T = load(env);
+  var brackets = [
+    { id: 'b1', fromMinute: 1, toMinute: 15, formula: '', active: 'true' },
+    { id: 'b2', fromMinute: 16, toMinute: 30, formula: 'minutes * 0.5', active: 'true' },
+    { id: 'b3', fromMinute: 31, toMinute: 60, formula: 'minutes', active: 'true' },
+    { id: 'b4', fromMinute: 61, toMinute: 0, formula: 'minutes * 2', active: 'true' }
+  ];
+  ok('شريحة السماح بدون خصم', T.lateDeductionFor_(10, brackets).amount === 0);
+  ok('شريحة السماح اتطابقت', T.lateDeductionFor_(10, brackets).bracketId === 'b1');
+  ok('20 دقيقة × 0.5 = 10', T.lateDeductionFor_(20, brackets).amount === 10);
+  ok('45 دقيقة × 1 = 45', T.lateDeductionFor_(45, brackets).amount === 45);
+  ok('90 دقيقة في الشريحة المفتوحة = 180', T.lateDeductionFor_(90, brackets).amount === 180);
+  ok('صفر دقايق = صفر خصم', T.lateDeductionFor_(0, brackets).amount === 0);
+  ok('شريحة موقوفة مش بتتحسب', T.lateDeductionFor_(20, [{ id: 'x', fromMinute: 1, toMinute: 30, formula: 'minutes', active: 'false' }]).amount === 0);
+  ok('برة كل الشرائح = صفر', T.lateDeductionFor_(20, [{ id: 'y', fromMinute: 31, toMinute: 60, formula: 'minutes' }]).amount === 0);
+  ok('معادلة بأجر الساعة', T.lateDeductionFor_(60, [{ id: 'z', fromMinute: 1, toMinute: 0, formula: 'hourly * 0.5' }], { hourly: 100 }).amount === 50);
+  ok('الخصم مش بيبقى سالب', T.lateDeductionFor_(30, [{ id: 'n', fromMinute: 1, toMinute: 0, formula: '0 - minutes' }]).amount === 0);
+
+  console.log('\n[تقييم معادلة الخصم]');
+  ok('جمع وطرح', T.evalLateFormula_('minutes + 5 - 2', { minutes: 10 }) === 13);
+  ok('ضرب وقسمة', T.evalLateFormula_('minutes * 2 / 4', { minutes: 10 }) === 5);
+  ok('أقواس', T.evalLateFormula_('(minutes + 10) * 2', { minutes: 5 }) === 30);
+  ok('سالب في الأول', T.evalLateFormula_('-minutes + 4', { minutes: 3 }) === 1);
+  ok('معادلة فاضية = صفر', T.evalLateFormula_('', { minutes: 9 }) === 0);
+  ok('متغير مش معروف بيترفض', (function () { try { T.evalLateFormula_('foo * 2', { minutes: 1 }); return false; } catch (e) { return true; } })());
+  ok('قوس مش مقفول بيترفض', (function () { try { T.evalLateFormula_('(minutes * 2', { minutes: 1 }); return false; } catch (e) { return true; } })());
+  ok('رمز غريب بيترفض', (function () { try { T.evalLateFormula_('minutes ^ 2', { minutes: 1 }); return false; } catch (e) { return true; } })());
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

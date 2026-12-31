@@ -479,6 +479,12 @@
         { id: "lg_office", code: "office", name: "موظفين المكاتب", typeCodes: "annual,sick,unpaid,maternity", active: "true" },
         { id: "lg_field", code: "field", name: "العاملين الميدانيين", typeCodes: "annual,sick,unpaid", active: "true" }
       ],
+      lateBrackets: [
+        { id: "lb_1", fromMinute: 1, toMinute: 15, formula: "", note: "سماح — بدون خصم", active: "true", sortOrder: 1 },
+        { id: "lb_2", fromMinute: 16, toMinute: 30, formula: "minutes * 0.5", note: "نص دقيقة عن كل دقيقة", active: "true", sortOrder: 2 },
+        { id: "lb_3", fromMinute: 31, toMinute: 60, formula: "minutes", note: "دقيقة بدقيقة", active: "true", sortOrder: 3 },
+        { id: "lb_4", fromMinute: 61, toMinute: 0, formula: "minutes * 2", note: "ضعف المدة", active: "true", sortOrder: 4 }
+      ],
       leaveMovements: [
         { id: "lm_1", employeeId: "emp_demo_1", year: String(new Date().getFullYear()), typeCode: "annual", kind: "opening", days: 7, effectiveDate: String(new Date().getFullYear()) + "-01-01", note: "رصيد افتتاحي من 2025" },
         { id: "lm_2", employeeId: "emp_demo_1", year: String(new Date().getFullYear()), typeCode: "annual", kind: "accrual", days: 21, effectiveDate: String(new Date().getFullYear()) + "-01-01", note: "استحقاق السنة" },
@@ -989,6 +995,17 @@
           case "deleteLeaveType":
             if (!need(p.id, "مفيش نوع محدد.")) return;
             hw.leaveTypes = (hw.leaveTypes || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          case "lateBrackets":
+            resolve({ ok: true, brackets: hw.lateBrackets || [] }); return;
+          case "saveLateBracket": {
+            var lb = p.bracket || {};
+            if (!need(Number(lb.fromMinute), "من دقيقة مطلوبة.")) return;
+            upsert(hw.lateBrackets = hw.lateBrackets || [], lb, "lb_");
+            demoHrSave(hw); resolve({ ok: true, bracket: lb }); return;
+          }
+          case "deleteLateBracket":
+            hw.lateBrackets = (hw.lateBrackets || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true }); return;
           case "balanceStatement": {
             var bsYear = String(p.year || new Date().getFullYear());

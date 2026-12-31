@@ -225,9 +225,32 @@
     return rows;
   }
 
+  /* شرائح التأخير: المعادلة بتتقيّم في الباك إند، والشاشة بتعرضها زي ما هي */
+  function lateBracketRows() { return arr("lateBrackets"); }
+  function lateBracketsCard() {
+    var rows = lateBracketRows();
+    var body = rows.length
+      ? '<div class="table-wrap"><table class="data"><thead><tr><th>من دقيقة</th><th>لحد دقيقة</th><th>معادلة الخصم</th><th>يعني إيه</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        rows.map(function (b) {
+          return "<tr><td>" + num(b.fromMinute) + "</td>" +
+            "<td>" + (num(b.toMinute) ? num(b.toMinute) : "ما فوق") + "</td>" +
+            '<td><bdi dir="ltr">' + esc(b.formula || "—") + "</bdi></td>" +
+            '<td class="small muted">' + esc(b.note || (b.formula ? "" : "بدون خصم")) + "</td>" +
+            "<td>" + (String(b.active) === "false" ? '<span class="badge">موقوفة</span>' : '<span class="badge ok">شغالة</span>') + "</td>" +
+            '<td class="nowrap"><button class="btn small" data-act="edit-late-bracket" data-id="' + esc(b.id) + '">تعديل</button> ' +
+            '<button class="btn small danger" data-act="del-late-bracket" data-id="' + esc(b.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>"
+      : '<p class="small muted">مفيش شرائح — أي تأخير بدون خصم.</p>';
+    return '<div class="card"><div class="card-head"><h2>شرائح التأخير</h2><span class="spacer"></span>' +
+      '<button class="btn small primary" data-act="edit-late-bracket">شريحة جديدة</button></div>' +
+      '<p class="small muted">كل شريحة ليها معادلة: <bdi dir="ltr">minutes * 0.5</bdi> نص دقيقة عن كل دقيقة، <bdi dir="ltr">minutes</bdi> دقيقة بدقيقة، ' +
+      'أو <bdi dir="ltr">hourly * 0.25</bdi> بأجر الساعة. الشريحة اللي معادلاتها فاضية بتخصم صفر. الحساب في السيرفر، والمسير بيستخدم نفس النتيجة.</p>' +
+      body + "</div>";
+  }
+
   function paySettingsView() {
     var rows = payrollSettingRows();
-    return '<div class="card"><div class="card-head"><h2>الأرقام القانونية للرواتب</h2><span class="spacer"></span>' +
+    return lateBracketsCard() + '<div class="card"><div class="card-head"><h2>الأرقام القانونية للرواتب</h2><span class="spacer"></span>' +
       '<button class="btn small primary" data-act="save-pay-settings">حفظ التعديلات</button></div>' +
       '<div class="notice" style="margin-bottom:12px"><b>محتاجة تأكيد محاسب.</b> التأمينات وشرائح الضريبة والأجر التأميني بيتغيروا بقرارات وزارية — راجعهم كل يناير.</div>' +
       (rows.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الإعداد</th><th>القيمة</th><th>ملاحظة</th></tr></thead><tbody>' +
@@ -243,6 +266,40 @@
       }).join("") + "</div>" +
       "</div>";
   }
+  A["edit-late-bracket"] = function (id) {
+    var b = lateBracketRows().filter(function (x) { return String(x.id) === String(id); })[0] || {};
+    D.modal("<h2>" + (b.id ? "تعديل شريحة تأخير" : "شريحة تأخير جديدة") + "</h2>" +
+      '<div class="grid two">' +
+        '<div class="field"><label for="lbFrom">من دقيقة *</label><input class="input ltr" id="lbFrom" type="number" min="1" value="' + esc(b.fromMinute || "") + '"></div>' +
+        '<div class="field"><label for="lbTo">لحد دقيقة (0 = ما فوق)</label><input class="input ltr" id="lbTo" type="number" min="0" value="' + esc(b.toMinute || 0) + '"></div>' +
+      "</div>" +
+      '<div class="field" style="margin-top:10px"><label for="lbFormula">معادلة الخصم (فاضية = بدون خصم)</label>' +
+        '<input class="input ltr" id="lbFormula" value="' + esc(b.formula || "") + '" placeholder="minutes * 0.5"></div>' +
+      '<p class="small muted">المتاح: <bdi dir="ltr">minutes</bdi> (دقايق التأخير)، <bdi dir="ltr">hourly</bdi> (أجر الساعة)، <bdi dir="ltr">daily</bdi> (أجر اليوم). العمليات: + - * / وأقواس.</p>' +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="lbNote">الوصف</label><input class="input" id="lbNote" value="' + esc(b.note || "") + '" placeholder="نص دقيقة عن كل دقيقة"></div>' +
+        '<div class="field"><label for="lbActive">الحالة</label><select class="select" id="lbActive">' +
+          '<option value="true"' + (String(b.active) !== "false" ? " selected" : "") + ">شغالة</option>" +
+          '<option value="false"' + (String(b.active) === "false" ? " selected" : "") + ">موقوفة</option></select></div>" +
+      "</div>" +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-late-bracket"' + (b.id ? ' data-id="' + esc(b.id) + '"' : "") + ">حفظ</button>" +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["save-late-bracket"] = function (id) {
+    function v(k) { var el = document.getElementById(k); return el ? String(el.value || "").trim() : ""; }
+    if (!v("lbFrom")) { D.toast("اكتب من دقيقة", true); return; }
+    var payload = { fromMinute: v("lbFrom"), toMinute: v("lbTo") || 0, formula: v("lbFormula"), note: v("lbNote"), active: v("lbActive") };
+    if (id) payload.id = id;
+    D.api({ action: "saveLateBracket", pin: S.pin, bracket: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظت الشريحة"); reload();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["del-late-bracket"] = function (id) {
+    if (!window.confirm("تحذف الشريحة؟")) return;
+    D.api({ action: "deleteLateBracket", pin: S.pin, id: id }).then(function () { D.toast("اتحذفت"); reload(); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
   A["save-pay-settings"] = function () {
     var inputs = document.querySelectorAll("[data-setting]");
     var list = [];

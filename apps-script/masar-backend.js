@@ -109,6 +109,8 @@ var SHEETS = {
     'allowNegative','active','sortOrder','note','createdAt','updatedAt'],
   /* مجموعات الإجازات: كل موظف بيشوف أنواع مجموعته بس */
   LeaveGroups: ['id','code','name','typeCodes','note','active','createdAt','updatedAt'],
+  /* شرائح التأخير: من دقيقة، لدقيقة، معادلة الخصم (فاضية = بدون خصم) */
+  LateBrackets: ['id','fromMinute','toMinute','formula','note','active','sortOrder','createdAt','updatedAt'],
   /* حركات الرصيد: كل زيادة أو نقص بيتسجل هنا، والرصيد = مجموع الحركات */
   LeaveMovements: ['id','employeeId','employeeName','year','typeCode','kind','days','effectiveDate','note','refId','createdBy','createdAt'],
   LeaveBalances: ['id','employeeId','year','typeCode','entitled','carried','adjusted','note','createdAt','updatedAt'],
@@ -272,6 +274,9 @@ function doPost(e) {
       case 'saveLeaveType':   requireAction_(body, 'saveLeaveType'); return json_({ ok: true, type: saveLeaveType_(body.type || {}) });
       case 'deleteLeaveType': requireAction_(body, 'deleteLeaveType'); if (!deleteRow_('LeaveTypes', body.id)) throw new Error('النوع غير موجود'); cacheClear_(); return json_({ ok: true });
       case 'leaveGroups':     return json_(leaveGroupsData_());
+      case 'lateBrackets':    return json_({ ok: true, brackets: lateBracketRows_(), period: payrollPeriod_(body.month || '') });
+      case 'saveLateBracket': return json_({ ok: true, bracket: saveLateBracket_(requireAction_(body, 'saveLateBracket'), body.bracket || {}) });
+      case 'deleteLateBracket': requireAction_(body, 'deleteLateBracket'); return json_(deleteLateBracket_(body.id || ''));
       case 'leaveMovements':  return json_({ ok: true, movements: readAll_('LeaveMovements'), kinds: LEAVE_MOVE_KINDS });
       case 'saveLeaveMovement': return json_({ ok: true, movement: saveLeaveMovement_(requireAction_(body, 'saveLeaveMovement'), body.movement || {}) });
       case 'deleteLeaveMovement': requireAction_(body, 'deleteLeaveMovement'); return json_(deleteLeaveMovement_(body.id || ''));
@@ -1064,6 +1069,9 @@ var ACTION_DOMAIN = {
   leavePolicy: 'leaves',
   saveLeaveType: 'leaves',
   leaveGroups: 'leaves',
+  lateBrackets: 'payroll',
+  saveLateBracket: 'payroll',
+  deleteLateBracket: 'payroll',
   leaveMovements: 'leaves',
   saveLeaveMovement: 'leaves',
   deleteLeaveMovement: 'leaves',
@@ -2604,6 +2612,7 @@ function approvePayroll_(month, status) {
    ومكتوب جنبها «محتاج تأكيد محاسب». مفيش رقم قانوني ثابت هنا.
    ===================================================================== */
 var PAYROLL_SETTING_DEFAULTS = [
+  { key: 'payroll.attendanceCutoffDay', value: 0, label: 'تاريخ قطع الحضور الشهري (0 = الشهر الميلادي)', note: 'مثلاً 25: الشهر المحاسبي من 26 الشهر اللي فات لحد 25. الحضور والغياب والتأخير بيتحسبوا على الفترة دي.' },
   { key: 'payroll.insurance.employeeRate', value: 11, label: 'حصة العامل في التأمينات %', note: 'محتاج تأكيد محاسب — الحصة المعتادة 11%.' },
   { key: 'payroll.insurance.employerRate', value: 18.75, label: 'حصة صاحب العمل في التأمينات %', note: 'محتاج تأكيد محاسب.' },
   { key: 'payroll.insurance.minWage', value: 2700, label: 'الأجر التأميني الأدنى (جنيه/شهر)', note: 'محتاج تأكيد محاسب — بيتغير بقرار وزارى، راجعه كل يناير.' },
@@ -2715,9 +2724,11 @@ function monthlyTaxFor_(monthlyTaxable) {
 /* أيام الغياب والإجازات بدون راتب في الشهر */
 function monthAttendanceFor_(employeeId, month) {
   var absent = 0, unpaidDays = 0;
+  var period = payrollPeriod_(month);
   readAll_('Attendance').forEach(function (r) {
     if (String(r.employeeId) !== String(employeeId)) return;
-    if (String(r.date).slice(0, 7) !== String(month)) return;
+    var d = String(r.date).slice(0, 10);
+    if (d < period.from || d > period.to) return;
     if (r.status === 'absent') absent++;
   });
   readAll_('Leaves').forEach(function (l) {
@@ -2793,6 +2804,178 @@ function capInsuranceBase_(base) {
   return Math.round(b * 100) / 100;
 }
 
+/* ===== شرائح التأخير: المعادلة بتتقيّم في الباك إند، والمسير بيستخدم نفس النتيجة ===== */
+var LATE_BRACKET_DEFAULTS = [
+  { fromMinute: 1, toMinute: 15, formula: '', note: 'سماح — بدون خصم', sortOrder: 1 },
+  { fromMinute: 16, toMinute: 30, formula: 'minutes * 0.5', note: 'نص دقيقة عن كل دقيقة تأخير', sortOrder: 2 },
+  { fromMinute: 31, toMinute: 60, formula: 'minutes', note: 'دقيقة بدقيقة', sortOrder: 3 },
+  { fromMinute: 61, toMinute: 0, formula: 'minutes * 2', note: 'ضعف المدة', sortOrder: 4 }
+];
+
+function lateBracketRows_() {
+  var rows = readAll_('LateBrackets');
+  if (!rows.length) {
+    var now = new Date().toISOString();
+    LATE_BRACKET_DEFAULTS.forEach(function (b, i) {
+      var rec = merge_({}, b);
+      rec.id = 'LB-' + (i + 1);
+      rec.active = 'true';
+      rec.createdAt = now;
+      rec.updatedAt = now;
+      appendRow_('LateBrackets', rec);
+    });
+    cacheClear_();
+    rows = readAll_('LateBrackets');
+  }
+  return rows.slice().sort(function (a, b) { return numOr0_(a.fromMinute) - numOr0_(b.fromMinute); });
+}
+
+/* تقييم معادلة بسيطة بأمان: أرقام ومتغيرات و+ - * / ( ) بس، من غير eval */
+function evalLateFormula_(formula, vars) {
+  var src = String(formula || '').trim();
+  if (!src) return 0;
+  var toks = [];
+  var i = 0;
+  var names = Object.keys(vars || {});
+  while (i < src.length) {
+    var ch = src.charAt(i);
+    if (/\s/.test(ch)) { i++; continue; }
+    if (/[0-9.]/.test(ch)) {
+      var numStr = '';
+      while (i < src.length && /[0-9.]/.test(src.charAt(i))) { numStr += src.charAt(i); i++; }
+      toks.push({ t: 'num', v: Number(numStr) });
+      continue;
+    }
+    if (/[a-zA-Z_]/.test(ch)) {
+      var name = '';
+      while (i < src.length && /[a-zA-Z_0-9]/.test(src.charAt(i))) { name += src.charAt(i); i++; }
+      if (names.indexOf(name) < 0) throw new Error('متغير غير معروف في المعادلة: ' + name);
+      toks.push({ t: 'num', v: numOr0_(vars[name]) });
+      continue;
+    }
+    if ('+-*/()'.indexOf(ch) >= 0) { toks.push({ t: ch }); i++; continue; }
+    throw new Error('رمز غير مسموح في المعادلة: ' + ch);
+  }
+  var pos = 0;
+  function peek() { return toks[pos] ? toks[pos].t : null; }
+  function expr() {
+    var v = term();
+    while (peek() === '+' || peek() === '-') {
+      var op = toks[pos].t; pos++;
+      var r = term();
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  }
+  function term() {
+    var v = factor();
+    while (peek() === '*' || peek() === '/') {
+      var op = toks[pos].t; pos++;
+      var r = factor();
+      if (op === '*') v = v * r;
+      else v = r === 0 ? 0 : v / r;
+    }
+    return v;
+  }
+  function factor() {
+    if (peek() === '-') { pos++; return -factor(); }
+    if (peek() === '(') {
+      pos++;
+      var v = expr();
+      if (peek() !== ')') throw new Error('قوس مش مقفول في المعادلة');
+      pos++;
+      return v;
+    }
+    if (peek() === 'num') { var n = toks[pos].v; pos++; return n; }
+    throw new Error('معادلة غير مكتملة');
+  }
+  var out = expr();
+  if (pos !== toks.length) throw new Error('معادلة غير مفهومة: ' + src);
+  return out;
+}
+
+/* دالة نقية: بتختار الشريحة وتحسب الخصم — بتتختبر من غير شيتات */
+function lateDeductionFor_(minutes, brackets, ctx) {
+  var m = numOr0_(minutes);
+  if (!m) return { amount: 0, bracketId: '', label: '', matched: false };
+  var list = (brackets || []).filter(function (b) { return String(b.active) !== 'false'; })
+    .slice().sort(function (a, b) { return numOr0_(a.fromMinute) - numOr0_(b.fromMinute); });
+  var hit = null;
+  for (var i = 0; i < list.length; i++) {
+    var from = numOr0_(list[i].fromMinute);
+    var to = numOr0_(list[i].toMinute);
+    if (m >= from && (!to || m <= to)) { hit = list[i]; break; }
+  }
+  if (!hit) return { amount: 0, bracketId: '', label: 'برة الشرائح — بدون خصم', matched: false };
+  var vars = merge_({ minutes: m }, ctx || {});
+  var amount = 0;
+  try { amount = evalLateFormula_(hit.formula, vars); } catch (e) { amount = 0; }
+  amount = Math.round(Math.max(0, amount) * 100) / 100;
+  return { amount: amount, bracketId: hit.id, label: hit.note || '', matched: true };
+}
+
+/* دقايق التأخير في الشهر من سجلات الحضور */
+function lateMinutesForMonth_(employeeId, month) {
+  var total = 0;
+  var period = payrollPeriod_(month);
+  readAll_('Attendance').forEach(function (r) {
+    if (String(r.employeeId) !== String(employeeId)) return;
+    var d = String(r.date).slice(0, 10);
+    if (d < period.from || d > period.to) return;
+    total += numOr0_(r.minutesLate);
+  });
+  return total;
+}
+
+/* فترة الشهر المحاسبي: من يوم القطع لليوم اللي قبله في الشهر اللي بعده */
+function payrollPeriod_(month) {
+  var m = String(month || '').slice(0, 7);
+  var cut = payrollNum_('payroll.attendanceCutoffDay', 0);
+  if (!cut) return { from: m + '-01', to: m + '-31', cutoffDay: 0 };
+  var y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7));
+  var prevY = mo === 1 ? y - 1 : y, prevM = mo === 1 ? 12 : mo - 1;
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var prevLast = new Date(Date.UTC(prevY, prevM, 0)).getUTCDate();
+  var fromDay = Math.min(cut, prevLast) + 1;
+  var from = prevY + '-' + pad(prevM) + '-' + pad(fromDay);
+  var to = y + '-' + pad(mo) + '-' + pad(Math.min(cut, new Date(Date.UTC(y, mo, 0)).getUTCDate()));
+  return { from: from, to: to, cutoffDay: cut };
+}
+
+function saveLateBracket_(perm, b) {
+  var rec = merge_({}, b);
+  rec.fromMinute = numOr0_(rec.fromMinute);
+  rec.toMinute = numOr0_(rec.toMinute);
+  if (!rec.fromMinute) throw new Error('من دقيقة مطلوبة (1 على الأقل)');
+  if (rec.toMinute && rec.toMinute < rec.fromMinute) throw new Error('لحد دقيقة لازم يكون أكبر من من دقيقة');
+  if (rec.formula) {
+    /* بنتحقق إن المعادلة بتتقيّم قبل ما نحفظها */
+    evalLateFormula_(rec.formula, { minutes: 10, hourly: 50, daily: 400 });
+  }
+  rec.formula = String(rec.formula || '').trim();
+  rec.active = String(rec.active) === 'false' ? 'false' : 'true';
+  if (rec.id) {
+    var cur = findRow_('LateBrackets', rec.id);
+    if (!cur) throw new Error('الشريحة مش موجودة');
+    rec = merge_(cur, rec);
+    rec.updatedAt = new Date().toISOString();
+    updateRow_('LateBrackets', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = new Date().toISOString();
+    rec.updatedAt = rec.createdAt;
+    appendRow_('LateBrackets', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteLateBracket_(id) {
+  if (!deleteRow_('LateBrackets', id)) throw new Error('الشريحة مش موجودة');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
 function computePayrollLine_(input) {
   var line = merge_({}, input);
   var items = line.employeeId ? salaryItemsFor_(line.employeeId) : [];
@@ -2828,7 +3011,14 @@ function computePayrollLine_(input) {
   var taxable = Math.max(0, gross - ins.employee);
   var tax = line.tax !== undefined && line.tax !== '' ? numOr0_(line.tax) : monthlyTaxFor_(taxable);
   var other = numOr0_(line.otherDeductions);
-  var net = Math.round((gross - absenceDeduction - ins.employee - tax - martyrs - loanDeduction - other) * 100) / 100;
+  /* خصم التأخير: دقايق الشهر × شرائح التأخير — نفس القاعدة اللي في شاشة الحضور */
+  var lateMinutes = line.employeeId ? lateMinutesForMonth_(line.employeeId, line.month) : 0;
+  var lateCalc = lateDeductionFor_(lateMinutes, lateBracketRows_(), {
+    hourly: Math.round((dailyRate / 8) * 100) / 100, daily: dailyRate
+  });
+  var lateDeduction = line.lateDeduction !== undefined && line.lateDeduction !== ''
+    ? numOr0_(line.lateDeduction) : lateCalc.amount;
+  var net = Math.round((gross - absenceDeduction - ins.employee - tax - martyrs - loanDeduction - other - lateDeduction) * 100) / 100;
   var costToCompany = Math.round((gross + ins.employer) * 100) / 100;
   return merge_(line, {
     basic: basic, allowances: allowances, overtime: overtime, bonus: bonus,
@@ -2839,6 +3029,7 @@ function computePayrollLine_(input) {
     martyrsFund: martyrs,
     loanDeduction: loanDeduction, loanIds: loan.loanIds.join(','),
     absenceDeduction: absenceDeduction,
+    lateMinutes: lateMinutes, lateDeduction: lateDeduction, lateBracket: lateCalc.bracketId || '',
     absentDays: att.absentDays, unpaidLeaveDays: att.unpaidDays,
     net: net,
     costToCompany: costToCompany,
