@@ -826,6 +826,29 @@
   }
   var WEEK_DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 
+  /* وقت بداية العمل: وردية الموظف، ولو مفيش وردية نقراه من الإعدادات (09:00 افتراضي) */
+  function attSetting(key, fallback) {
+    var row = (S.hr.settings || []).filter(function (x) { return String(x.key) === key; })[0];
+    var v = row ? String(row.value || "").trim() : "";
+    return v || fallback;
+  }
+  function workStartFor(e) {
+    var sh = (S.hr.shifts || []).filter(function (x) { return String(x.id) === String(e && e.shiftId); })[0];
+    return {
+      start: (sh && sh.startTime) || attSetting("attendance.workStart", "09:00"),
+      grace: num(sh && sh.graceMinutes) || 0
+    };
+  }
+  /* دقايق التأخير محسوبة من البصمة ومن بداية الوردية، مش مكتوبة */
+  function lateMinutesFor(e, rec) {
+    var ci = String((rec && rec.checkIn) || "");
+    if (ci.indexOf(":") < 0) return 0;
+    var w = workStartFor(e), a = ci.split(":"), b = String(w.start).split(":");
+    if (a.length < 2 || b.length < 2) return 0;
+    var mins = (Number(a[0]) * 60 + Number(a[1])) - (Number(b[0]) * 60 + Number(b[1])) - w.grace;
+    return mins > 0 ? Math.round(mins) : 0;
+  }
+
   /* ---------------- الحضور والانصراف ---------------- */
   VIEWS.attendance = function () {
     var date = S.attDate || today();
@@ -844,7 +867,7 @@
       var rec = attOf(e.id, date) || {};
       var st = rec.status || "";
       var tone = st === "present" ? "ok" : st === "late" ? "warn" : st === "absent" ? "bad" : "";
-      var late = num(rec.minutesLate);
+      var late = st === "late" ? (num(rec.minutesLate) || lateMinutesFor(e, rec)) : 0;
       return '<tr>' +
         '<td><div class="cell-name">' + esc(e.name) + '</div><div class="cell-sub">' + esc(e.jobTitle || "") + "</div></td>" +
         "<td>" + esc(deptName(e.department) || "—") + "</td>" +
@@ -855,6 +878,26 @@
         '<td class="nowrap">' + (late ? esc(D.pl(late, "دقيقة")) : "—") + "</td>" +
         '<td class="nowrap"><button class="btn small" data-act="att-fix" data-id="' + esc(e.id) + '">تصحيح بصمة</button></td></tr>';
     }).join("");
+
+    /* كروت الموبايل: اسم وحالة في سطر، البصمات في سطر، الإدارة شريحة صغيرة */
+    var attCards = '<div class="mobile-cards">' + emps.map(function (e) {
+      var rec = attOf(e.id, date) || {};
+      var st = rec.status || "";
+      var tone = st === "present" ? "ok" : st === "late" ? "warn" : st === "absent" ? "bad" : "";
+      var late = st === "late" ? (num(rec.minutesLate) || lateMinutesFor(e, rec)) : 0;
+      var punches = [];
+      if (rec.checkIn) punches.push("حضور " + rec.checkIn);
+      if (rec.checkOut) punches.push("انصراف " + rec.checkOut);
+      if (late) punches.push("تأخير " + D.pl(late, "دقيقة"));
+      return '<div class="mobile-card att-card">' +
+        '<div class="mc-top"><span class="mc-name">' + esc(e.name) + '</span>' +
+          '<span class="pill ' + tone + '">' + esc(st ? (STATUS[st] || st) : "لم يُسجل") + "</span></div>" +
+        (punches.length ? '<div class="att-punch-line">' + esc(punches.join(" · ")) + "</div>" : "") +
+        (deptName(e.department) ? '<div><span class="att-dept-chip">' + esc(deptName(e.department)) + "</span></div>" : "") +
+        '<div class="file-actions"><button class="btn small" data-act="att-fix" data-id="' + esc(e.id) + '">تصحيح بصمة</button></div>' +
+        "</div>";
+    }).join("") + "</div>";
+
     var pending = pendingLeaves();
     var counts = { present: 0, late: 0, leave: 0, missing: 0 };
     emps.forEach(function (e) {
@@ -869,7 +912,7 @@
     var missions = (S.hr.missions || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
     var pendPerm = perms.filter(function (x) { return x.status === "pending"; }).length;
     var pendMis = missions.filter(function (x) { return x.status === "pending"; }).length;
-    var tabs = '<div class="file-actions" style="margin-bottom:12px">' +
+    var tabs = '<div class="file-actions att-tabs" style="margin-bottom:12px">' +
       '<button class="btn small' + (S.attTab !== "leaves" && S.attTab !== "perms" && S.attTab !== "missions" ? " active" : "") + '" data-act="att-tab" data-id="day">حضور اليوم</button>' +
       '<button class="btn small' + (S.attTab === "leaves" ? " active" : "") + '" data-act="att-tab" data-id="leaves">الإجازات' +
       (pending.length ? ' <span class="badge warn">' + pending.length + "</span>" : "") + "</button>" +
@@ -878,7 +921,7 @@
       '<button class="btn small' + (S.attTab === "missions" ? " active" : "") + '" data-act="att-tab" data-id="missions">مأموريات' +
       (pendMis ? ' <span class="badge warn">' + pendMis + "</span>" : "") + "</button></div>";
 
-    var day = '<div class="card"><div class="card-head"><h2>حضور ' + esc(D.fmtDate(date)) + '</h2><span class="spacer"></span>' +
+    var day = '<div class="card"><div class="card-head att-day-head"><h2>حضور ' + esc(D.fmtDate(date)) + '</h2><span class="spacer"></span>' +
         '<label class="hint" for="attDate" style="align-self:center">التاريخ</label>' +
         '<select class="select" id="attDate" style="max-width:200px" aria-label="تاريخ الحضور">' +
           (function () {
@@ -901,13 +944,13 @@
         (S.attDept ? '<button class="btn small" data-act="att-dept-clear">مسح</button>' : "") +
       "</div>" +
       '<div class="day-counters">' +
-        '<span class="chip"><i>حاضرون</i><b>' + counts.present + "</b></span>" +
-        '<span class="chip"><i>متأخرون</i><b>' + counts.late + "</b></span>" +
+        '<span class="chip"><i>حاضر</i><b>' + counts.present + "</b></span>" +
+        '<span class="chip"><i>متأخر</i><b>' + counts.late + "</b></span>" +
         '<span class="chip"><i>في إجازة</i><b>' + counts.leave + "</b></span>" +
-        '<span class="chip"><i>لم يُسجلوا</i><b>' + counts.missing + "</b></span>" +
+        '<span class="chip"><i>لم يُسجل</i><b>' + counts.missing + "</b></span>" +
       "</div>" +
-      (emps.length ? '<div class="table-wrap"><table class="data dense"><thead><tr><th>الموظف</th><th>الإدارة</th><th>الوردية</th><th>الحالة</th>' +
-        '<th>حضور</th><th>انصراف</th><th>تأخير</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      (emps.length ? '<div class="desk-only"><div class="table-wrap"><table class="data dense"><thead><tr><th>الموظف</th><th>الإدارة</th><th>الوردية</th><th>الحالة</th>' +
+        '<th>حضور</th><th>انصراف</th><th>تأخير</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div></div>" + attCards
         : '<div class="empty"><strong>مفيش موظفين</strong>ضيف موظفين الأول.</div>') +
       "</div>";
 
@@ -2126,14 +2169,16 @@
     var statusOpts = Object.keys(STATUS).map(function (k) {
       return '<option value="' + k + '"' + (rec.status === k ? " selected" : "") + ">" + STATUS[k] + "</option>";
     }).join("");
+    var computedLate = num(rec.minutesLate) || lateMinutesFor(e, rec);
     D.modal("<h2>تصحيح بصمة — " + esc(e ? e.name : "") + "</h2>" +
       '<p class="small muted">التاريخ: ' + esc(D.fmtDate(date)) + ". التصحيح بيتسجل على نفس اليوم، والسبب بيتحفظ مع السطر.</p>" +
       '<div class="grid two" style="margin-top:10px">' +
-        '<div class="field"><label for="afIn">حضور</label><input class="input ltr" id="afIn" type="time" value="' + esc(rec.checkIn || "") + '"></div>' +
-        '<div class="field"><label for="afOut">انصراف</label><input class="input ltr" id="afOut" type="time" value="' + esc(rec.checkOut || "") + '"></div>' +
+        '<div class="field"><label for="afIn">حضور (24 ساعة)</label><input class="input ltr" id="afIn" type="text" inputmode="numeric" placeholder="09:00" value="' + esc(rec.checkIn || "") + '"></div>' +
+        '<div class="field"><label for="afOut">انصراف (24 ساعة)</label><input class="input ltr" id="afOut" type="text" inputmode="numeric" placeholder="17:00" value="' + esc(rec.checkOut || "") + '"></div>' +
         '<div class="field"><label for="afStatus">الحالة</label><select class="select" id="afStatus">' + statusOpts + "</select></div>" +
-        '<div class="field"><label for="afLate">دقايق التأخير</label><input class="input ltr" id="afLate" type="number" min="0" value="' + num(rec.minutesLate) + '"></div>' +
+        '<div class="field"><label for="afLate">دقايق التأخير (محسوبة)</label><input class="input ltr" id="afLate" type="number" min="0" value="' + computedLate + '"></div>' +
       "</div>" +
+      '<p class="small muted" style="margin:0 0 6px">دقايق التأخير بتتحسب من بداية الوردية (' + esc(workStartFor(e).start) + ") ومن وقت الحضور.</p>" +
       '<div class="field"><label for="afNote">سبب التصحيح</label><input class="input" id="afNote" value="' + esc(rec.note || "") + '"></div>' +
       '<div class="modal-foot"><button class="btn primary" data-act="att-fix-save" data-id="' + esc(id) + '">حفظ التصحيح</button>' +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
@@ -2142,9 +2187,16 @@
   A["att-fix-save"] = function (id) {
     function v(k) { var el = document.getElementById(k); return el ? String(el.value || "").trim() : ""; }
     var date = S.attDate || today();
+    var timeRe = /^([01]?\d|2[0-3]):[0-5]\d$/;
+    if (v("afIn") && !timeRe.test(v("afIn"))) { D.toast("وقت الحضور بالصيغة 24 ساعة: 09:00", true); return; }
+    if (v("afOut") && !timeRe.test(v("afOut"))) { D.toast("وقت الانصراف بالصيغة 24 ساعة: 17:00", true); return; }
+    var status = v("afStatus") || "present";
+    var late = num(v("afLate"));
+    if (status === "late" && !late) { D.toast("الحالة «متأخر» ومفيش دقايق تأخير — صحّح وقت الحضور أو غيّر الحالة", true); return; }
+    if (status !== "late" && late) { D.toast("في دقايق تأخير والحالة مش «متأخر» — ظبط واحد منهم", true); return; }
     D.api({ action: "saveAttendance", pin: S.pin, record: {
-      employeeId: id, date: date, status: v("afStatus") || "present",
-      checkIn: v("afIn"), checkOut: v("afOut"), minutesLate: num(v("afLate")), note: v("afNote")
+      employeeId: id, date: date, status: status,
+      checkIn: v("afIn"), checkOut: v("afOut"), minutesLate: late, note: v("afNote")
     } }).then(function () { D.closeModal(); D.toast("اتحفظ التصحيح"); return D.loadHr().then(function () { D.render(); }); })
       .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
   };

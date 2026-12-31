@@ -80,7 +80,7 @@ table.data .money { text-align: end; font-variant-numeric: tabular-nums; white-s
 table.data .money.strong { font-weight: 700; }
 table.data .cell-name { font-weight: 700; }
 table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-weight: 400; }
-.pill { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 9px; border-radius: 999px; background: #eef1ee; color: #22322b; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.pill { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 10px; border-radius: 999px; background: #eef1ee; color: #22322b; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .pill.ok { background: #e7f4ec; color: #14532d; }
 .pill.warn { background: #fdf3e3; color: #7a4a06; }
 
@@ -131,3 +131,15 @@ table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-w
   .day-counters .chip { font-size: 12px; padding: 5px 8px; }
 }
 @media (max-width: 720px) { .card-head > label.hint { display: none; } }
+
+/* ===== الحضور: كروت موبايل مضغوطة + شريط تبويبات واحد ===== */
+.att-card .att-punch-line { font-size: 12.5px; color: #3c4a44; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.att-card .att-dept-chip { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 8px; background: #f4f7f5; color: var(--muted); font-size: 11.5px; }
+.att-card .file-actions { margin: 8px 0 0; display: block; }
+.att-card .file-actions .btn { width: 100%; min-height: 44px; }
+@media (max-width: 720px) {
+  .att-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .att-tabs .btn { flex: none; min-height: 44px; }
+  .att-day-head h2 { display: none; }
+  .pill { font-size: 12.5px; min-height: 24px; }
+}
