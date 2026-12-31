@@ -19,7 +19,7 @@
   function pending() {
     var out = [];
     arr("leaves").filter(function (l) { return String(l.status) === "pending"; }).forEach(function (l) {
-      out.push({ kind: "leave", id: l.id, who: l.employeeName || empName(l.employeeId), what: "طلب إجازة " + dt(l.fromDate) + " → " + dt(l.toDate), detail: (num(l.days) || "") + " يوم", type: "إجازة" });
+      out.push({ kind: "leave", id: l.id, who: l.employeeName || empName(l.employeeId), what: "طلب إجازة " + dt(l.fromDate) + " → " + dt(l.toDate), detail: num(l.days) ? D.pl(num(l.days), "يوم") : "", type: "إجازة" });
     });
     arr("permissions").filter(function (p) { return String(p.status) === "pending"; }).forEach(function (p) {
       out.push({ kind: "permission", id: p.id, who: p.employeeName || empName(p.employeeId), what: "إذن " + dt(p.date) + " " + (p.fromTime || "") + "–" + (p.toTime || ""), detail: p.reason || "", type: "إذن" });
@@ -51,8 +51,8 @@
         "</div></div>";
     }).join("");
     return {
-      title: "موافقاتي", crumb: list.length + " طلب مستني قرار",
-      html: list.length ? '<p class="approval-count" style="margin:0 0 10px">' + list.length + " طلب مستني قرارك — " +
+      title: "موافقاتي", crumb: "طلبات مستنية قرارك",
+      html: list.length ? '<p class="approval-count" style="margin:0 0 10px">' + D.pl(list.length, "طلب") + " مستني قرارك — " +
           list.map(function (x) { return x.type; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" · ") + "</p>" +
           '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">' + cards + "</div>"
         : '<div class="card"><div class="empty"><strong>مفيش طلبات مستنية منك</strong>كل الطلبات اللي عليك اتقررت.</div></div>'

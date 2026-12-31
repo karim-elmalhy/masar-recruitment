@@ -95,9 +95,9 @@
       '<button class="btn small" data-act="pay-paid"' + (rows.length ? "" : " disabled") + '>تم الصرف</button>' +
       '<button class="btn small" data-act="pay-bank"' + (rows.length ? "" : " disabled") + '>ملف البنك</button></div>' +
       '<div class="result-line" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">' +
-        '<span class="badge">' + rows.length + " سطر</span>" +
+        '<span class="badge">' + D.pl(rows.length, "سطر") + "</span>" +
         '<span class="badge ' + (status === "paid" ? "ok" : status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[status]) + "</span>" +
-        (missing.length ? '<span class="badge warn">' + missing.length + " موظف لسه ملوش سطر</span>" : "") +
+        (missing.length ? '<span class="badge warn">' + D.pl(missing.length, "موظف") + " لسه ملوش سطر</span>" : "") +
       "</div>" +
       '<div class="grid kpis" style="margin-top:12px">' +
         kpi("إجمالي المستحقات", money(t.gross), "") +

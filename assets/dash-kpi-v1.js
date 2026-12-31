@@ -101,11 +101,11 @@
     var cph = costPerHire(), ttf = timeToFill(), oa = offerAcceptance();
     var absn = absenceByDept(), liab = leaveLiability(), pbd = payrollByDept();
     var insights = [];
-    if (absn && absn.length && absn[0].abs > 0) insights.push({ w: absn[0].abs, t: "أعلى غياب: " + absn[0].dept + " (" + absn[0].abs + " يوم)" });
-    if (liab && liab.amount > 0) insights.push({ w: liab.amount / 1000, t: "التزام إجازات مستحق " + money(liab.amount) + " (" + liab.days + " يوم)" });
+    if (absn && absn.length && absn[0].abs > 0) insights.push({ w: absn[0].abs, t: "أعلى غياب: " + absn[0].dept + " (" + D.pl(absn[0].abs, "يوم") + ")" });
+    if (liab && liab.amount > 0) insights.push({ w: liab.amount / 1000, t: "التزام إجازات مستحق " + money(liab.amount) + " (" + D.pl(liab.days, "يوم") + ")" });
     if (oa && oa.rate < 70) insights.push({ w: 50, t: "قبول العروض " + oa.rate + "% — أقل من 70%" });
     if (pbd && pbd.length && pbd[0].share > 40) insights.push({ w: pbd[0].share, t: "تركيز الرواتب في " + pbd[0].dept + " (" + pbd[0].share + "%)" });
-    if (ttf !== null && ttf > 30) insights.push({ w: ttf, t: "زمن التغطية " + ttf + " يوم — أطول من شهر" });
+    if (ttf !== null && ttf > 30) insights.push({ w: ttf, t: "زمن التغطية " + D.pl(ttf, "يوم") + " — أطول من شهر" });
     insights.sort(function (a, b) { return b.w - a.w; });
 
     var emptyNote = function (v) { return v === null ? "مفيش بيانات كفاية لحساب المؤشر" : ""; };
@@ -113,13 +113,13 @@
       title: "مؤشرات الأداء", crumb: "أرقام من الشيت",
       html: '<div class="card"><div class="card-head"><h2>مؤشرات التوظيف والتكلفة</h2></div><div class="grid kpis">' +
           card("تكلفة التعيين", cph === null ? "—" : money(cph), emptyNote(cph)) +
-          card("زمن التغطية", ttf === null ? "—" : ttf + " يوم", emptyNote(ttf)) +
+          card("زمن التغطية", ttf === null ? "—" : D.pl(ttf, "يوم"), emptyNote(ttf)) +
           card("قبول العروض", oa === null ? "—" : oa.rate + "%", oa ? oa.acc + " من " + oa.sent : emptyNote(oa)) +
         "</div></div>" +
         '<div class="card" style="margin-top:14px"><div class="card-head"><h2>الحضور والإجازات والرواتب</h2></div><div class="grid kpis">' +
-          card("التزام الإجازات", liab === null ? "—" : money(liab.amount), liab ? liab.days + " يوم مستحق" : emptyNote(liab)) +
+          card("التزام الإجازات", liab === null ? "—" : money(liab.amount), liab ? D.pl(liab.days, "يوم") + " مستحق" : emptyNote(liab)) +
           card("عدد الإدارات في المسير", pbd === null ? "—" : String(pbd.length), emptyNote(pbd)) +
-          card("أعلى إدارة غياب", absn && absn.length ? absn[0].dept : "—", absn && absn.length ? absn[0].abs + " يوم غياب" : emptyNote(absn)) +
+          card("أعلى إدارة غياب", absn && absn.length ? absn[0].dept : "—", absn && absn.length ? D.pl(absn[0].abs, "يوم") + " غياب" : emptyNote(absn)) +
         "</div>" +
         (absn && absn.length ? '<div class="table-wrap" style="margin-top:12px"><table class="data"><thead><tr><th>الإدارة</th><th>غياب</th><th>تأخير</th><th>سجلات</th></tr></thead><tbody>' +
           absn.map(function (x) { return "<tr><td>" + esc(x.dept) + "</td><td>" + x.abs + "</td><td>" + x.late + "</td><td>" + x.total + "</td></tr>"; }).join("") + "</tbody></table></div>" : "") +

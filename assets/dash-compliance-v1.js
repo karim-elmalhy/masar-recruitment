@@ -135,7 +135,7 @@
         if (!bals.length) missing.push("أرصدة الإجازات");
         bals.forEach(function (b) {
           var left = (num(b.entitled) || 0) - (num(b.used) || 0);
-          if (left < 0) hits.push({ employee: b.employeeName || "", detail: "الرصيد " + left + " يوم" });
+          if (left < 0) hits.push({ employee: b.employeeName || "", detail: "الرصيد " + D.pl(left, "يوم") });
         });
         var month = new Date().toISOString().slice(0, 7);
         var recs = {};

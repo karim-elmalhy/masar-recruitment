@@ -114,7 +114,7 @@
               "<td><b>" + esc(r.total || "—") + "</b></td><td>" + ratingBadge(r.total) + "</td>" +
               '<td class="small">' + esc(r.managerNote || "—") + "</td></tr>";
           }).join("") + "</tbody></table></div>" +
-          '<p class="small muted">المقياس من 5 لكل بند: 4.5+ ممتاز · 3.5+ جيد جدًا · 2.5+ جيد · 1.5+ مقبول · أقل ضعيف. المشاركون في الدورة: ' + rows.length + " موظف.</p></div>"
+          '<p class="small muted">المقياس من 5 لكل بند: 4.5+ ممتاز · 3.5+ جيد جدًا · 2.5+ جيد · 1.5+ مقبول · أقل ضعيف. المشاركون في الدورة: ' + D.pl(rows.length, "موظف") + ".</p></div>"
         : "";
       body = '<div class="card"><div class="card-head"><h2>' + esc(cur.name) + '</h2><span class="spacer"></span>' +
           (cur.status !== "closed" ? '<button class="btn small primary" data-act="open-cycle" data-id="' + esc(cur.id) + '">' + (cur.status === "open" ? "توليد التقييمات الناقصة" : "فتح الدورة / توليد التقييمات") + "</button>" : "") +

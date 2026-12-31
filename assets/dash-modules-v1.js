@@ -87,7 +87,7 @@
 
     return {
       title: "تفاصيل الرواتب",
-      crumb: monthLabel(m) + " · " + rows.length + " سطر",
+      crumb: monthLabel(m) + " · " + D.pl(rows.length, "سطر"),
       html:
         '<div class="card"><div class="card-head"><h2>مكوّنات الشهر</h2><span class="spacer"></span>' +
           '<input class="input" id="slipMonth" type="month" value="' + esc(m) + '" style="max-width:170px" aria-label="شهر الرواتب">' +
@@ -160,10 +160,10 @@
       var subs = isSection ? [] : sectionsOf(d.id);
       return '<div class="card"' + (isSection ? ' style="margin-top:10px;border-inline-start:3px solid var(--line)"' : "") +
         '><div class="card-head"><h2>' + esc(d.name) + '</h2>' +
-          '<span class="badge">' + team.length + " موظف</span>" +
+          '<span class="badge">' + D.pl(team.length, "موظف") + "</span>" +
           '<span class="spacer"></span>' +
           '<button class="btn small" data-act="dept-edit" data-id="' + esc(d.id) + '">تعديل</button></div>' +
-        '<p class="small muted">المدير: ' + esc(mgr ? mgr.name : "غير محدد") + (subs.length ? " · " + subs.length + " قسم" : "") + "</p>" +
+        '<p class="small muted">المدير: ' + esc(mgr ? mgr.name : "غير محدد") + (subs.length ? " · " + D.pl(subs.length, "قسم") : "") + "</p>" +
         (subs.length ? subs.map(function (sd) { return unitCard(sd, true); }).join("") : "") +
         (team.length
           ? '<ul style="line-height:2;margin-top:8px">' + team.map(function (e) {
@@ -178,7 +178,7 @@
       var team = byDept[String(d.id)] || byDept[String(d.name)] || [];
       var mgr = empById(d.managerId);
       return '<div class="card"><div class="card-head"><h2>' + esc(d.name) + '</h2>' +
-          '<span class="badge">' + team.length + " موظف</span></div>" +
+          '<span class="badge">' + D.pl(team.length, "موظف") + "</span></div>" +
         '<p class="small muted">المدير: ' + esc(mgr ? mgr.name : "غير محدد") + "</p>" +
         (team.length
           ? '<ul style="line-height:2;margin-top:8px">' + team.map(function (e) {
@@ -200,7 +200,7 @@
 
     return {
       title: "الهيكل التنظيمي",
-      crumb: list.length + " إدارة · " + people.length + " موظف",
+      crumb: D.pl(list.length, "إدارة") + " · " + D.pl(people.length, "موظف"),
       html:
         '<div class="card"><div class="card-head"><h2>إضافة إدارة</h2><span class="spacer"></span></div>' +
           '<div class="grid" style="grid-template-columns:1fr 1fr auto;gap:8px;align-items:end">' +

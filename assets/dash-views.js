@@ -33,7 +33,7 @@
     var offers = S.candidates.filter(D.hasOffer).length;
 
     var kpis = [
-      { n: open.length, l: "وظائف مفتوحة", h: "من إجمالي " + S.jobs.length + " وظيفة", go: "jobs" },
+      { n: open.length, l: "وظائف مفتوحة", h: "من إجمالي " + D.pl(S.jobs.length, "وظيفة"), go: "jobs" },
       { n: headcount, l: "العدد المطلوب", h: "في الوظائف المفتوحة" },
       { n: S.candidates.length, l: "إجمالي المرشحين", h: "كل المتقدمين", go: "candidates" },
       { n: byStage.new || 0, l: "طلبات جديدة", h: "محتاجة فرز", go: "candidates" },
@@ -116,7 +116,7 @@
     function ageCell(c) {
       var days = D.daysBetween(c.stageChangedAt || c.createdAt);
       var cls = days >= 7 ? "badge warn" : "badge";
-      return '<span class="' + cls + '">' + days + " يوم</span>";
+      return '<span class="' + cls + '">' + D.pl(days, "يوم") + "</span>";
     }
 
     var rows = list.map(function (c) {
@@ -153,7 +153,7 @@
           '<div class="field"><label for="fs">المرحلة</label><select class="select" id="fs">' + stageOpts + "</select></div>" +
           '<div class="field"><label for="ft">الوسم</label><select class="select" id="ft">' + tagOpts + "</select></div>" +
         "</div>" +
-        '<div class="result-line" style="margin-top:12px"><span>' + list.length + " من " + S.candidates.length + " مرشح</span>" +
+        '<div class="result-line" style="margin-top:12px"><span>' + list.length + " من " + D.pl(S.candidates.length, "مرشح") + "</span>" +
           (active ? '<button class="btn small ghost" type="button" data-act="clear-filters">مسح الفلاتر</button>' : "") +
           '<span class="spacer"></span>' +
           '<button class="btn small" data-act="export-csv" type="button">تصدير CSV</button></div>' +
@@ -208,7 +208,7 @@
 
     return {
       title: "الوظائف",
-      crumb: S.jobs.length + " وظيفة",
+      crumb: D.pl(S.jobs.length, "وظيفة"),
       html: '<div class="card"><div class="card-head"><h2>الوظائف</h2><span class="spacer"></span>' +
         '<button class="btn primary small" data-act="new-job" type="button">وظيفة جديدة</button></div>' +
         '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">' + cards + "</div></div>"
@@ -304,7 +304,7 @@
 
     return {
       title: "الموظفين",
-      crumb: hired.length + " موظف",
+      crumb: D.pl(hired.length, "موظف"),
       html: '<div class="card"><div class="card-head"><h2>الموظفين</h2></div>' +
         '<div class="notice">الصفحة دي مشتقة من بيانات المرشحين: أي حد وصل لمرحلة «تم التعيين» بيظهر هنا مع حالة التأهيل. مفيش جدول موظفين منفصل في الباك-إند الحالي؛ لو عايز ملف موظف كامل (عقد، راتب، تاريخ تعيين) ده محتاج الإضافة الاختيارية <b>Code.gs.addendum.gs</b>.</div>' +
         (hired.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px">' + cards + "</div>"

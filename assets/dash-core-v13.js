@@ -1013,6 +1013,39 @@
     toast._t = setTimeout(function () { t.hidden = true; }, 4200);
   }
 
+  /* ---------- عدّ عربي صحيح: 1 مفرد، 2 مثنى، 3-10 جمع، 11+ مفرد منصوب ---------- */
+  var PLURAL_FORMS = {
+    "طلب": ["طلب", "طلبان", "طلبات", "طلبًا"],
+    "موظف": ["موظف", "موظفان", "موظفين", "موظفًا"],
+    "يوم": ["يوم", "يومان", "أيام", "يومًا"],
+    "إدارة": ["إدارة", "إدارتان", "إدارات", "إدارة"],
+    "قسم": ["قسم", "قسمان", "أقسام", "قسمًا"],
+    "مخالفة": ["مخالفة", "مخالفتان", "مخالفات", "مخالفة"],
+    "مستند": ["مستند", "مستندان", "مستندات", "مستندًا"],
+    "خطاب": ["خطاب", "خطابان", "خطابات", "خطابًا"],
+    "تظلم": ["تظلم", "تظلمان", "تظلمات", "تظلمًا"],
+    "شكوى": ["شكوى", "شكويان", "شكاوى", "شكوى"],
+    "برنامج": ["برنامج", "برنامجان", "برامج", "برنامجًا"],
+    "عهدة": ["عهدة", "عهدتان", "عهد", "عهدة"],
+    "دورة": ["دورة", "دورتان", "دورات", "دورة"],
+    "سطر": ["سطر", "سطران", "سطور", "سطرًا"],
+    "ملف": ["ملف", "ملفان", "ملفات", "ملفًا"],
+    "مهمة": ["مهمة", "مهمتان", "مهام", "مهمة"],
+    "مرشح": ["مرشح", "مرشحان", "مرشحين", "مرشحًا"],
+    "وظيفة": ["وظيفة", "وظيفتان", "وظائف", "وظيفة"],
+    "إجازة": ["إجازة", "إجازتان", "إجازات", "إجازة"],
+    "سلفة": ["سلفة", "سلفتان", "سلف", "سلفة"],
+    "تقييم": ["تقييم", "تقييمان", "تقييمات", "تقييمًا"],
+    "تنبيه": ["تنبيه", "تنبيهان", "تنبيهات", "تنبيهًا"]
+  };
+  function pl(n, noun) {
+    n = Number(n) || 0;
+    var f = PLURAL_FORMS[noun];
+    if (!f) return n + " " + noun;
+    var i = n === 1 ? 0 : n === 2 ? 1 : (n >= 3 && n <= 10 ? 2 : 3);
+    return n + " " + f[i];
+  }
+
   var modalScrollY = 0;
   function lockScroll() {
     modalScrollY = window.scrollY || window.pageYOffset || 0;
@@ -1580,7 +1613,7 @@
   window.D = {
     cfg: cfg, DEMO: DEMO, S: S, STAGES: STAGES, STAGE_LABEL: STAGE_LABEL, REASONS: REASONS,
     SCORE_FIELDS: SCORE_FIELDS, VIEWS: VIEWS, NAV: NAV,
-    esc: esc, num: num, money: money, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
+    esc: esc, num: num, pl: pl, money: money, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
     daysBetween: daysBetween, waNumber: waNumber, stageLabel: stageLabel, bucketOf: bucketOf,
     parseNotes: parseNotes, noteLine: noteLine, hasOffer: hasOffer, jobById: jobById, candById: candById,
     compat: compat, scoreOf: scoreOf, avgScore: avgScore, filled: filled,

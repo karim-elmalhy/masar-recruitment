@@ -90,7 +90,7 @@
       { n: present, l: "حضروا النهاردة", h: absent ? absent + " غايب" : "مفيش غياب مسجل", go: "attendance" },
       { n: pending, l: "طلبات إجازة معلقة", h: pending ? "محتاجة قرار" : "مفيش معلق", go: "attendance" },
       { n: ending.length, l: "عقود بتنتهي قريب", h: "خلال 45 يوم", go: "employees" },
-      { n: openJobs, l: "وظائف مفتوحة", h: (S.candidates || []).length + " مرشح", go: "jobs" }
+      { n: openJobs, l: "وظائف مفتوحة", h: D.pl((S.candidates || []).length, "مرشح"), go: "jobs" }
     ];
     function sparkSVG(seed, up) {
       var n = 12, pts = [], v = 5;
@@ -108,7 +108,7 @@
     }).join("");
 
     var alerts = [];
-    if (pending) alerts.push("فيه " + pending + " طلب إجازة مستني قرار.");
+    if (pending) alerts.push("فيه " + D.pl(pending, "طلب") + " إجازة مستنية قرارك.");
     if (ending.length) alerts.push(ending.length + " عقد قرب ينتهي: " + ending.slice(0, 3).map(function (e) { return e.name; }).join("، "));
     if (!(S.hr.employees || []).length) alerts.push("لسه مفيش ملفات موظفين — ابدأ بإضافة أول موظف.");
 
@@ -258,7 +258,7 @@
     for (var i = from; i <= to; i++) out.push(btn(i, String(i)));
     out.push(btn(page + 1, "التالي", page >= pages));
     return '<div class="pager" role="navigation" aria-label="صفحات الموظفين">' + out.join("") +
-      '<span class="small muted">صفحة ' + page + " من " + pages + " · " + total + " موظف</span></div>";
+      '<span class="small muted">صفحة ' + page + " من " + pages + " · " + D.pl(total, "موظف") + "</span></div>";
   }
 
   VIEWS.employees = function () {
@@ -300,7 +300,7 @@
       crumb: "",
       html: hrGuard() + '<div class="card">' +
           '<div class="result-line" style="margin-bottom:10px"><span>' +
-            (list.length ? list.length + " من " + (S.hr.employees || []).length + " موظف"
+            (list.length ? list.length + " من " + D.pl((S.hr.employees || []).length, "موظف")
                          : "مفيش نتائج مطابقة — جرّب كلمة تانية أو امسح الفلاتر") +
           "</span>" +
           '<span class="spacer"></span>' +
@@ -414,8 +414,8 @@
       kv("التأمينات", e.insuranceNo) +
       "</div></div>" +
       '<div class="card"><div class="card-head"><h3>إجازات السنة</h3></div>' +
-        '<div class="kv"><dt>سنوية مستخدمة</dt><dd>' + annualUsed + " يوم</dd>" +
-        "<dt>الرصيد التقديري</dt><dd>" + Math.max(0, 21 - annualUsed) + " يوم</dd></div>" +
+        '<div class="kv"><dt>سنوية مستخدمة</dt><dd>' + D.pl(annualUsed, "يوم") + "</dd>" +
+        "<dt>الرصيد التقديري</dt><dd>" + D.pl(Math.max(0, 21 - annualUsed), "يوم") + "</dd></div>" +
         '<p class="small muted" style="margin:8px 0 0">الرصيد محسوب على أساس 21 يوم سنويًا؛ هيتظبط من الإعدادات في المرحلة الثانية.</p></div>';
 
     var monthName = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"][Number(month.slice(5, 7)) - 1] + " " + month.slice(0, 4);
@@ -839,7 +839,7 @@
 
     var toolbar = '<div class="card"><div class="toolbar">' +
       '<div class="field"><label for="payMonth">الشهر</label><input class="input" id="payMonth" type="month" value="' + esc(month) + '"></div>' +
-      '<div class="field grow" style="align-self:end"><span class="small muted">' + lines.length + " سطر · " + missing.length + " موظف لسه ملهمش سطر</span></div>" +
+      '<div class="field grow" style="align-self:end"><span class="small muted">' + D.pl(lines.length, "سطر") + " · " + D.pl(missing.length, "موظف") + " لسه ملهمش سطر</span></div>" +
       '<div class="field" style="align-self:end"><button class="btn small primary" data-act="pay-generate" type="button">توليد سطور الناقصين</button></div>' +
       "</div>" +
       '<div class="result-line" style="margin-top:12px"><span>' + esc(monthLabel(month)) + " · إجمالي الصافي: " + esc(money(totals.net)) + "</span>" +
@@ -896,7 +896,7 @@
       });
     });
     Promise.all(jobs).then(function () {
-      D.toast("اتولّد " + emps.length + " سطر راتب");
+      D.toast("اتولّد " + D.pl(emps.length, "سطر") + " راتب");
       return D.loadHr().then(function () { D.render(); });
     }).catch(function (err) { D.toast(err.message || "تعذّر توليد الدورة", true); });
   };
@@ -1076,7 +1076,7 @@
     return {
       title: "التقييم والأداء",
       crumb: list.length ? "متوسط " + avg + " من 5" : "",
-      html: hrGuard() + '<div class="card"><div class="result-line"><span>' + list.length + " تقييم" +
+      html: hrGuard() + '<div class="card"><div class="result-line"><span>' + D.pl(list.length, "تقييم") +
           (list.length ? " · متوسط الفريق " + avg + " من 5" : "") + '</span><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="new-review" type="button">تقييم جديد</button></div></div>' +
         (list.length
@@ -1455,11 +1455,11 @@
     var totalNet = payByMonth[month] ? payByMonth[month].net : 0;
 
     var kpis = [
-      { n: emps.length, l: "موظفين على رأس العمل", h: (S.hr.employees || []).length + " ملف" },
+      { n: emps.length, l: "موظفين على رأس العمل", h: D.pl((S.hr.employees || []).length, "ملف") },
       { n: attTotal, l: "سجلات حضور الشهر", h: monthLabel(month) },
       { n: attTotal ? Math.round(((attCounts.present || 0) + (attCounts.late || 0) + (attCounts.remote || 0)) / attTotal * 100) + "%" : "—", l: "نسبة الحضور", h: (attCounts.absent || 0) + " غياب" },
-      { n: esc(money(totalNet)), l: "صافي رواتب الشهر", h: payByMonth[month] ? payByMonth[month].n + " سطر" : "لسه مفيش دورة" },
-      { n: reviews.length ? avgReview : "—", l: "متوسط التقييم", h: reviews.length + " تقييم" },
+      { n: esc(money(totalNet)), l: "صافي رواتب الشهر", h: payByMonth[month] ? D.pl(payByMonth[month].n, "سطر") : "لسه مفيش دورة" },
+      { n: reviews.length ? avgReview : "—", l: "متوسط التقييم", h: D.pl(reviews.length, "تقييم") },
       { n: openReq, l: "طلبات مفتوحة", h: openReq ? "محتاجة متابعة" : "مفيش معلق" }
     ];
     var kpiHTML = kpis.map(function (k) {
@@ -1770,7 +1770,7 @@
         var box = document.getElementById("csvText");
         if (box) box.value = String(r.result || "");
         var rows = parseCSV(String(r.result || ""));
-        D.toast("اتقرأ الملف: " + Math.max(0, rows.length - 1) + " سطر بيانات");
+        D.toast("اتقرأ الملف: " + D.pl(Math.max(0, rows.length - 1), "سطر") + " بيانات");
       };
       r.readAsText(f, "utf-8");
     }
@@ -1836,7 +1836,7 @@
     function step(i) {
       if (i >= list.length) {
         D.closeModal();
-        D.toast("اتضاف " + okN + " موظف" + (skipN ? " · متخطى " + skipN + " موجود بالفعل" : "") +
+        D.toast("اتضاف " + D.pl(okN, "موظف") + (skipN ? " · متخطى " + skipN + " موجود بالفعل" : "") +
           (failN ? " · فشل " + failN + (firstErr ? " (" + firstErr + ")" : "") : ""));
         return D.loadHr().then(function () { D.render(); });
       }
@@ -2422,7 +2422,7 @@
     }).join("");
     return {
       title: "الإجازات الأسبوعية",
-      crumb: emps.length + " موظف",
+      crumb: D.pl(emps.length, "موظف"),
       html: hrGuard() + '<div class="card"><div class="card-head"><h2>يوم الراحة والوردية لكل موظف</h2></div>' +
         (emps.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>الإدارة</th><th>يوم الراحة</th><th>الوردية</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
           : '<div class="empty"><strong>مفيش موظفين</strong></div>') +
@@ -2566,7 +2566,7 @@
     }).length;
     return {
       title: "المستندات",
-      crumb: docs.length + " مستند" + (soon ? " · " + soon + " محتاج متابعة" : ""),
+      crumb: D.pl(docs.length, "مستند") + (soon ? " · " + soon + " محتاج متابعة" : ""),
       html: hrGuard() + '<div class="card"><div class="card-head"><h2>كل المستندات</h2></div>' +
         (docs.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>المستند</th><th>الموظف</th><th>النوع</th><th>ينتهي</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
           : '<div class="empty"><strong>مفيش مستندات</strong>ضيف المستندات من ملف الموظف.</div>') + "</div>"

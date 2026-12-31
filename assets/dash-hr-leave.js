@@ -181,7 +181,7 @@
           '<span class="badge ' + (l.status === "approved" ? "ok" : l.status === "rejected" ? "bad" : "warn") + '">' +
           esc(LEAVE_STATUS[l.status] || l.status) + "</span></div>" +
         '<div class="mc-meta"><span>' + esc(typeName(l.type)) + "</span><span>" + esc(D.fmtDate(l.fromDate)) + " → " + esc(D.fmtDate(l.toDate)) +
-          "</span><span>" + num(l.workDays || l.days) + " يوم عمل</span>" + (b ? "<span>رصيد: " + b.available + "</span>" : "") + "</div>" +
+          "</span><span>" + D.pl(num(l.workDays || l.days), "يوم") + " عمل</span>" + (b ? "<span>رصيد: " + b.available + "</span>" : "") + "</div>" +
         '<div class="mc-meta"><span>' + stepBadge(l) + "</span><span>" + esc(chainLabel(l.steps)) + "</span></div>" +
         (l.status === "pending" ? '<div class="file-actions">' + actionsFor(l) + "</div>" : "") +
         "</div>";
@@ -369,7 +369,7 @@
             return '<div class="mobile-card">' +
               '<div class="mc-top"><span class="mc-name">' + esc(t.name) + "</span>" +
                 (String(t.paid) === "true" ? '<span class="badge ok">مدفوعة</span>' : '<span class="badge">بدون راتب</span>') + "</div>" +
-              '<div class="mc-meta"><span>' + num(t.daysPerYear) + " يوم/سنة</span>" +
+              '<div class="mc-meta"><span>' + D.pl(num(t.daysPerYear), "يوم") + "/سنة</span>" +
                 (num(t.carryoverMax) ? "<span>ترحيل " + num(t.carryoverMax) + "</span>" : "") +
                 (num(t.maxTimes) ? "<span>" + num(t.maxTimes) + " مرات</span>" : "") +
                 (String(t.requiresDoc) === "true" ? "<span>مستند مطلوب</span>" : "") + "</div>" +
@@ -583,7 +583,7 @@
       }).sort(function (a, b2) { return num(b2.minDays) - num(a.minDays); })[0];
       chain = chainLabel(rule ? rule.steps : "manager|hr");
       var short = b && String(t.paid) === "true" && code !== "sick" && b.available < wd.days;
-      box.innerHTML = "أيام العمل: <b>" + wd.days + "</b> (من " + wd.calendar + " يوم تقويمي" +
+      box.innerHTML = "أيام العمل: <b>" + wd.days + "</b> (من " + D.pl(wd.calendar, "يوم") + " تقويمي" +
         (wd.holidays ? "، فيهم " + wd.holidays + " عطلة رسمية" : "") + ")" +
         (b ? " · المتاح من " + esc(t.name || code) + ": <b>" + b.available + "</b> من " + b.entitled : "") +
         " · المسار: <b>" + esc(chain) + "</b>" +

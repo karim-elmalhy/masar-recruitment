@@ -70,7 +70,7 @@
       html: '<div class="card"><div class="card-head"><h2>الخطابات الصادرة</h2><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="issue-letter">إصدار خطاب</button></div>' +
           '<div class="result-line" style="justify-content:flex-start;gap:8px;margin-bottom:10px">' +
-            '<span class="badge">' + rows.length + " خطاب</span>" +
+            '<span class="badge">' + D.pl(rows.length, "خطاب") + "</span>" +
             '<span class="badge">الرقم الجاي: <bdi dir="ltr">' + esc(nextSerialGuess()) + "</bdi></span></div>" +
           table + cards + "</div>" +
         '<div class="card"><div class="card-head"><h2>القوالب</h2><span class="spacer"></span>' +
@@ -198,8 +198,8 @@
     var soon = alerts.filter(function (a) { return a.daysLeft >= 0; });
     function row(a) {
       var tone = a.daysLeft < 0 ? "bad" : a.daysLeft <= 30 ? "warn" : "ok";
-      var label = a.daysLeft < 0 ? "منتهي من " + Math.abs(a.daysLeft) + " يوم"
-        : a.daysLeft === 0 ? "بينتهي النهارده" : "فاضل " + a.daysLeft + " يوم";
+      var label = a.daysLeft < 0 ? "منتهي من " + D.pl(Math.abs(a.daysLeft), "يوم")
+        : a.daysLeft === 0 ? "بينتهي النهارده" : "فاضل " + D.pl(a.daysLeft, "يوم");
       return "<tr><td>" + esc(a.employeeName || "—") + "</td>" +
         "<td>" + esc(a.title) + "</td>" +
         "<td>" + (a.kind === "contract" ? "عقد" : "مستند") + "</td>" +
@@ -212,7 +212,7 @@
         '<div class="mobile-cards">' + alerts.map(function (a) {
           return '<div class="mobile-card"><div class="mc-top"><span class="mc-name">' + esc(a.employeeName || "") + "</span>" +
             '<span class="badge ' + (a.daysLeft < 0 ? "bad" : a.daysLeft <= 30 ? "warn" : "ok") + '">' +
-            (a.daysLeft < 0 ? "منتهي" : a.daysLeft + " يوم") + "</span></div>" +
+            (a.daysLeft < 0 ? "منتهي" : D.pl(a.daysLeft, "يوم")) + "</span></div>" +
             '<div class="mc-meta"><span>' + esc(a.title) + "</span><span>" + esc(D.fmtDate(a.dueDate)) + "</span></div></div>";
         }).join("") + "</div>"
       : (data ? '<div class="empty"><strong>مفيش حاجة قربت تنتهي</strong>كل المستندات والعقود سليمة خلال 60 يوم.</div>'
