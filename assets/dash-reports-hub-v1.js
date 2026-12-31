@@ -9,6 +9,8 @@
   var D = window.D;
   if (!D) return;
   var S = D.S, esc = D.esc, num = D.num, money = D.money;
+  /* الفلوس من D.money بترجع فاضي للصفر — اللوحة لازم تقول «0 ج.م» مش تسيب الوحدة لوحدها */
+  function moneyOr0(v) { return money(v) || "0 ج.م"; }
   var VIEWS = D.VIEWS;
 
   function arr(k) {
@@ -74,14 +76,14 @@
     var rows = [
       ["الحضور", "نسبة الحضور الشهر ده", k.attRate === null ? "مفيش سجلات" : k.attRate + "%"],
       ["الإجازات", "رصيد الإجازات المستحق", D.pl(k.liabDays, "يوم")],
-      ["الرواتب", "صافي مسير الشهر", k.payLines ? money(k.net) + " جنيه" : "لسه مفيش مسير"],
-      ["الطلبات والشكاوى", "طلب مفتوح", String(k.openReq)],
-      ["التظلمات", "تظلم مستني قرار", String(k.openGrv)],
-      ["الجزاءات", "إجمالي الجزاءات المعتمدة", money(k.penTotal) + " جنيه"],
-      ["التدريب", "برنامج جاري", String(k.running)],
-      ["التدريب", "ترشيح مسجل", String(k.ens)],
-      ["العهد والأصول", "عهدة مسلّمة", String(k.held) + " بقيمة " + money(k.heldValue) + " جنيه"],
-      ["إنهاء الخدمة", "جاهز للإنهاء", String(k.readyOff)]
+      ["الرواتب", "صافي مسير الشهر", k.payLines ? moneyOr0(k.net) : "لسه مفيش مسير"],
+      ["الطلبات والشكاوى", "طلبات مفتوحة", k.openReq ? D.pl(k.openReq, "طلب") : "مفيش"],
+      ["التظلمات", "تظلمات مستنية قرار", k.openGrv ? D.pl(k.openGrv, "تظلم") : "مفيش"],
+      ["الجزاءات", "إجمالي الجزاءات المعتمدة", moneyOr0(k.penTotal)],
+      ["التدريب", "برامج جارية", k.running ? D.pl(k.running, "برنامج") : "مفيش"],
+      ["التدريب", "ترشيحات مسجلة", k.ens ? D.pl(k.ens, "ترشيح") : "مفيش"],
+      ["العهد والأصول", "عهد مُسلّمة", k.held ? D.pl(k.held, "عهدة") + " بقيمة " + moneyOr0(k.heldValue) : "مفيش"],
+      ["إنهاء الخدمة", "جاهزون للإنهاء", k.readyOff ? D.pl(k.readyOff, "موظف") : "مفيش"]
     ];
 
     var table = '<div class="table-wrap"><table class="data"><thead><tr><th>الوحدة</th><th>المؤشر</th><th>القيمة</th></tr></thead><tbody>' +
@@ -114,9 +116,9 @@
           tile("على رأس العمل", String(k.emps), "موظف نشط") +
           tile("نسبة الحضور", k.attRate === null ? "—" : k.attRate + "%", "الشهر الحالي") +
           tile("رصيد إجازات", String(k.liabDays) + " يوم", "مستحق للموظفين") +
-          tile("صافي الرواتب", k.payLines ? money(k.net) : "—", "مسير الشهر") +
+          tile("صافي الرواتب", k.payLines ? moneyOr0(k.net) : "—", "مسير الشهر") +
           tile("طلبات مفتوحة", String(k.openReq), "مستنية إجراء") +
-          tile("عهد مُسلّمة", String(k.held), "بقيمة " + money(k.heldValue) + " جنيه") +
+          tile("عهد مُسلّمة", String(k.held), "بقيمة " + moneyOr0(k.heldValue)) +
         "</div>" +
         '<div class="card desk-only">' + table + "</div>" +
         cards +
