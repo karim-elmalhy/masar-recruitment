@@ -322,8 +322,21 @@
     });
   };
 
+  function deptLabel(v) {
+    if (!v) return "";
+    var deps = (D.S.hr || {}).departments || [];
+    var hit = deps.filter(function (d) { return String(d.id) === String(v); })[0];
+    return hit ? String(hit.name || "") : String(v);
+  }
+
   function openSlip(slip, l, e) {
-    var brand = (window.MASAR_CONFIG && MASAR_CONFIG.companyName) ? String(MASAR_CONFIG.companyName).split(/\s*[–-]\s*/)[0] : "مسار";
+    function setting(key) {
+      var row = ((D.S.hr || {}).settings || []).filter(function (x) { return String(x.key) === key; })[0];
+      return row ? String(row.value || "") : "";
+    }
+    var brand = setting("company.name") ||
+      ((window.MASAR_CONFIG && MASAR_CONFIG.companyName) ? String(MASAR_CONFIG.companyName).split(/\s*[–-]\s*/)[0] : "مسار");
+    var brandSub = setting("company.brandName") || setting("company.nameEn") || "كشف راتب";
     var cur = slip && slip.currency ? slip.currency : currency();
     var earnings = slip ? slip.earnings : [
       { label: "الراتب الأساسي", amount: num(l.basic) },
@@ -361,13 +374,13 @@
       ".net{display:flex;justify-content:space-between;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-size:16px;font-weight:800;margin-top:6px}" +
       ".sign{margin-top:34px;display:flex;justify-content:space-between;font-size:12px;color:#41524f}.sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
       ".foot{margin-top:22px;font-size:11.5px;color:#6b7c79;display:flex;justify-content:space-between;border-top:1px solid #dbe7e4;padding-top:10px}</style></head><body><div class='slip'>" +
-      "<div class='head'><div class='brand'><div class='mark'>م</div><div><b>" + esc(brand) + "</b><span>كشف راتب</span></div></div>" +
+      "<div class='head'><div class='brand'><div class='mark'>" + esc(String(brand).trim().charAt(0) || "م") + "</div><div><b>" + esc(brand) + "</b><span>" + esc(brandSub) + "</span></div></div>" +
       "<div class='title'>" + esc(monthLabel(l.month)) + "</div></div>" +
       "<div class='meta'>" +
         "<div><span>الموظف</span><b>" + esc(emp.name || l.employeeName || "—") + "</b></div>" +
         "<div><span>الكود</span><b>" + esc(emp.code || (e ? e.code : "") || "—") + "</b></div>" +
         "<div><span>المسمى</span><b>" + esc(emp.jobTitle || (e ? e.jobTitle : "") || "—") + "</b></div>" +
-        "<div><span>الإدارة</span><b>" + esc(emp.department || "—") + "</b></div>" +
+        "<div><span>الإدارة</span><b>" + esc(deptLabel(emp.department) || deptLabel(e && e.department) || "—") + "</b></div>" +
         "<div><span>رقم التأمين</span><b>" + esc(emp.insuranceNo || (e ? e.insuranceNo : "") || "—") + "</b></div>" +
         "<div><span>العملة</span><b>" + esc(cur) + "</b></div>" +
       "</div>" +

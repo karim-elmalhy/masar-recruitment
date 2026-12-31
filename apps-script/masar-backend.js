@@ -1471,8 +1471,12 @@ function importAttendance_(rows, source) {
     }));
   }
   cacheClear_();
-  return { ok: true, added: res.adds.length, skipped: res.skipped, failed: res.failed,
-    failures: res.failures, received: res.received };
+  /* أثر واحد لكل نداء استيراد — مش سطر لكل صف، عشان الشيت مايتضخمش */
+  auditHook_('Attendance', 'import', null,
+    { id: 'attimp_' + Date.now(), key: 'import', code: 'import' },
+    { source: source || 'import',
+      note: 'استيراد حضور: ' + res.adds.length + ' اتضاف · ' + res.skipped + ' اتخطى · ' + res.failed + ' فشل · ' +
+        'المصدر: ' + (source || 'import') + ' · اتقرأ ' + res.received });
 }
 
 function meData_(token) {
