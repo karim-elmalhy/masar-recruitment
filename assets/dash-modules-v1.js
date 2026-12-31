@@ -214,7 +214,9 @@
             '<button class="btn primary" data-act="dept-save" type="button">حفظ</button>' +
           "</div></div>" +
         '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px">' +
-          (cards || '<div class="empty"><strong>مفيش إدارات لسه</strong>أضف أول إدارة من الفورم فوق.</div>') +
+          (cards || (window.MasarSetupHint
+            ? window.MasarSetupHint("مفيش إدارات لسه — الإدارات بتتبني في خطوة الهيكل التنظيمي", 1)
+            : '<div class="empty"><strong>مفيش إدارات لسه</strong>أضف أول إدارة من الفورم فوق.</div>')) +
         "</div>" + mgrCards +
         (noDept.length ? '<div class="card" style="margin-top:16px"><div class="card-head"><h2>موظفين بدون إدارة</h2>' +
           '<span class="badge warn">' + noDept.length + '</span><span class="spacer"></span><span class="small muted">اختار الوحدة لكل موظف واربطه</span></div>' +
