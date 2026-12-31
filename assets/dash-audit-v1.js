@@ -11,6 +11,14 @@
   var ACTION_LABEL = { create: "إنشاء", update: "تعديل", delete: "حذف" };
   var ACTION_TONE = { create: "ok", update: "info", delete: "danger" };
   var TYPE_LABEL = { info: "عام", leave: "إجازة", payroll: "راتب", document: "مستند", contract: "عقد", review: "تقييم", request: "طلب", system: "النظام" };
+  /* الجمهور بيتعرض بعربي — «role:hr» كانت بتطلع «hr» للمستخدم */
+  var AUDIENCE_LABEL = { all: "كل الموظفين", "role:hr": "فريق HR", "role:manager": "المديرين" };
+  function audienceAr(n) {
+    if (AUDIENCE_LABEL[n.audience]) return AUDIENCE_LABEL[n.audience];
+    if (n.audience === "role") return AUDIENCE_LABEL["role:" + String(n.userId || "").replace("role:", "")] || "فريق";
+    var e = ((S.hr && S.hr.employees) || []).filter(function (x) { return String(x.id) === String(n.userId || n.employeeId); })[0];
+    return e ? e.name : "موظف";
+  }
 
   function filters() {
     if (!S.auditFilters) S.auditFilters = { entity: "", actorId: "", action: "", q: "", from: "", to: "" };
@@ -174,19 +182,29 @@
       '<button class="btn" data-act="nt-expiry">تشغيل تنبيهات الانتهاء</button>' +
       "</div></div>";
 
+    var cards = rows.map(function (n) {
+      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(n.title || "إشعار") + '</div><span class="spacer"></span>' +
+        (n.readAt ? '<span class="badge ok">مقروء</span>' : '<span class="badge info">جديد</span>') + "</div>" +
+        '<div class="cell-sub">' + esc(n.body || "") + "</div>" +
+        '<div class="mc-meta"><span>' + esc(TYPE_LABEL[n.type] || n.type || "عام") + "</span>" +
+          "<span>" + esc(audienceAr(n)) + "</span>" +
+          "<span>" + (n.at ? esc(D.fmtDateTime(n.at)) : "من غير وقت") + "</span></div></div>";
+    }).join("");
+
     var body;
     if (S.noticesError) body = '<div class="empty"><strong>الإشعارات مش متاحة</strong>' + esc(S.noticesError) + "</div>";
     else if (!S.noticesLoaded) body = '<div class="empty"><strong>بيحمّل…</strong>لحظة</div>';
     else if (!rows.length) body = '<div class="empty"><strong>مفيش إشعارات لسه</strong>ابعت أول إشعار من الفورم فوق، أو شغّل تنبيهات الانتهاء.</div>';
     else {
-      body = '<div class="table-wrap"><table class="data"><thead><tr><th>الوقت</th><th>العنوان</th><th>لمين</th><th>النوع</th><th>الحالة</th></tr></thead><tbody>' +
+      body = '<div class="mobile-cards">' + cards + "</div>" +
+        '<div class="card desk-only" style="margin-top:12px"><div class="table-wrap"><table class="data"><thead><tr><th>الوقت</th><th>العنوان</th><th>لمين</th><th>النوع</th><th>الحالة</th></tr></thead><tbody>' +
         rows.map(function (n) {
-          return "<tr><td class=\"nowrap\">" + esc(String(n.at || "").replace("T", " ")) + "</td>" +
+          return "<tr><td class=\"nowrap\">" + esc(n.at ? D.fmtDateTime(n.at) : "—") + "</td>" +
             "<td><b>" + esc(n.title) + '</b><div class="cell-sub">' + esc(n.body || "") + "</div></td>" +
-            "<td>" + esc(n.audience === "all" ? "الكل" : (n.audience === "role" ? String(n.userId || "").replace("role:", "") : "موظف")) + "</td>" +
-            "<td>" + esc(TYPE_LABEL[n.type] || n.type || "—") + "</td>" +
+            "<td>" + esc(audienceAr(n)) + "</td>" +
+            "<td>" + esc(TYPE_LABEL[n.type] || n.type || "عام") + "</td>" +
             "<td>" + (n.readAt ? '<span class="badge ok">مقروء</span>' : '<span class="badge info">جديد</span>') + "</td></tr>";
-        }).join("") + "</tbody></table></div>";
+        }).join("") + "</tbody></table></div></div>";
     }
 
     return {

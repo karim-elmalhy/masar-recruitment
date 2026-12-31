@@ -178,7 +178,9 @@ table.data td { border-bottom: 1px solid var(--line); }
   .topbar { padding: 8px 12px; gap: 8px; }
   .topbar .tb-search { display: none; }
   .topbar .tb-user .nm, .topbar .tb-user .rl { display: none; }
-  .page-head { padding: 12px 12px 0; }
+  /* العنوان بيمشي على نفس حافة الكروت — كان أقرب للحافة منهم */
+  .page-head { padding: 12px 16px 0; }
+  .page-head h1 { overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

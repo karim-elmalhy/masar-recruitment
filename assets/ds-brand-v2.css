@@ -102,7 +102,11 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   .card-head .badge { white-space: normal; }
 }
 
-/* التوست على الموبايل: تحت الهيدر من فوق، مش فوق أزرار الكارت */
+/* التوست على الموبايل: تحت الهيدر من فوق، مش فوق أزرار الكارت في نص الشاشة */
+@media (max-width: 600px) {
+  .toast { top: 64px; bottom: auto; }
+  .toast > div { max-width: calc(100vw - 24px); }
+}
 @media (max-width: 600px) {
   .toast.inline {
     position: static; inset: auto; display: block; width: auto; padding: 0; margin: 0 0 10px;

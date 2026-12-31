@@ -68,7 +68,8 @@
     return new Intl.NumberFormat("en-US").format(n) + " ج.م";
   }
   var dFmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", year: "numeric" });
-  var tFmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" });
+  /* ساعة 24: ar-EG افتراضيًا 12 ساعة («06:58 م») — والقاعدة عندنا 24 */
+  var tFmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   function fmtDate(iso) {
     if (!iso) return "—";
     var d = new Date(iso);
