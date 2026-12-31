@@ -2006,6 +2006,9 @@
     if (id) emp.id = id;
     D.api({ action: "saveEmployee", pin: S.pin, employee: emp }).then(function (res) {
       D.closeModal(); D.toast("اتحفظ ملف الموظف");
+      /* نصفّر البحث والفلاتر عشان السطر اللي اتحفظ يبان في القائمة فورًا */
+      if (S.empFilters) { S.empFilters.q = ""; S.empFilters.dept = ""; S.empFilters.status = ""; }
+      S.empPage = 1;
       return D.loadHr().then(function () {
         if (!id && res && res.employee) D.setView("employee", res.employee.id);
         else D.render();

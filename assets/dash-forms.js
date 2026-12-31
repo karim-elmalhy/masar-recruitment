@@ -132,7 +132,8 @@
             ["إلى تاريخ", r ? dt(r.toDate) : ""],
             ["عدد الأيام", r ? String(r.days || "") : ""],
             ["وسيلة الانتقال", ""],
-            ["البدل المطلوب وأساسه", ""]
+            ["البدل المطلوب", r && r.allowance ? moneyWords(r.allowance) : ""],
+            ["أساس احتساب البدل", r && r.allowanceBasis ? r.allowanceBasis : ""]
           ] }
         ];
       },
@@ -172,8 +173,8 @@
             ["القيمة كتابةً", amount ? (window.ArabicAmount ? window.ArabicAmount.amount(amount) + " فقط لا غير" : "") : ""],
             ["سبب السلفة", r ? (r.reason || "") : ""],
             ["عدد الأقساط", inst ? String(inst) : ""],
-            ["القسط الشهري", inst ? moneyWords(Math.round(amount / inst)) : ""],
-            ["الرصيد المتبقي بعد الخصم الأول", inst ? moneyWords(amount - Math.round(amount / inst)) : ""],
+            ["القسط الشهري", inst ? money(Math.round(amount / inst)) : ""],
+            ["الرصيد المتبقي بعد الخصم الأول", inst ? money(amount - Math.round(amount / inst)) : ""],
             ["تاريخ الطلب", r ? dt(r.createdAt) : dt(today())]
           ] }
         ];
@@ -209,7 +210,7 @@
           { title: "بيانات الراتب", rows: [
             ["الراتب الأساسي", e ? moneyWords(e.basicSalary) : ""],
             ["البدلات", e ? money(e.allowances) : ""],
-            ["إجمالي آخر مسير معتمد", last ? moneyWords(last.net) : ""],
+            ["إجمالي آخر مسير معتمد", last ? money(last.net) : ""],
             ["شهر آخر مسير", last ? String(last.month) : ""],
             ["جهة تقديم الشهادة", ""],
             ["تاريخ الإصدار", dt(today())]
@@ -263,7 +264,7 @@
             ["اسم العهدة", r ? (r.itemName || "") : ""],
             ["النوع", r ? (r.itemType || "") : ""],
             ["الرقم التسلسلي", r ? (r.serial || "") : ""],
-            ["القيمة", r ? moneyWords(r.value) : ""],
+            ["القيمة", r ? money(r.value) : ""],
             ["تاريخ التسليم", r ? dt(r.handedAt) : dt(today())],
             ["تاريخ الاسترداد المتوقع", r ? dt(r.dueBack) : ""],
             ["حالة العهدة عند التسليم", ""]
