@@ -1665,8 +1665,16 @@ var SETTING_DEFAULTS = [
   { key: 'leave.notice.days', value: 7, label: 'أقل مدة إخطار قبل الإجازة (يوم)', note: 'سياسة داخلية قابلة للتغيير.' },
   { key: 'leave.allowNegative', value: 'false', label: 'السماح برصيد سالب', note: 'لو true، الطلب بيتقبل حتى لو الرصيد خلص — بيتسجل سالب.' },
   { key: 'leave.autoCarryover', value: 'true', label: 'ترحيل الرصيد المتبقي تلقائيًا', note: 'بيتنفّذ عند توليد أرصدة السنة الجديدة.' },
-  { key: 'company.name', value: 'Virginia Olive', label: 'اسم الشركة في ترويسة النماذج', note: 'بيتغيّر من هنا، مش من الكود. لو الشركة اسمها القانوني مختلف اكتبه هنا.' },
-  { key: 'company.legalLine', value: '', label: 'السطر القانوني تحت اسم الشركة', note: 'اتركه فاضي لحد ما يتحدد الاسم القانوني الكامل.' }
+  { key: 'company.name', value: 'شركة الفيافي للصناعات الغذائية', label: 'الاسم القانوني للشركة (عربي) — ترويسة كل النماذج والخطابات', note: 'بيتغيّر من هنا، مش من الكود، وبيظهر في كل مستند فورًا.' },
+  { key: 'company.nameEn', value: 'Virginia Olive', label: 'اسم الشركة بالإنجليزي', note: '' },
+  { key: 'company.brandName', value: 'Virginia Olive', label: 'اسم البراند (تحت الاسم القانوني)', note: 'لو الشركة ليها براند مختلف عن الاسم القانوني.' },
+  { key: 'company.address', value: '', label: 'عنوان الشركة', note: '' },
+  { key: 'company.phone', value: '', label: 'تليفون الشركة', note: '' },
+  { key: 'company.commercialRegister', value: '', label: 'رقم السجل التجاري', note: 'بيتطبع في تذييل كل مستند؛ لو فاضي بيطلع نقاط.' },
+  { key: 'company.taxId', value: '', label: 'الرقم الضريبي', note: '' },
+  { key: 'company.insuranceNo', value: '', label: 'الرقم التأميني للمنشأة', note: 'لو فاضي بيتطبع «تحت الإنشاء» ونقاط.' },
+  { key: 'company.logoUrl', value: '', label: 'رابط اللوجو (Drive أو أي رابط مباشر)', note: 'بيتطبع بحجم الطباعة، مش مصغّر.' },
+  { key: 'company.legalLine', value: '', label: 'سطر إضافي تحت اسم الشركة', note: '' }
 ];
 
 /* ---------- كاش داخل التشغيل الواحد (عشان القراءة من الشيت تبقى مرة واحدة) ---------- */

@@ -140,7 +140,7 @@
     var l = letters().filter(function (x) { return String(x.id) === String(id); })[0];
     if (!l) return;
     var e = empById(l.employeeId) || {};
-    var html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>" +
+    var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
       "<title>" + esc(l.subject || "خطاب") + " — " + esc(l.serial) + "</title>" +
       "<style>@page{size:A4;margin:22mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;line-height:2;margin:0}" +
       ".sheet{max-width:720px;margin:0 auto}.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0b5e52;padding-bottom:10px;margin-bottom:26px}" +

@@ -42,3 +42,24 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   .modal .modal-foot { bottom: -16px; margin: 16px -16px -16px; padding: 12px 16px; }
   .modal .modal-foot .btn { flex: 1 1 auto; }
 }
+
+/* الشعار في الشريط الجانبي: من الإعدادات، ولو مفيش لوجو بنعرض الحرف الأول
+   بدل العلامة المقوّسة القديمة اللي كانت بتتقري كأنها لودر. */
+.side-mark.no-arc::after, .side-mark.no-arc::before { content: none !important; }
+.side-mark.has-logo { background: transparent; padding: 0; overflow: hidden; }
+.side-mark img { display: block; }
+
+/* الوضع المطوي: العدّاد لازم يفضل ظاهر، والتلميح يظهر بالاسم */
+.shell.side-collapsed .nav-btn .count,
+.shell.side-collapsed .nav-grp-btn .count {
+  position: absolute; inset-inline-end: 4px; top: 2px;
+  min-width: 16px; height: 16px; line-height: 16px; font-size: 10px;
+  padding: 0 3px; border-radius: 999px; background: var(--brand, #4d7c0f); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.shell.side-collapsed .nav-btn, .shell.side-collapsed .nav-grp-btn { position: relative; }
+.shell.side-collapsed .nav-btn:hover::after, .shell.side-collapsed .nav-grp-btn:hover::after {
+  content: attr(title); position: fixed; inset-inline-start: 74px; transform: translateY(-50%);
+  background: #1f2937; color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 6px;
+  white-space: nowrap; z-index: 200; pointer-events: none;
+}

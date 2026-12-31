@@ -400,7 +400,7 @@
       leaveBalances: (employees || []).map(function (e, i) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, entitled: 21, used: [3, 5, 2, 7, 4, 6, 1, 3][i % 8], carry: 0 }; }),
       holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
       reviewCycles: [],
-      settings: [{ key: "company.name", value: "Virginia Olive", label: "اسم الشركة في ترويسة النماذج" }, { key: "company.legalLine", value: "", label: "السطر القانوني" }],
+      settings: [{ key: "company.name", value: "شركة الفيافي للصناعات الغذائية", label: "الاسم القانوني" }, { key: "company.nameEn", value: "Virginia Olive", label: "الاسم بالإنجليزي" }, { key: "company.brandName", value: "Virginia Olive", label: "البراند" }, { key: "company.address", value: "", label: "العنوان" }, { key: "company.phone", value: "", label: "التليفون" }, { key: "company.commercialRegister", value: "", label: "السجل التجاري" }, { key: "company.taxId", value: "", label: "الرقم الضريبي" }, { key: "company.insuranceNo", value: "", label: "الرقم التأميني" }, { key: "company.logoUrl", value: "", label: "اللوجو" }, { key: "company.legalLine", value: "", label: "سطر إضافي" }],
       capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, auth: true }
     };
   }
@@ -1109,14 +1109,14 @@
       var items = g.items.map(function (n) {
         var c = countFor(n[0]);
         var active = S.view === n[0];
-        return '<button class="nav-btn" type="button" data-nav="' + n[0] + '"' +
+        return '<button class="nav-btn" type="button" data-nav="' + n[0] + '" title="' + esc(g.name + " — " + n[1]) + '" aria-label="' + esc(g.name + " — " + n[1]) + '"' +
           (active ? ' aria-current="page"' : "") + '>' +
           "<span>" + esc(n[1]) + "</span>" +
           (c ? '<span class="count">' + c + "</span>" : "") + "</button>";
       }).join("");
       var gc = g.id === "people" ? countFor("employees") : g.id === "att" ? countFor("attendance") : g.id === "recruit" ? countFor("candidates") : 0;
       return '<div class="nav-grp' + (open ? " open" : "") + (isActive ? " active" : "") + '">' +
-        '<button class="nav-grp-btn" type="button" data-navgrp="' + g.id + '" aria-expanded="' + (open ? "true" : "false") + '">' +
+        '<button class="nav-grp-btn" type="button" data-navgrp="' + g.id + '" title="' + esc(g.name) + '" aria-label="' + esc(g.name) + '" aria-expanded="' + (open ? "true" : "false") + '">' +
           '<span class="nav-icon" aria-hidden="true">' + navIcon(g.icon) + "</span>" +
           '<span class="nav-grp-name">' + esc(g.name) + "</span>" +
           (gc ? '<span class="count">' + gc + "</span>" : "") +
@@ -1355,6 +1355,16 @@
     });
     var name = cfg.companyName || "مسار – منصة التوظيف";
     var short = cfg.shortName || "مسار";
+    /* الشعار والاسم من الإعدادات وقت الرسم — مفيش شعار متثبت في الكود */
+    var sRows = (S.hr && S.hr.settings) || [];
+    function sVal(k) { var r = sRows.filter(function (x) { return String(x.key) === k; })[0]; return r && r.value !== undefined && r.value !== null ? String(r.value) : ""; }
+    var brandName = sVal("company.brandName") || sVal("company.name") || short;
+    var logo = sVal("company.logoUrl");
+    var mark = document.querySelector(".side-mark");
+    if (mark) {
+      if (logo) { mark.innerHTML = '<img src="' + logo.replace(/"/g, "&quot;") + '" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:10px">'; mark.classList.add("has-logo"); }
+      else { mark.textContent = String(brandName).trim().charAt(0) || "م"; mark.classList.add("no-arc"); }
+    }
     document.title = "لوحة التحكم — " + name;
     $("sideName").textContent = short;
     $("loginTitle").textContent = "دخول فريق الموارد البشرية — " + short;

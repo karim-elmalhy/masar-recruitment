@@ -348,7 +348,7 @@
         return "<tr><td>" + esc(x.label) + "</td><td>" + esc(money(x.amount)) + "</td></tr>";
       }).join("");
     }
-    var html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>" +
+    var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
       "<title>كشف راتب — " + esc(emp.name || l.employeeName || "") + " — " + esc(monthLabel(l.month)) + "</title>" +
       "<style>@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff}" +
       ".slip{max-width:720px;margin:0 auto}.head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:18px}" +

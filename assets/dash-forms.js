@@ -75,6 +75,8 @@
     if (cfg.companyName) return String(cfg.companyName).split(/\s*[–-]\s*/)[0];
     return "الشركة";
   }
+  function brandName() { return settingVal("company.brandName"); }
+  function companyEn() { return settingVal("company.nameEn"); }
   function legalLine() { return settingVal("company.legalLine"); }
   function logoUrl() { return settingVal("company.logoUrl"); }
   /* مبلغ + حروفه: 17,500 ج.م (سبعة عشر ألفًا وخمسمائة جنيه فقط لا غير) */
@@ -391,12 +393,22 @@
         '<div class="sig-date">التاريخ: ....... / ....... / 20.......</div></div>';
     }).join("");
     var ref = refNo(form, r);
+    /* هوية الشركة في التذييل: من الإعدادات وقت الرسم، ونقاط لو مش متسجلة */
+    function footerIdentity() {
+      var cr = settingVal("company.commercialRegister");
+      var ins = settingVal("company.insuranceNo");
+      var ph = settingVal("company.phone");
+      return "السجل التجاري: " + (cr || "……………") +
+        " · الرقم التأميني للمنشأة: " + (ins || "تحت الإنشاء …………") +
+        (ph ? " · ت: " + ph : "");
+    }
     return '<div class="sheet' + (form.wide ? " wide" : "") + '">' +
       '<header class="sheet-head">' +
         (logoUrl()
           ? '<img class="sheet-logo" src="' + esc(logoUrl()) + '" alt="">'
-          : '<div class="sheet-logo" aria-hidden="true">' + esc(company().trim().charAt(0) || "م") + "</div>") +
+          : '<div class="sheet-logo" aria-hidden="true">' + esc((brandName() || company()).trim().charAt(0) || "م") + "</div>") +
         "<div><div class=\"sheet-co\">" + esc(company()) + "</div>" +
+          (brandName() ? '<div class="sheet-brand" dir="ltr">' + esc(brandName()) + "</div>" : "") +
           '<div class="sheet-sub">إدارة الموارد البشرية</div>' +
           (legalLine() ? '<div class="sheet-legal">' + esc(legalLine()) + "</div>" : "") + "</div>" +
         '<div class="sheet-meta" dir="ltr">' + esc(ref) + "<br>" + esc(dt(today())) +
@@ -410,7 +422,7 @@
       '<div class="sig-row">' + sigs + "</div>" +
       (form.stamp ? '<div class="stamp">مكان الختم</div>' : "") +
       '<footer class="sheet-foot"><span dir="ltr">' + esc(ref) + "</span>" +
-        "<span>نسخة للموظف — نسخة للملف</span>" +
+        '<span class="sheet-id">' + footerIdentity() + "</span>" +
         "<span>صفحة 1 من 1</span></footer>" +
       "</div>";
   }
@@ -425,8 +437,11 @@
     "body{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;font-size:11.5pt;line-height:1.65}",
     ".sheet{width:100%;max-width:182mm;margin:0 auto}",
     ".sheet-head{display:flex;align-items:center;gap:8px;border-bottom:2px solid #000;padding-bottom:4px}",
-    ".sheet-logo{width:13mm;height:13mm;border:2px solid #000;border-radius:3mm;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15pt}",
+    ".sheet-logo{width:13mm;height:13mm;border:2px solid #000;border-radius:3mm;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15pt;object-fit:contain}",
+    "img.sheet-logo{border:0;width:auto;height:15mm;max-width:34mm}",
     ".sheet-co{font-size:14pt;font-weight:700}",
+    ".sheet-brand{font-size:9pt;font-weight:700;letter-spacing:1px;color:#444}",
+    ".sheet-id{font-size:8pt}",
     ".sheet-sub{font-size:9.5pt}\n.sheet-legal{font-size:8pt}",
     ".sheet-meta{margin-inline-start:auto;font-size:9pt;text-align:start;white-space:nowrap}",
     ".sheet-title{text-align:center;font-size:14pt;margin:4mm 0 2mm;text-decoration:underline;text-underline-offset:4px}",
@@ -534,7 +549,7 @@
     var form = formById(S.formId);
     var w = window.open("", "_blank");
     if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
-    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+    w.document.write('<!doctype html><html lang="ar-EG" dir="rtl"><head><meta charset="utf-8">' +
       "<title>" + esc(form ? form.title : "نموذج") + "</title><style>" + PRINT_CSS + "</style></head><body>" +
       html + "</body></html>");
     w.document.close();
@@ -565,7 +580,7 @@
     var form = formById(S.formId);
     var w = window.open("", "_blank");
     if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
-    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' +
+    w.document.write('<!doctype html><html lang="ar-EG" dir="rtl"><head><meta charset="utf-8"><title>' +
       esc(form ? form.title : "نموذج") + "</title><style>" + PRINT_CSS + "</style></head><body>" +
       (html ? html.innerHTML : "") + "</body></html>");
     w.document.close();

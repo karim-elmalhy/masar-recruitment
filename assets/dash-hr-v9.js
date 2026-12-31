@@ -958,7 +958,7 @@
       row("ضرايب", l.tax) + row("خصومات أخرى", l.otherDeductions);
     var gross = num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus);
     var ded = num(l.absenceDeduction) + num(l.insurance) + num(l.tax) + num(l.otherDeductions);
-    return "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>" +
+    return "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
       "<title>كشف راتب — " + esc(l.employeeName || (e ? e.name : "")) + " — " + esc(monthLabel(String(l.month))) + "</title>" +
       "<style>" +
       "@page{size:A4;margin:14mm}" +
@@ -1594,6 +1594,36 @@
   };
 
   /* ---------------- الإعدادات (إدارات + حالة النظام) ---------------- */
+  /* هوية الشركة: كل مستند بيقراها من هنا وقت الرسم — مفيش اسم أو لوجو متثبت في الكود */
+  function settingOf(key) {
+    var rows = (S.hr && S.hr.settings) || [];
+    var hit = rows.filter(function (r) { return String(r.key) === key; })[0];
+    return hit && hit.value !== undefined && hit.value !== null ? String(hit.value) : "";
+  }
+  function companyCard() {
+    function fld(key, label, ph) {
+      return '<div class="field"><label for="co_' + key.replace(/\./g, "_") + '">' + esc(label) + "</label>" +
+        '<input class="input" id="co_' + key.replace(/\./g, "_") + '" data-setting="' + esc(key) + '" value="' + esc(settingOf(key)) + '" placeholder="' + esc(ph || "") + '"></div>';
+    }
+    return '<div class="card" style="grid-column:1/-1"><div class="card-head"><h2>هوية الشركة</h2><span class="spacer"></span>' +
+      '<button class="btn small primary" data-act="save-company">حفظ الهوية</button></div>' +
+      '<p class="small muted">القيم دي بتظهر في ترويسة وتذييل كل نموذج وخطاب وكشف، وبتتقرأ وقت الطباعة — تغييرها هنا بيغيّرها في كل المستندات.</p>' +
+      '<div class="grid two">' +
+        fld("company.name", "الاسم القانوني (عربي)", "شركة ……………") +
+        fld("company.nameEn", "الاسم بالإنجليزي", "Company name") +
+        fld("company.brandName", "اسم البراند", "Brand") +
+        fld("company.address", "العنوان", "") +
+        fld("company.phone", "التليفون", "") +
+        fld("company.commercialRegister", "السجل التجاري", "") +
+        fld("company.taxId", "الرقم الضريبي", "") +
+        fld("company.insuranceNo", "الرقم التأميني للمنشأة", "") +
+        fld("company.logoUrl", "رابط اللوجو (Drive أو رابط مباشر)", "https://…") +
+        fld("company.legalLine", "سطر إضافي تحت الاسم", "") +
+      "</div>" +
+      (settingOf("company.logoUrl") ? '<div style="margin-top:10px"><img src="' + esc(settingOf("company.logoUrl")) + '" alt="لوجو الشركة" style="height:64px;max-width:220px;object-fit:contain"></div>' : "") +
+      "</div>";
+  }
+
   VIEWS.settings = function () {
     var depts = (S.hr.departments || []);
     var caps = S.hrCaps || {};
@@ -1604,6 +1634,7 @@
       title: "الإعدادات",
       crumb: "",
       html: hrGuard() + '<div class="grid two">' +
+        companyCard() +
         '<div class="card"><div class="card-head"><h2>الإدارات</h2><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="new-dept">إدارة جديدة</button></div>' +
           (depts.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الإدارة</th><th>المدير</th><th></th></tr></thead><tbody>' +
@@ -1630,6 +1661,17 @@
   };
 
   /* ---------------- actions ---------------- */
+  A["save-company"] = function () {
+    var rows = [];
+    Array.prototype.forEach.call(document.querySelectorAll("[data-setting]"), function (el) {
+      rows.push({ key: el.getAttribute("data-setting"), value: el.value });
+    });
+    if (!rows.length) return;
+    D.api({ action: "saveSettings", pin: S.pin, settings: rows }).then(function () {
+      return D.loadHr().then(function () { D.toast("اتحفظت هوية الشركة — هتظهر في كل المستندات"); D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
   A["open-employee"] = function (id) { D.setView("employee", id); };
   A["att-tab"] = function (id) { S.attTab = id; D.render(); };
   A["go"] = function (id) { D.setView(id); };
