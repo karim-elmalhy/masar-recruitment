@@ -184,6 +184,7 @@
         "</div>" +
         '<div class="result-line" style="margin-top:12px"><span>' + list.length + " من " + (S.hr.employees || []).length + " موظف</span>" +
           '<span class="spacer"></span>' +
+          '<button class="btn small" data-act="import-employees" type="button">استيراد CSV</button>' +
           '<button class="btn small primary" data-act="new-employee" type="button">موظف جديد</button></div>' +
         "</div>" +
         (list.length
@@ -1201,6 +1202,123 @@
   A["open-employee"] = function (id) { D.setView("employee", id); };
   A["att-tab"] = function (id) { S.attTab = id; D.render(); };
   A["go"] = function (id) { D.setView(id); };
+
+  /* ---------------- استيراد موظفين من CSV ---------------- */
+  var CSV_ALIASES = {
+    "الاسم": "name", "name": "name", "اسم الموظف": "name",
+    "الموبايل": "phone", "phone": "phone", "الموبايل/التليفون": "phone",
+    "الايميل": "email", "الإيميل": "email", "email": "email",
+    "المسمى": "jobTitle", "المسمى الوظيفي": "jobTitle", "jobtitle": "jobTitle",
+    "الإدارة": "department", "الادارة": "department", "department": "department",
+    "الدرجة": "grade", "grade": "grade",
+    "تاريخ التعيين": "hireDate", "hireDate": "hireDate",
+    "نوع العقد": "contractType", "contractType": "contractType",
+    "نهاية العقد": "contractEnd", "contractEnd": "contractEnd",
+    "الأساسي": "basicSalary", "الراتب الأساسي": "basicSalary", "basicSalary": "basicSalary",
+    "البدلات": "allowances", "allowances": "allowances",
+    "التأمينات": "insuranceNo", "insuranceNo": "insuranceNo",
+    "الحالة": "status", "status": "status"
+  };
+  function parseCSV(text) {
+    text = String(text || "").replace(/^\uFEFF/, "");
+    var rows = [], row = [], cell = "", q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) {
+        if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') q = false;
+        else cell += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === "," || ch === ";") { row.push(cell); cell = ""; }
+      else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else if (ch !== "\r") cell += ch;
+    }
+    if (cell.length || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ""; }); });
+  }
+  function normalizeDate(v) {
+    var s = String(v || "").trim();
+    if (!s) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) return m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+    return s;
+  }
+  A["import-employees"] = function () {
+    D.modal('<h2>استيراد موظفين من CSV</h2>' +
+      '<p class="small muted">السطر الأول لازم يكون رؤوس الأعمدة. الأعمدة المتاحة: الاسم، الموبايل، الإيميل، المسمى، الإدارة، الدرجة، تاريخ التعيين، نوع العقد، نهاية العقد، الأساسي، البدلات، التأمينات، الحالة. الاسم إلزامي.</p>' +
+      '<div class="field"><label for="csvFile">ملف CSV</label><input class="input" id="csvFile" type="file" accept=".csv,text/csv"></div>' +
+      '<div class="field"><label for="csvText">أو الصق المحتوى هنا</label><textarea class="input" id="csvText" rows="8" placeholder="الاسم,الموبايل,المسمى,الإدارة,تاريخ التعيين,الأساسي"></textarea></div>' +
+      '<div class="error-box" id="csvError" role="alert" hidden></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="run-import" type="button">ابدأ الاستيراد</button>' +
+      '<button class="btn" data-act="csv-template" type="button">حمّل قالب</button>' +
+      '<button class="btn" data-act="close-modal" type="button">إلغاء</button></div>');
+    var file = document.getElementById("csvFile");
+    if (file) file.addEventListener("change", function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () { document.getElementById("csvText").value = String(r.result || ""); };
+      r.readAsText(f, "utf-8");
+    });
+  };
+  A["csv-template"] = function () {
+    csvDownload("masar-employees-template.csv", [
+      ["الاسم", "الموبايل", "الإيميل", "المسمى", "الإدارة", "الدرجة", "تاريخ التعيين", "نوع العقد", "نهاية العقد", "الأساسي", "البدلات", "التأمينات", "الحالة"],
+      ["محمد مثال", "01000000000", "m@example.com", "أخصائي", "الموارد البشرية", "الثانية", "2026-01-05", "دائم", "2027-01-04", 12000, 1500, "", "active"]
+    ]);
+  };
+  A["run-import"] = function () {
+    var box = document.getElementById("csvText");
+    var err = document.getElementById("csvError");
+    var text = box ? box.value : "";
+    var rows = parseCSV(text);
+    if (rows.length < 2) {
+      if (err) { err.hidden = false; err.textContent = "محتاج سطر رؤوس + سطر بيانات على الأقل."; }
+      return;
+    }
+    var head = rows[0].map(function (h) { return CSV_ALIASES[String(h).trim().toLowerCase()] || CSV_ALIASES[String(h).trim()] || ""; });
+    if (head.indexOf("name") < 0) {
+      if (err) { err.hidden = false; err.textContent = "مفيش عمود «الاسم» في السطر الأول."; }
+      return;
+    }
+    var list = rows.slice(1).map(function (r) {
+      var o = {};
+      head.forEach(function (k, i) { if (k) o[k] = String(r[i] === undefined ? "" : r[i]).trim(); });
+      return o;
+    }).filter(function (o) { return o.name; });
+    if (!list.length) {
+      if (err) { err.hidden = false; err.textContent = "كل السطور فاضية من الاسم."; }
+      return;
+    }
+    var btn = document.querySelector('[data-act="run-import"]');
+    if (btn) { btn.disabled = true; btn.textContent = "بيتم الاستيراد…"; }
+    var okN = 0, failN = 0, firstErr = "";
+    function step(i) {
+      if (i >= list.length) {
+        D.closeModal();
+        D.toast("اتضاف " + okN + " موظف" + (failN ? " · فشل " + failN + (firstErr ? " (" + firstErr + ")" : "") : ""));
+        return D.loadHr().then(function () { D.render(); });
+      }
+      var o = list[i];
+      var emp = {
+        name: o.name, phone: o.phone || "", email: o.email || "", jobTitle: o.jobTitle || "",
+        department: o.department || "", grade: o.grade || "", hireDate: normalizeDate(o.hireDate),
+        contractType: o.contractType || "", contractEnd: normalizeDate(o.contractEnd),
+        basicSalary: o.basicSalary || "", allowances: o.allowances || "",
+        insuranceNo: o.insuranceNo || "", status: o.status || "active"
+      };
+      D.api({ action: "saveEmployee", pin: S.pin, employee: emp }).then(function () {
+        okN++;
+        step(i + 1);
+      }).catch(function (e2) {
+        failN++;
+        if (!firstErr) firstErr = (e2 && e2.message) || "خطأ";
+        step(i + 1);
+      });
+    }
+    step(0);
+  };
 
   A["new-employee"] = function () { employeeModal(null); };
   A["edit-employee"] = function (id) { employeeModal(empById(id)); };
