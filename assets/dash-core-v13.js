@@ -1739,6 +1739,8 @@
     var hasRows = t && t.querySelectorAll("tbody tr").length > 0;
     if (!hasRows) return;
     if (content.querySelector("[data-act=\"export-menu\"]")) return;
+    /* شاشة ليها شيت «المزيد» بتحط التصدير جواه — مش بنحط زر تاني في وشها */
+    if (content.querySelector("[data-export-in-more]")) return;
     var host = content.querySelector(".file-actions") || content.querySelector(".page-head") || content.querySelector(".card-head");
     var btn = document.createElement("button");
     btn.type = "button";

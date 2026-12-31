@@ -678,11 +678,11 @@
                   '<span class="pill ' + (e.status === "active" ? "ok" : "warn") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span></div>" +
               "</div>" +
             "</div>" +
-            '<div class="file-actions">' +
+            /* إجراء أساسي واحد + شيت «المزيد»: الطباعة والتصدير مش شغل كل فتحة ملف،
+               وعلى الموبايل أربع زراير كانوا بياكلوا تلات صفوف قبل أي بيانات */
+            '<div class="file-actions" data-export-in-more="1">' +
               '<button class="btn small primary" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
-              '<button class="btn small" data-act="print-emp-file" data-id="' + esc(e.id) + '">طباعة الملف</button>' +
               '<button class="btn small" data-act="emp-more" data-id="' + esc(e.id) + '">المزيد</button>' +
-              '<button class="btn small" type="button" data-act="go" data-id="employees">رجوع</button>' +
             "</div>" +
           "</div>" +
           '<div class="fh-chips">' +
@@ -810,6 +810,9 @@
     if (!e) return;
     D.modal("<h2>المزيد — " + esc(e.name || "") + "</h2>" +
       '<div class="stack" style="gap:8px">' +
+        '<button class="btn" data-act="print-emp-file" data-id="' + esc(e.id) + '">طباعة الملف</button>' +
+        '<button class="btn" data-act="emp-export" data-id="' + esc(e.id) + '">تصدير الملف (Excel)</button>' +
+        '<button class="btn" data-act="go" data-id="employees">رجوع للقائمة</button>' +
         '<button class="btn" data-act="forms-for-emp" data-emp="' + esc(e.id) + '">نماذج وطباعة</button>' +
         '<button class="btn" data-act="emp-goto" data-id="documents" data-emp="' + esc(e.id) + '">مستندات الموظف</button>' +
         '<button class="btn" data-act="emp-goto" data-id="leave_requests" data-emp="' + esc(e.id) + '">إجازات الموظف</button>' +
@@ -821,6 +824,46 @@
           : "") +
         '<button class="btn" data-act="close-modal">إغلاق</button>' +
       "</div>");
+  };
+
+  /* تصدير ملف الموظف: البيانات + بنود المرتب + الإجازات والأرصدة في جدول واحد.
+     مش تصدير الجدول اللي في التبويب — الملف نفسه هو اللي بيتصدّر */
+  A["emp-export"] = function (id) {
+    var e = empById(id || S.sel);
+    if (!e) return;
+    var rows = [];
+    function add(sec, k, v) {
+      rows.push([sec, k, (v === undefined || v === null || String(v).trim() === "") ? "—" : v]);
+    }
+    add("البيانات", "الاسم", e.name);
+    add("البيانات", "الكود", e.code);
+    add("البيانات", "المسمى", e.jobTitle);
+    add("البيانات", "الإدارة", deptName(e.department));
+    add("البيانات", "تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : "");
+    add("البيانات", "المدير المباشر", (empById(e.managerId) || {}).name || "");
+    add("البيانات", "نوع العقد", e.contractType);
+    add("البيانات", "سنوات الخدمة", serviceLabel(e.hireDate));
+    add("البيانات", "الحالة", EMP_STATUS[e.status] || "");
+    (S.hr.leaves || []).filter(function (l) { return String(l.employeeId) === String(e.id); })
+      .forEach(function (l) {
+        add("الإجازات", (LEAVE_TYPE[l.type] || l.type || "") + " · " + D.fmtDate(l.fromDate) + " → " + D.fmtDate(l.toDate),
+          (l.status === "approved" ? "معتمدة" : l.status === "rejected" ? "مرفوضة" : "معلقة") + " · " + leaveDays(l) + " يوم");
+      });
+    (S.hr.leaveBalances || []).filter(function (x) { return String(x.employeeId) === String(e.id); })
+      .forEach(function (x) {
+        add("الأرصدة", (x.type || x.leaveType || "") + " " + (x.year || ""), "متبقي " + num(x.remaining === undefined ? (num(x.entitled || x.total) - num(x.used)) : x.remaining));
+      });
+    D.api({ action: "salaryItems", pin: S.pin, employeeId: e.id }).then(function (r) {
+      ((r && r.items) || []).forEach(function (it) {
+        add("بنود المرتب", it.name || it.kindLabel || "", num(it.amount) + (it.insurable ? " · خاضع للتأمينات" : " · غير خاضع"));
+      });
+      if (!window.MasarExport) { D.toast("مكتبة التصدير مش محمّلة", true); return; }
+      window.MasarExport.excel("masar-employee-" + (e.code || e.id), "ملف الموظف — " + (e.name || ""), ["القسم", "البند", "القيمة"], rows);
+      D.closeModal();
+      D.toast("اتصدّر ملف الموظف");
+    }).catch(function (err) {
+      D.toast(err && err.message ? err.message : "تعذّر تصدير الملف", true);
+    });
   };
 
   A["emp-tab"] = function (id) { S.empTab = id || "data"; D.render(); };
