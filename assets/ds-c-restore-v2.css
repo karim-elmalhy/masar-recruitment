@@ -5,3 +5,59 @@
    فالهوية بتغلب كل الطبقات اللي قبلها من غير ما يتكرر الكود.
    ============================================================ */
 @import url("brand-guide-v1.css");
+
+/* ============================================================
+   تباين النصوص — توكنز على مستوى النطاق مش عنصر عنصر
+   الصفحات اللي بتستخدم ds-olive-site-v1 (الوظائف/التقديم) الهيرو فيها
+   غامق، والصفحة الرئيسية هيروها فاتح. فالتوكنز بتتعرّف على الهيرو الغامق
+   بس (المميز بخط تحت الاسم)، والباقي بيفضل على توكنز الصفحة الفاتحة.
+   القياس: /workspace/qa/probe-contrast.js (نسبة التباين الفعلية لكل عقدة نص).
+   ============================================================ */
+/* هيرو غامق: خلفية --dark */
+.hero.hero-dark, .site-hero {
+  --hero-ink: #ffffff;
+  --hero-muted: #d3ddd6;
+  --hero-accent: #d3f36f;
+}
+.hero.hero-dark h1, .hero.hero-dark h2, .hero.hero-dark h3,
+.hero.hero-dark .stat-num, .hero.hero-dark .step-title,
+.site-hero h1, .site-hero h2, .site-hero h3,
+.site-hero .stat-num, .site-hero .step-title { color: var(--hero-ink); }
+.hero.hero-dark h1 .hl, .site-hero h1 .hl { color: var(--hero-accent); }
+.hero.hero-dark .lede, .hero.hero-dark .lead, .hero.hero-dark .hero-note,
+.hero.hero-dark .step-desc, .hero.hero-dark .stat-lbl, .hero.hero-dark .stat-label,
+.site-hero .lede, .site-hero .lead, .site-hero .hero-note,
+.site-hero .step-desc, .site-hero .stat-lbl, .site-hero .stat-label { color: var(--hero-muted); }
+.hero.hero-dark .eyebrow .dot, .site-hero .eyebrow .dot { color: var(--hero-accent); }
+/* رقم الخطوة: دايرة فاتحة ونص غامق — مش أبيض على فاتح */
+.hero.hero-dark .step-num, .site-hero .step-num { background: #e7f2c9; color: #24331a; }
+.hero.hero-dark .hero-card, .site-hero .hero-card { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.18); }
+
+/* الحالة الفارغة والشارات على خلفية فاتحة: نص غامق مقروء */
+.empty-state { color: #4a5550; }
+.empty-state strong { color: #16241f; }
+/* الشارة على هيرو فاتح: أخضر غامق مقروء (هيرو غامق ليه قواعده فوق) */
+.hero:not(.hero-dark) .eyebrow, .site-hero:not(.hero-dark) .eyebrow { color: #3f5f14; }
+.hero:not(.hero-dark) .eyebrow .dot { color: #4d7c0f; }
+/* الرمادي الأساسي: 5.5:1 على الأبيض بدل 4.4 — html:root عشان تغلب :root اللي في الملفات التانية */
+html:root { --muted: #5b6470; }
+/* سطر الملاحظة تحت الهيرو بيقعد على شريط غامق */
+.hero-note-line { color: #e3eae5; }
+
+/* نص جوه الشارة بياخد لون الشارة نفسها (مش لون الأب الغامق) */
+.hero .eyebrow span, .site-hero .eyebrow span { color: inherit; }
+.hero:not(.hero-dark) .eyebrow span { color: #3f5f14; }
+
+/* الشارة (eyebrow) شيب فاتح فوق الهيرو الغامق: نصها أخضر غامق، مش لون نص الهيرو */
+.hero .eyebrow, .site-hero .eyebrow { color: #3f5f14; }
+.hero .eyebrow span, .site-hero .eyebrow span { color: #3f5f14; }
+.hero .eyebrow .dot, .site-hero .eyebrow .dot { color: #4d7c0f; }
+
+/* ملاحظة أسفل كارت الهيرو: خط فاصل هادي بدل إطار متقطع بيلبس شكل كونترول فاضي */
+.hero .hero-note, .site-hero .hero-note {
+  border-top: 1px solid rgba(255, 255, 255, .16);
+  padding-top: 10px;
+  margin-top: 12px;
+  border-bottom: 0; border-inline: 0; border-radius: 0;
+  background: transparent;
+}
