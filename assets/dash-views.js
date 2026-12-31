@@ -98,6 +98,56 @@
     }).sort(function (a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); });
   }
 
+  /* مرشح جه بالتليفون أو من مكتب: بيدخل من نفس إجراء apply اللي صفحة الوظائف
+     بتناديه (نفس القواعد: موافقة الإشعار، فحص التكرار، الوظيفة مفتوحة) — مش نسخة تانية. */
+  A["cand-new"] = function () {
+    var open = (S.jobs || []).filter(function (j) { return j.status === "open" && (!j.approvalStatus || j.approvalStatus === "approved"); });
+    if (!open.length) {
+      D.modal("<h2>أضف مرشح</h2>" +
+        '<p class="small muted">مفيش وظيفة مفتوحة ومتاحة للتقديم. افتح وظيفة الأول، وبعدها المرشح بيتسجل عليها.</p>' +
+        '<div class="stack" style="gap:8px"><button class="btn" data-act="go" data-id="jobs">الوظائف</button>' +
+        '<button class="btn" data-act="close-modal">إغلاق</button></div>');
+      return;
+    }
+    var opts = open.map(function (j) { return '<option value="' + D.esc(j.id) + '">' + D.esc(j.title) + "</option>"; }).join("");
+    var sources = ["تليفون", "مكتب", "معرض توظيف", "توصية موظف"];
+    D.modal("<h2>أضف مرشح</h2>" +
+      '<div class="field"><label for="cnName">الاسم *</label><input class="input" id="cnName" placeholder="اسم المرشح"></div>' +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="cnPhone">الموبايل *</label><input class="input ltr" id="cnPhone" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
+        '<div class="field"><label for="cnEmail">الإيميل</label><input class="input ltr" id="cnEmail" type="email" placeholder="name@example.com"></div>' +
+      "</div>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="cnJob">الوظيفة *</label><select class="select" id="cnJob">' + opts + "</select></div>" +
+        '<div class="field"><label for="cnSource">المصدر</label><select class="select" id="cnSource">' +
+          sources.map(function (x) { return '<option value="' + D.esc(x) + '">' + D.esc(x) + "</option>"; }).join("") + "</select></div>" +
+      "</div>" +
+      '<div class="field" style="margin-top:10px"><label for="cnCity">المدينة</label><input class="input" id="cnCity"></div>' +
+      '<p class="small muted" style="margin-top:10px">المرشح بيدخل بنفس مسار التقديم: لازم يوافق على إشعار الخصوصية، والسيرفر بيرفض نفس الموبايل على نفس الوظيفة مرتين.</p>' +
+      '<label class="check" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="cnConsent"> <span>المرشح وافق على إشعار الخصوصية (اتقال له بالتليفون/في المكتب)</span></label>' +
+      '<div class="stack" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="cand-create">حفظ المرشح</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+
+  A["cand-create"] = function () {
+    function v(id) { var el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; }
+    var name = v("cnName"), phone = v("cnPhone"), jobId = v("cnJob");
+    if (!name || !phone || !jobId) { D.toast("الاسم والموبايل والوظيفة مطلوبين", true); return; }
+    if (!document.getElementById("cnConsent") || !document.getElementById("cnConsent").checked) {
+      D.toast("موافقة المرشح على إشعار الخصوصية مطلوبة", true); return;
+    }
+    D.api({ action: "apply", candidate: {
+      name: name, phone: phone, email: v("cnEmail"), city: v("cnCity"),
+      jobId: jobId, source: v("cnSource") || "تليفون", consent: true
+    } }).then(function () {
+      D.closeModal();
+      D.toast("اتسجل المرشح");
+      return D.adminData().then(function () { D.render(); });
+    }).catch(function (err) {
+      D.toast((err && err.message) || "تعذّر تسجيل المرشح", true);
+    });
+  };
+
   VIEWS.candidates = function () {
     var list = filtered();
     var jobOpts = '<option value="">كل الوظائف</option>' + S.jobs.map(function (j) {
@@ -156,7 +206,8 @@
         '<div class="result-line" style="margin-top:12px"><span>' + list.length + " من " + D.pl(S.candidates.length, "مرشح") + "</span>" +
           (active ? '<button class="btn small ghost" type="button" data-act="clear-filters">مسح الفلاتر</button>' : "") +
           '<span class="spacer"></span>' +
-          '<button class="btn small" data-act="export-csv" type="button">تصدير CSV</button></div>' +
+          '<button class="btn small" data-act="export-csv" type="button">تصدير CSV</button>' +
+          '<button class="btn small primary" data-act="cand-new" type="button">أضف مرشح</button></div>' +
         "</div>" +
         (list.length
           ? '<div class="table-wrap" style="margin-top:14px"><table class="data"><thead><tr>' +
