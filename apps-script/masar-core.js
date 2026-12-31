@@ -22,14 +22,18 @@ var SHEETS = {
   Departments: ['id','name','managerId','parentId','notes','createdAt'],
   Employees: ['id','code','name','phone','email','nationalId','birthDate','gender','address',
     'department','jobTitle','grade','managerId','hireDate','contractType','contractEnd','contractStatus',
-    'basicSalary','allowances','insuranceNo','status','documents','notes','createdAt','updatedAt'],
+    'basicSalary','allowances','insuranceNo','bankAccount','status','documents','notes','createdAt','updatedAt'],
   Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
   Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt',
     'managerStatus','managerBy','managerAt','hrStatus','hrBy','hrAt','history'],
   Settings: ['key','value','label','note','updatedAt'],
   /* ===== المرحلة الثانية ===== */
   Payroll: ['id','month','employeeId','employeeName','basic','allowances','overtime','bonus',
-    'absenceDeduction','insurance','tax','otherDeductions','net','status','note','createdAt','updatedAt'],
+    'absenceDeduction','insurance','tax','otherDeductions','net','status','note','createdAt','updatedAt',
+    'gross','insuranceBase','employeeInsurance','employerInsurance','taxBase','martyrsFund',
+    'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt'],
+  Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments',
+    'remaining','startMonth','status','note','createdAt','updatedAt'],
   Reviews: ['id','employeeId','employeeName','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
     'scoreInitiative','scoreDiscipline','total','rating','strengths','improvements','status','reviewer','createdAt','updatedAt',
     'selfToken','selfScoreWork','selfScoreQuality','selfScoreTeamwork','selfScoreInitiative','selfScoreDiscipline',
@@ -50,7 +54,11 @@ var SHEETS = {
     'noticeDays','maxTimes','oncePerService','active','sortOrder','note','createdAt','updatedAt'],
   LeaveBalances: ['id','employeeId','year','typeCode','entitled','carried','adjusted','note','createdAt','updatedAt'],
   Holidays: ['id','name','date','type','recurring','note','createdAt'],
-  ApprovalSteps: ['id','scope','key','minDays','maxDays','steps','slaHours','active','note','createdAt']
+  ApprovalSteps: ['id','scope','key','minDays','maxDays','steps','slaHours','active','note','createdAt'],
+  /* ===== المرحلة السادسة: الخطابات ===== */
+  LetterTemplates: ['id','code','name','subject','body','audience','language','active','sortOrder','note','createdAt'],
+  Letters: ['id','serial','employeeId','employeeName','templateId','templateCode','subject','body',
+    'issuedAt','issuedBy','status','note','createdAt']
 };
 
 var STAGE_LABELS = {
@@ -111,6 +119,13 @@ function doPost(e) {
       case 'savePayroll':     requirePin_(body.pin); return json_({ ok: true, line: savePayroll_(body.line || {}) });
       case 'deletePayroll':   requirePin_(body.pin); if (!deleteRow_('Payroll', body.id)) throw new Error('سطر الراتب غير موجود'); return json_({ ok: true });
       case 'approvePayroll':  requirePin_(body.pin); return json_({ ok: true, month: approvePayroll_(body.month || '', body.status || 'approved') });
+      /* ===== المرحلة الخامسة: امتثال الرواتب ===== */
+      case 'payrollSettings': requirePin_(body.pin); seedPayrollSettings_(); return json_({ ok: true, settings: settingRows_().filter(function (r) { return String(r.key).indexOf('payroll.') === 0; }), runs: payrollRuns_() });
+      case 'runPayroll':      requirePin_(body.pin); return json_(runPayroll_(body.month || ''));
+      case 'payslip':         return json_(payslipFor_(body.month || '', body.employeeId || ''));
+      case 'bankFile':        requirePin_(body.pin); return json_(bankFileFor_(body.month || ''));
+      case 'saveLoan':        requirePin_(body.pin); return json_({ ok: true, loan: saveLoan_(body.loan || {}) });
+      case 'deleteLoan':      requirePin_(body.pin); if (!deleteRow_('Loans', body.id)) throw new Error('السلفة غير موجودة'); cacheClear_(); return json_({ ok: true });
       case 'saveReview':      requirePin_(body.pin); return json_({ ok: true, review: saveReview_(body.review || {}) });
       case 'deleteReview':    requirePin_(body.pin); if (!deleteRow_('Reviews', body.id)) throw new Error('التقييم غير موجود'); return json_({ ok: true });
       case 'saveRequest':     requirePin_(body.pin); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
@@ -128,6 +143,13 @@ function doPost(e) {
       case 'adjustBalance':   requirePin_(body.pin); return json_({ ok: true, balance: saveBalanceAdjust_(body.balance || {}) });
       case 'generateBalances':requirePin_(body.pin); return json_(generateBalances_(body.year || ''));
       case 'myLeave':         return json_(myLeave_(body.token || ''));
+      /* ===== المرحلة السادسة: الخطابات وتنبيهات الانتهاء ===== */
+      case 'lettersData':     requirePin_(body.pin); return json_(lettersData_(body.year || ''));
+      case 'saveLetterTemplate': requirePin_(body.pin); return json_({ ok: true, template: saveLetterTemplate_(body.template || {}) });
+      case 'issueLetter':     requirePin_(body.pin); return json_({ ok: true, letter: issueLetter_(body.letter || {}) });
+      case 'deleteLetter':    requirePin_(body.pin); if (!deleteRow_('Letters', body.id)) throw new Error('الخطاب غير موجود'); cacheClear_(); return json_({ ok: true });
+      case 'expiryAlerts':    requirePin_(body.pin); return json_(expiryAlerts_(body.days || 60));
+      case 'myLetters':       return json_(myLetters_(body.token || ''));
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
   } catch (err) {
@@ -304,11 +326,14 @@ function hrData_() {
     leaveBalances: readAll_('LeaveBalances'),
     holidays: holidayRows_(),
     approvalSteps: approvalRows_(),
+    loans: readAll_('Loans'),
+    letterTemplates: letterTemplateRows_(),
+    letters: readAll_('Letters'),
     settings: settingRows_(),
     jobs: readAll_('Jobs'),
     candidates: readAll_('Candidates'),
     logs: readAll_('Logs'),
-    capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
+    capabilities: { letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
   };
 }
 
