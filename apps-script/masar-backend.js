@@ -70,6 +70,8 @@ var SHEETS = {
   Custody: ['id','employeeId','employeeName','itemType','itemName','serial','value','handedAt','dueBack','returnedAt','status','note','createdAt','updatedAt'],
   OnboardingTasks: ['id','employeeId','candidateId','employeeName','task','owner','dueDate','done','doneAt','note','createdAt','updatedAt'],
   Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
+  /* بنود المرتب: مصدر واحد للإجمالي والتأمينات وحصة صاحب العمل */
+  SalaryItems: ['id','employeeId','name','kind','amount','insurable','active','note','sortOrder','createdAt','updatedAt'],
   Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt',
     'managerStatus','managerBy','managerAt','hrStatus','hrBy','hrAt','history','substitute','substituteName'],
   Settings: ['key','value','label','note','updatedAt'],
@@ -77,7 +79,7 @@ var SHEETS = {
   Payroll: ['id','month','employeeId','employeeName','basic','allowances','overtime','bonus',
     'absenceDeduction','insurance','tax','otherDeductions','net','status','note','runId','createdAt','updatedAt',
     'gross','insuranceBase','employeeInsurance','employerInsurance','taxBase','martyrsFund',
-    'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt'],
+    'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt','costToCompany','itemsJson'],
   Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments',
     'remaining','startMonth','status','note','createdAt','updatedAt'],
   Reviews: ['id','employeeId','employeeName','cycleId','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
@@ -213,6 +215,11 @@ function doPost(e) {
         return json_(payslipFor_(body.month || '', body.employeeId || ''));
       }
       case 'bankFile':        requireAction_(body, 'bankFile'); return json_(bankFileFor_(body.month || ''));
+      /* ===== بنود المرتب ===== */
+      case 'salaryItems':     return json_(salaryItemsPayload_(body.employeeId || ''));
+      case 'saveSalaryItem':  requireAction_(body, 'saveSalaryItem'); return json_({ ok: true, item: saveSalaryItem_(body.item || {}) });
+      case 'deleteSalaryItem': requireAction_(body, 'deleteSalaryItem'); return json_(deleteSalaryItem_(body.id || ''));
+      case 'seedSalaryItems': requireAction_(body, 'seedSalaryItems'); return json_(seedSalaryItems_());
       case 'saveLoan':        requireAction_(body, 'saveLoan'); return json_({ ok: true, loan: saveLoan_(body.loan || {}) });
       case 'deleteLoan':      requireAction_(body, 'deleteLoan'); if (!deleteRow_('Loans', body.id)) throw new Error('السلفة غير موجودة'); cacheClear_(); return json_({ ok: true });
       case 'saveReview':      requireAction_(body, 'saveReview'); return json_({ ok: true, review: saveReview_(body.review || {}) });
@@ -1008,6 +1015,9 @@ var ACTION_DOMAIN = {
   deleteObjective: 'performance',
   deleteLeave: 'leaves',
   savePayroll: 'payroll',
+  saveSalaryItem: 'payroll',
+  deleteSalaryItem: 'payroll',
+  seedSalaryItems: 'payroll',
   deletePayroll: 'payroll',
   approvePayroll: 'payroll',
   payrollSettings: 'payroll',
@@ -2416,13 +2426,70 @@ function loanFor_(employeeId, month) {
 }
 
 /* الحساب الكامل لسطر راتب واحد */
+/* ===== بنود المرتب ===== */
+var SALARY_KINDS = {
+  basic: 'أساسي', housing: 'بدل سكن', transport: 'بدل انتقال', mobile: 'بدل موبايل',
+  variable: 'متغير', other: 'بند آخر'
+};
+function salaryItemActive_(r) { return String(r.active) !== '0' && String(r.active) !== 'false'; }
+function salaryItemsFor_(employeeId) {
+  return readAll_('SalaryItems').filter(function (r) {
+    return String(r.employeeId) === String(employeeId) && salaryItemActive_(r);
+  }).sort(function (a, b) {
+    var ka = String(a.kind) === 'basic' ? 0 : 1, kb = String(b.kind) === 'basic' ? 0 : 1;
+    if (ka !== kb) return ka - kb;
+    return (numOr0_(a.sortOrder) - numOr0_(b.sortOrder)) || String(a.name).localeCompare(String(b.name));
+  });
+}
+/* الإجمالي من البنود: الأساسي لوحده، والباقي بدلات، والتأمينات على البنود الخاضعة بس */
+function salaryTotalsFromItems_(items) {
+  var basic = 0, allowances = 0, insurable = 0, count = 0;
+  (items || []).forEach(function (it) {
+    var amt = numOr0_(it.amount);
+    if (String(it.kind) === 'basic') basic += amt; else allowances += amt;
+    var ins = it.insurable === true || String(it.insurable) === '1' || String(it.insurable).toLowerCase() === 'true';
+    if (ins) insurable += amt;
+    count++;
+  });
+  return {
+    basic: Math.round(basic * 100) / 100,
+    allowances: Math.round(allowances * 100) / 100,
+    insurableBase: Math.round(insurable * 100) / 100,
+    gross: Math.round((basic + allowances) * 100) / 100,
+    count: count
+  };
+}
+/* الأجر التأميني بيتحصر بين الحد الأدنى والأقصى */
+function capInsuranceBase_(base) {
+  var min = payrollNum_('payroll.insurance.minWage', 0);
+  var max = payrollNum_('payroll.insurance.maxWage', 0);
+  var b = numOr0_(base);
+  if (min && b < min) b = min;
+  if (max && b > max) b = max;
+  return Math.round(b * 100) / 100;
+}
+
 function computePayrollLine_(input) {
   var line = merge_({}, input);
-  var basic = numOr0_(line.basic);
-  var allowances = numOr0_(line.allowances);
+  var items = line.employeeId ? salaryItemsFor_(line.employeeId) : [];
+  var useItems = items.length > 0 && line.useItems !== false;
+  var itemTotals = useItems ? salaryTotalsFromItems_(items) : null;
+  var basic = useItems ? itemTotals.basic : numOr0_(line.basic);
+  var allowances = useItems ? itemTotals.allowances : numOr0_(line.allowances);
   var overtime = numOr0_(line.overtime);
   var bonus = numOr0_(line.bonus);
-  var ins = insuranceFor_(basic, allowances);
+  var ins;
+  if (useItems) {
+    /* التأمينات على البنود الخاضعة للتأمينات بس، مش على الأساسي */
+    var insBase = capInsuranceBase_(itemTotals.insurableBase);
+    ins = {
+      base: insBase,
+      employee: Math.round(insBase * payrollNum_('payroll.insurance.employeeRate', 11)) / 100,
+      employer: Math.round(insBase * payrollNum_('payroll.insurance.employerRate', 18.75)) / 100
+    };
+  } else {
+    ins = insuranceFor_(basic, allowances);
+  }
   var workDays = payrollNum_('payroll.workDaysPerMonth', 26) || 26;
   var dailyRate = Math.round(((basic + allowances) / workDays) * 100) / 100;
   var att = line.employeeId ? monthAttendanceFor_(line.employeeId, line.month) : { absentDays: 0, unpaidDays: 0 };
@@ -2438,6 +2505,7 @@ function computePayrollLine_(input) {
   var tax = line.tax !== undefined && line.tax !== '' ? numOr0_(line.tax) : monthlyTaxFor_(taxable);
   var other = numOr0_(line.otherDeductions);
   var net = Math.round((gross - absenceDeduction - ins.employee - tax - martyrs - loanDeduction - other) * 100) / 100;
+  var costToCompany = Math.round((gross + ins.employer) * 100) / 100;
   return merge_(line, {
     basic: basic, allowances: allowances, overtime: overtime, bonus: bonus,
     gross: Math.round(gross * 100) / 100,
@@ -2449,6 +2517,10 @@ function computePayrollLine_(input) {
     absenceDeduction: absenceDeduction,
     absentDays: att.absentDays, unpaidLeaveDays: att.unpaidDays,
     net: net,
+    costToCompany: costToCompany,
+    itemsJson: useItems ? JSON.stringify(items.map(function (it) {
+      return { name: it.name, kind: it.kind, amount: numOr0_(it.amount), insurable: salaryItemActive_(it) && (it.insurable === true || String(it.insurable) === '1' || String(it.insurable).toLowerCase() === 'true') };
+    })) : '',
     computedAt: new Date().toISOString()
   });
 }
@@ -2570,6 +2642,98 @@ function payslipAllowed_(ctx, emp) {
   return false;
 }
 
+/* ===== بنود المرتب: قراءة وحفظ وحذف وترحيل ===== */
+function salaryItemsPayload_(employeeId) {
+  var items = employeeId ? salaryItemsFor_(employeeId) : readAll_('SalaryItems').filter(salaryItemActive_);
+  var totals = salaryTotalsFromItems_(items);
+  return {
+    ok: true,
+    kinds: SALARY_KINDS,
+    items: items.map(function (r) {
+      return {
+        id: r.id, employeeId: r.employeeId, name: r.name, kind: r.kind || 'other',
+        kindLabel: SALARY_KINDS[r.kind] || 'بند آخر',
+        amount: numOr0_(r.amount),
+        insurable: r.insurable === true || String(r.insurable) === '1' || String(r.insurable).toLowerCase() === 'true',
+        note: r.note || ''
+      };
+    }),
+    totals: totals
+  };
+}
+
+function saveSalaryItem_(item) {
+  if (!item || !item.employeeId) throw new Error('الموظف مطلوب');
+  var name = String(item.name || '').trim();
+  if (!name) throw new Error('اسم البند مطلوب');
+  var kind = SALARY_KINDS[item.kind] ? item.kind : 'other';
+  var amount = numOr0_(item.amount);
+  if (amount < 0) throw new Error('المبلغ ما ينفعش يكون سالب');
+  var existing = item.id ? findRow_('SalaryItems', item.id) : null;
+  if (kind === 'basic') {
+    var otherBasic = readAll_('SalaryItems').filter(function (r) {
+      return String(r.employeeId) === String(item.employeeId) && String(r.kind) === 'basic' &&
+        String(r.id) !== String(item.id || '') && salaryItemActive_(r);
+    });
+    if (otherBasic.length) throw new Error('الموظف عنده بند أساسي بالفعل — عدّله بدل ما تضيف واحد تاني');
+  }
+  var insurable = item.insurable === true || String(item.insurable) === '1' || String(item.insurable).toLowerCase() === 'true';
+  var rec = merge_(existing || {}, {
+    employeeId: item.employeeId, name: name, kind: kind, amount: amount,
+    insurable: insurable ? '1' : '0',
+    active: existing ? String(existing.active === undefined ? '1' : existing.active) : '1',
+    note: item.note || '',
+    sortOrder: item.sortOrder === undefined ? numOr0_(existing && existing.sortOrder) : numOr0_(item.sortOrder),
+    updatedAt: new Date().toISOString()
+  });
+  if (existing) { updateRow_('SalaryItems', rec); }
+  else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('SalaryItems', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteSalaryItem_(id) {
+  var row = findRow_('SalaryItems', id);
+  if (!row) throw new Error('البند مش موجود');
+  /* الموظف لازم يفضل عنده بند أساسي واحد على الأقل */
+  if (String(row.kind) === 'basic') {
+    var basics = readAll_('SalaryItems').filter(function (r) {
+      return String(r.employeeId) === String(row.employeeId) && String(r.kind) === 'basic' && salaryItemActive_(r) && String(r.id) !== String(id);
+    });
+    if (!basics.length) throw new Error('ما ينفعش تمسح البند الأساسي الوحيد — الموظف لازم يكون عنده أساسي');
+  }
+  deleteRow_('SalaryItems', id);
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+/* ترحيل: كل موظف ليه بنود مش موجودة، بنعملها من الأساسي والبدلات القديمة */
+function seedSalaryItems_() {
+  var emps = readAll_('Employees');
+  var created = 0, employees = 0;
+  emps.forEach(function (e) {
+    var mine = readAll_('SalaryItems').filter(function (r) { return String(r.employeeId) === String(e.id) && salaryItemActive_(r); });
+    if (mine.length) return;
+    var basic = numOr0_(e.basicSalary);
+    var allow = numOr0_(e.allowances);
+    if (!basic && !allow) return;
+    if (basic) {
+      saveSalaryItem_({ employeeId: e.id, name: 'الراتب الأساسي', kind: 'basic', amount: basic, insurable: true, sortOrder: 0 });
+      created++;
+    }
+    if (allow) {
+      saveSalaryItem_({ employeeId: e.id, name: 'بدلات', kind: 'other', amount: allow, insurable: true, sortOrder: 1 });
+      created++;
+    }
+    employees++;
+  });
+  return { ok: true, created: created, employees: employees };
+}
+
 function payslipFor_(month, employeeId) {
   var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(employeeId); })[0];
   if (!emp) throw new Error('الموظف غير موجود');
@@ -2583,12 +2747,20 @@ function payslipFor_(month, employeeId) {
     month: month,
     currency: settingVal_('payroll.currency', 'EGP'),
     employee: { id: emp.id, name: emp.name, code: emp.code, jobTitle: emp.jobTitle, department: dept ? dept.name : '', insuranceNo: emp.insuranceNo, hireDate: emp.hireDate },
-    earnings: [
-      { label: 'الراتب الأساسي', amount: numOr0_(line.basic) },
-      { label: 'بدلات', amount: numOr0_(line.allowances) },
-      { label: 'أجر إضافي', amount: numOr0_(line.overtime) },
-      { label: 'مكافأة', amount: numOr0_(line.bonus) }
-    ],
+    earnings: (function () {
+      var out = [];
+      var snap = [];
+      try { snap = JSON.parse(line.itemsJson || '[]'); } catch (e) { snap = []; }
+      if (snap && snap.length) {
+        snap.forEach(function (it) { out.push({ label: it.name || (SALARY_KINDS[it.kind] || 'بند'), amount: numOr0_(it.amount), kind: it.kind, insurable: !!it.insurable }); });
+      } else {
+        out.push({ label: 'الراتب الأساسي', amount: numOr0_(line.basic) });
+        out.push({ label: 'بدلات', amount: numOr0_(line.allowances) });
+      }
+      if (numOr0_(line.overtime)) out.push({ label: 'أجر إضافي', amount: numOr0_(line.overtime) });
+      if (numOr0_(line.bonus)) out.push({ label: 'مكافأة', amount: numOr0_(line.bonus) });
+      return out;
+    })(),
     deductions: [
       { label: 'غياب', amount: numOr0_(line.absenceDeduction) },
       { label: 'تأمينات اجتماعية (حصة العامل)', amount: numOr0_(line.employeeInsurance || line.insurance) },
@@ -2603,6 +2775,7 @@ function payslipFor_(month, employeeId) {
       numOr0_(line.martyrsFund) + numOr0_(line.loanDeduction) + numOr0_(line.otherDeductions)) * 100) / 100,
     net: numOr0_(line.net),
     employerInsurance: numOr0_(line.employerInsurance),
+    costToCompany: numOr0_(line.costToCompany) || Math.round((numOr0_(line.gross) + numOr0_(line.employerInsurance)) * 100) / 100,
     insuranceBase: numOr0_(line.insuranceBase),
     status: line.status
   };

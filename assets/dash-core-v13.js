@@ -268,6 +268,7 @@
     demoHrSave(d);
     return d;
   }
+  var DEMO_SALARY_KINDS = { basic: "أساسي", housing: "بدل سكن", transport: "بدل انتقال", mobile: "بدل موبايل", variable: "متغير", other: "بند آخر" };
   function demoHrSave(d) { try { localStorage.setItem(DEMO_HR_KEY, JSON.stringify(d)); } catch (e) {} }
 
   function mergeDemo(a, b) { var o = {}; Object.keys(a || {}).forEach(function (k) { o[k] = a[k]; }); Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); return o; }
@@ -337,23 +338,47 @@
       { id: "lv_demo_3", employeeId: "emp_demo_4", type: "casual", fromDate: month + "-08", toDate: month + "-08", days: 1, status: "approved", createdAt: month + "-06" },
       { id: "lv_demo_4", employeeId: "emp_demo_6", type: "annual", fromDate: prev + "-25", toDate: prev + "-28", days: 4, status: "approved", createdAt: prev + "-20" }
     ];
+    /* بنود المرتب: نفس البنود اللي الشاشة بتقراها، والمسير بيتحسب منها */
+    var salaryItems = [];
+    employees.forEach(function (e, i) {
+      var basic = people[i][4];
+      var allow = Math.round(basic * 0.15);
+      var housing = Math.round(allow * 0.6), transport = Math.round(allow * 0.3), mobile = allow - housing - transport;
+      salaryItems.push({ id: "si_" + e.id + "_1", employeeId: e.id, name: "الراتب الأساسي", kind: "basic", amount: basic, insurable: "1", active: "1", sortOrder: 0 });
+      salaryItems.push({ id: "si_" + e.id + "_2", employeeId: e.id, name: "بدل سكن", kind: "housing", amount: housing, insurable: "1", active: "1", sortOrder: 1 });
+      salaryItems.push({ id: "si_" + e.id + "_3", employeeId: e.id, name: "بدل انتقال", kind: "transport", amount: transport, insurable: "1", active: "1", sortOrder: 2 });
+      salaryItems.push({ id: "si_" + e.id + "_4", employeeId: e.id, name: "بدل موبايل", kind: "mobile", amount: mobile, insurable: "0", active: "1", sortOrder: 3 });
+    });
+    function demoItemsFor(empId) {
+      return salaryItems.filter(function (x) { return String(x.employeeId) === String(empId) && String(x.active) !== "0"; });
+    }
+    function demoItemTotals(items) {
+      var basic = 0, allow = 0, insBase = 0;
+      items.forEach(function (it) {
+        if (it.kind === "basic") basic += Number(it.amount) || 0; else allow += Number(it.amount) || 0;
+        if (String(it.insurable) === "1") insBase += Number(it.amount) || 0;
+      });
+      return { basic: basic, allowances: allow, gross: basic + allow, insBase: insBase };
+    }
     var payroll = [];
     [month, prev].forEach(function (m, mi) {
       employees.forEach(function (e, i) {
-        var basic = people[i][4];
-        var allow = Math.round(basic * 0.15);
-        var ded = mi === 0 ? 0 : Math.round(basic * 0.02);
-        /* نفس مكوّنات جدول Payroll الحقيقي: إجمالي، تأمينات 11%، ضريبة، شهداء، صافي */
-        var gross = basic + allow;
-        var ins = Math.round(gross * 0.11);
-        var tax = Math.round(Math.max(0, (gross - ins - 6000)) * 0.10);
-        var martyrs = Math.round(gross * 0.002);
+        var items = demoItemsFor(e.id);
+        var tt = demoItemTotals(items);
+        var ded = mi === 0 ? 0 : Math.round(tt.basic * 0.02);
+        /* التأمينات على البنود الخاضعة بس، والتكلفة على الشركة = الإجمالي + حصة صاحب العمل */
+        var ins = Math.round(tt.insBase * 0.11);
+        var employer = Math.round(tt.insBase * 0.1875);
+        var tax = Math.round(Math.max(0, (tt.gross - ins - 6000)) * 0.10);
+        var martyrs = Math.round(tt.gross * 0.002);
         payroll.push({ id: "pay_" + m + "_" + i, employeeId: e.id, employeeName: e.name, month: m,
-          basic: basic, allowances: allow, overtime: 0, bonus: 0,
-          gross: gross, employeeInsurance: ins, insurance: ins, employerInsurance: Math.round(gross * 0.1875),
+          basic: tt.basic, allowances: tt.allowances, overtime: 0, bonus: 0,
+          gross: tt.gross, insuranceBase: tt.insBase, employeeInsurance: ins, insurance: ins, employerInsurance: employer,
           tax: tax, martyrsFund: martyrs,
           loanDeduction: 0, absenceDeduction: ded, otherDeductions: 0,
-          net: gross - ins - tax - martyrs - ded, status: mi === 0 ? "draft" : "paid" });
+          costToCompany: tt.gross + employer,
+          itemsJson: JSON.stringify(items.map(function (it) { return { name: it.name, kind: it.kind, amount: it.amount, insurable: String(it.insurable) === "1" }; })),
+          net: tt.gross - ins - tax - martyrs - ded, status: mi === 0 ? "draft" : "paid" });
       });
     });
     var reviews = [
@@ -437,7 +462,7 @@
         { id: "onb_demo_3", employeeId: "emp_demo_8", employeeName: people[7][0], task: "تسليم اللابتوب والإيميل", owner: "IT", dueDate: month + "-04", done: false },
         { id: "onb_demo_4", employeeId: "emp_demo_6", employeeName: people[5][0], task: "تدريب على نظام المبيعات", owner: "المدير المباشر", dueDate: prev + "-20", done: false }
       ],
-      leaves: leaves, payroll: payroll, reviews: reviews, requests: requests, objectives: [],
+      leaves: leaves, payroll: payroll, salaryItems: salaryItems, reviews: reviews, requests: requests, objectives: [],
       leaveTypes: [{ code: "annual", name: "سنوية" }, { code: "sick", name: "مرضية" }],
       leaveBalances: (employees || []).map(function (e, i) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, entitled: 21, used: [3, 5, 2, 7, 4, 6, 1, 3][i % 8], carry: 0 }; }),
       holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
@@ -864,6 +889,32 @@
           else { list = list.map(function (x) { return String(x.id) === String(item.id) ? Object.assign(x, item) : x; }); }
           return item;
         }
+
+        /* أي تعديل على بنود موظف بيعيد حساب سطور مرتبه في الديمو، عشان الجدول ما يفضلش على أرقام قديمة */
+        function recalcPayrollFromItems(hw, empId) {
+          (hw.payroll || []).forEach(function (line) {
+            if (String(line.employeeId) !== String(empId)) return;
+            var items = (hw.salaryItems || []).filter(function (x) { return String(x.employeeId) === String(empId) && String(x.active) !== "0"; });
+            if (!items.length) return;
+            var basic = 0, allow = 0, insBase = 0;
+            items.forEach(function (it) {
+              if (it.kind === "basic") basic += Number(it.amount) || 0; else allow += Number(it.amount) || 0;
+              if (String(it.insurable) === "1") insBase += Number(it.amount) || 0;
+            });
+            var gross = basic + allow;
+            var ded = line.status === "paid" ? Math.round(basic * 0.02) : 0;
+            var ins = Math.round(insBase * 0.11);
+            var employer = Math.round(insBase * 0.1875);
+            var tax = Math.round(Math.max(0, (gross - ins - 6000)) * 0.10);
+            var martyrs = Math.round(gross * 0.002);
+            line.basic = basic; line.allowances = allow; line.gross = gross;
+            line.insuranceBase = insBase; line.employeeInsurance = ins; line.insurance = ins;
+            line.employerInsurance = employer; line.tax = tax; line.martyrsFund = martyrs;
+            line.absenceDeduction = ded; line.costToCompany = gross + employer;
+            line.itemsJson = JSON.stringify(items.map(function (it) { return { name: it.name, kind: it.kind, amount: it.amount, insurable: String(it.insurable) === "1" }; }));
+            line.net = gross - ins - tax - martyrs - ded;
+          });
+        }
         switch (p.action) {
           case "listNotifications": resolve({ ok: true, notifications: hw.notifications || [] }); return;
           case "auditList": resolve({ ok: true, rows: hw.audit || [] }); return;
@@ -999,6 +1050,57 @@
             if (!need(st2.level || st2.name, "اكتب اسم الخطوة.")) return;
             upsert(hw.approvalSteps = hw.approvalSteps || [], st2, "step_"); demoHrSave(hw);
             resolve({ ok: true, step: st2 }); return;
+          }
+          case "salaryItems": {
+            var siEmp = p.employeeId || "";
+            var siList = (hw.salaryItems || []).filter(function (x) {
+              return String(x.active) !== "0" && (!siEmp || String(x.employeeId) === String(siEmp));
+            });
+            var siTotals = { basic: 0, allowances: 0, gross: 0, insurableBase: 0, count: siList.length };
+            siList.forEach(function (it) {
+              var amt = Number(it.amount) || 0;
+              if (it.kind === "basic") siTotals.basic += amt; else siTotals.allowances += amt;
+              if (String(it.insurable) === "1") siTotals.insurableBase += amt;
+            });
+            siTotals.gross = siTotals.basic + siTotals.allowances;
+            resolve({ ok: true, items: siList, totals: siTotals, kinds: DEMO_SALARY_KINDS }); return;
+          }
+          case "saveSalaryItem": {
+            var si = p.item || {};
+            if (!need(si.employeeId, "اختار الموظف.")) return;
+            if (!need(String(si.name || "").trim(), "اكتب اسم البند.")) return;
+            var siKind = DEMO_SALARY_KINDS[si.kind] ? si.kind : "other";
+            var siAmt = Number(si.amount) || 0;
+            if (siAmt < 0) { resolve({ ok: false, error: "المبلغ ما ينفعش يكون سالب." }); return; }
+            if (siKind === "basic") {
+              var otherBasic = (hw.salaryItems || []).filter(function (x) {
+                return String(x.employeeId) === String(si.employeeId) && String(x.kind) === "basic" &&
+                  String(x.id) !== String(si.id || "") && String(x.active) !== "0";
+              });
+              if (otherBasic.length) { resolve({ ok: false, error: "الموظف عنده بند أساسي بالفعل — عدّله بدل ما تضيف واحد تاني." }); return; }
+            }
+            var siBase = si.id ? (hw.salaryItems || []).filter(function (x) { return String(x.id) === String(si.id); })[0] || {} : {};
+            var siRow = Object.assign({}, siBase, {
+              employeeId: si.employeeId, name: String(si.name).trim(), kind: siKind, amount: siAmt,
+              insurable: (si.insurable === true || String(si.insurable) === "1") ? "1" : "0",
+              active: "1", note: si.note || "", sortOrder: siKind === "basic" ? 0 : 1
+            });
+            upsert(hw.salaryItems = hw.salaryItems || [], siRow, "si_");
+            recalcPayrollFromItems(hw, si.employeeId);
+            demoHrSave(hw); resolve({ ok: true, item: siRow }); return;
+          }
+          case "deleteSalaryItem": {
+            var siDel = (hw.salaryItems || []).filter(function (x) { return String(x.id) === String(p.id); })[0];
+            if (!siDel) { resolve({ ok: false, error: "البند مش موجود." }); return; }
+            if (String(siDel.kind) === "basic" && demoItemsFor(siDel.employeeId).filter(function (x) { return String(x.kind) === "basic"; }).length <= 1) {
+              resolve({ ok: false, error: "ما ينفعش تمسح البند الأساسي الوحيد — الموظف لازم يكون عنده أساسي." }); return;
+            }
+            /* الحذف بيعدّل نفس المصفوفة عشان حسابات المرتب تشوف التغيير فورًا */
+            for (var di = (hw.salaryItems || []).length - 1; di >= 0; di--) {
+              if (String(hw.salaryItems[di].id) === String(p.id)) hw.salaryItems.splice(di, 1);
+            }
+            recalcPayrollFromItems(hw, siDel.employeeId);
+            demoHrSave(hw); resolve({ ok: true }); return;
           }
           case "savePayroll": {
             var pr = p.row || p.payrollRow || {};
@@ -1508,7 +1610,7 @@
       var hr = {
         employees: [], departments: [], attendance: [], leaves: [], settings: [],
         payroll: [], reviews: [], requests: [], objectives: [],
-        leaveTypes: [], leaveBalances: [], holidays: [], approvalSteps: []
+        leaveTypes: [], leaveBalances: [], holidays: [], approvalSteps: [], salaryItems: []
       };
       Object.keys(res || {}).forEach(function (k) {
         if (k === "ok" || k === "capabilities" || k === "schemaVersion") return;

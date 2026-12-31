@@ -490,7 +490,7 @@
 
     /* ---------- تبويبات الملف: كل تاب بيقرا بنفس employeeId ---------- */
     var EMP_TABS = [
-      ["data", "البيانات"], ["att", "الحضور"], ["leave", "الإجازات والأرصدة"],
+      ["data", "البيانات"], ["salary", "بنود المرتب"], ["att", "الحضور"], ["leave", "الإجازات والأرصدة"],
       ["pay", "الرواتب والقسائم"], ["docs", "المستندات"], ["req", "الطلبات"],
       ["pen", "الجزاءات والتظلمات"], ["cust", "العهد"], ["train", "التدريب"],
       ["perf", "الأهداف والتقييم"], ["onb", "مهام التأهيل"]
@@ -597,8 +597,45 @@
         }).join("") + "</tbody></table></div>"
         : emptyRow("مفيش أرصدة مسجلة — الأرصدة بتتولد من سياسة الإجازات.")) + "</div>";
 
+    /* ---------- بنود المرتب: نفس البنود اللي المسير بيقراها ---------- */
+    var SALARY_KIND_LABEL = { basic: "أساسي", housing: "بدل سكن", transport: "بدل انتقال", mobile: "بدل موبايل", variable: "متغير", other: "بند آخر" };
+    var salaryItems = (S.hr.salaryItems || []).filter(function (x) {
+      return String(x.employeeId) === String(e.id) && String(x.active) !== "0";
+    }).sort(function (a, b) {
+      var ka = a.kind === "basic" ? 0 : 1, kb = b.kind === "basic" ? 0 : 1;
+      return (ka - kb) || (num(a.sortOrder) - num(b.sortOrder));
+    });
+    var salBasic = 0, salAllow = 0, salInsBase = 0;
+    salaryItems.forEach(function (it) {
+      if (it.kind === "basic") salBasic += num(it.amount); else salAllow += num(it.amount);
+      if (String(it.insurable) === "1") salInsBase += num(it.amount);
+    });
+    var salGross = salBasic + salAllow;
+    var salEmployer = Math.round(salInsBase * 18.75) / 100;
+    var salaryCard = '<div class="card"><div class="card-head"><h3>بنود المرتب</h3><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="salary-item-edit" data-id="' + esc(e.id) + '">بند جديد</button></div>' +
+      (salaryItems.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>البند</th><th>النوع</th><th class="money">المبلغ</th><th>خاضع للتأمينات</th><th></th></tr></thead><tbody>' +
+        salaryItems.map(function (it) {
+          return "<tr><td><b>" + esc(it.name) + "</b></td><td>" + esc(SALARY_KIND_LABEL[it.kind] || it.kind || "—") + "</td>" +
+            '<td class="money">' + esc(money(it.amount)) + "</td>" +
+            "<td>" + (String(it.insurable) === "1" ? '<span class="pill ok">نعم</span>' : '<span class="pill">لا</span>') + "</td>" +
+            '<td class="nowrap"><button class="btn small" data-act="salary-item-edit" data-id="' + esc(e.id) + '" data-item="' + esc(it.id) + '">تعديل</button> ' +
+            '<button class="btn small danger" data-act="salary-item-del" data-id="' + esc(it.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>"
+        : '<div class="empty"><strong>مفيش بنود مرتب</strong>ضيف الأساسي الأول، وبعده البدلات. المسير بيقرا البنود دي.</div>') +
+      '<div class="sal-summary">' +
+        '<span class="chip"><i>الأساسي</i><b>' + esc(money(salBasic)) + "</b></span>" +
+        '<span class="chip"><i>البدلات</i><b>' + esc(money(salAllow)) + "</b></span>" +
+        '<span class="chip"><i>الإجمالي</i><b>' + esc(money(salGross)) + "</b></span>" +
+        '<span class="chip"><i>قاعدة التأمينات</i><b>' + esc(money(salInsBase)) + "</b></span>" +
+        '<span class="chip"><i>حصة صاحب العمل <bdi dir="ltr">18.75%</bdi></i><b>' + esc(money(salEmployer)) + "</b></span>" +
+        '<span class="chip"><i>التكلفة على الشركة</i><b>' + esc(money(salGross + salEmployer)) + "</b></span>" +
+      "</div>" +
+      '<p class="small muted" style="margin:10px 0 0">التأمينات بتتحسب على البنود الخاضعة للتأمينات بس. التكلفة على الشركة = الإجمالي + حصة صاحب العمل <bdi dir="ltr">18.75%</bdi>.</p></div>';
+
     var contentByTab = {
       data: summary + objCard,
+      salary: salaryCard,
       att: attCard,
       leave: leavesCard + balCard,
       pay: payCard,
@@ -2160,6 +2197,47 @@
   };
 
   A["att-dept-clear"] = function () { S.attDept = ""; D.render(); };
+
+  /* بنود المرتب: إضافة/تعديل بند — الأساسي واحد بس */
+  A["salary-item-edit"] = function (empId, el) {
+    var itemId = el && el.getAttribute ? el.getAttribute("data-item") : "";
+    var item = (S.hr.salaryItems || []).filter(function (x) { return String(x.id) === String(itemId || ""); })[0] || {};
+    var KINDS = { basic: "أساسي", housing: "بدل سكن", transport: "بدل انتقال", mobile: "بدل موبايل", variable: "متغير", other: "بند آخر" };
+    var hasBasic = (S.hr.salaryItems || []).some(function (x) {
+      return String(x.employeeId) === String(empId) && x.kind === "basic" && String(x.active) !== "0" && String(x.id) !== String(item.id || "");
+    });
+    D.modal("<h2>" + (item.id ? "تعديل بند" : "بند مرتب جديد") + "</h2>" +
+      '<div class="field"><label for="siName">اسم البند</label><input class="input" id="siName" value="' + esc(item.name || "") + '" placeholder="بدل سكن"></div>' +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="siKind">النوع</label><select class="select" id="siKind">' +
+          Object.keys(KINDS).map(function (k) {
+            return '<option value="' + k + '"' + ((item.kind || "other") === k ? " selected" : "") + ">" + KINDS[k] + "</option>";
+          }).join("") + "</select></div>" +
+        '<div class="field"><label for="siAmount">المبلغ</label><input class="input ltr" id="siAmount" type="number" min="0" value="' + (item.amount === undefined ? "" : num(item.amount)) + '"></div>' +
+      "</div>" +
+      '<label class="check"><input type="checkbox" id="siInsurable"' + (String(item.insurable) === "1" ? " checked" : "") + "> خاضع للتأمينات</label>" +
+      (hasBasic ? '<p class="small muted" style="margin-top:6px">الموظف عنده بند أساسي بالفعل — أي بند أساسي تاني هيترفض.</p>' : "") +
+      '<div class="modal-foot"><button class="btn primary" data-act="salary-item-save" data-id="' + esc(empId) + '" data-item="' + esc(item.id || "") + '">حفظ</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+
+  A["salary-item-save"] = function (empId, el) {
+    function v(k) { var x = document.getElementById(k); return x ? String(x.value || "").trim() : ""; }
+    var ins = document.getElementById("siInsurable");
+    D.api({ action: "saveSalaryItem", pin: S.pin, item: {
+      id: el && el.getAttribute ? el.getAttribute("data-item") || "" : "",
+      employeeId: empId, name: v("siName"), kind: v("siKind"), amount: num(v("siAmount")),
+      insurable: !!(ins && ins.checked)
+    } }).then(function () { D.closeModal(); D.toast("اتحفظ البند"); return D.loadHr().then(function () { D.render(); }); })
+      .catch(function (err) { D.toast(err.message || "تعذّر الحفظ", true); });
+  };
+
+  A["salary-item-del"] = function (id) {
+    if (!window.confirm("تحذف البند؟ المسير الجاي مش هيحسبه.")) return;
+    D.api({ action: "deleteSalaryItem", pin: S.pin, id: id })
+      .then(function () { D.toast("اتحذف البند"); return D.loadHr().then(function () { D.render(); }); })
+      .catch(function (err) { D.toast(err.message || "تعذّر الحذف", true); });
+  };
 
   /* تصحيح بصمة: بيكتب حضور/انصراف/حالة/سبب على نفس سطر اليوم */
   A["att-fix"] = function (id) {

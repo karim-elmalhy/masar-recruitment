@@ -77,7 +77,8 @@ function load(env) {
     ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
     ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
-    ' classifyAttendanceRows_: classifyAttendanceRows_, teamIds_: teamIds_ };';
+    ' classifyAttendanceRows_: classifyAttendanceRows_, teamIds_: teamIds_,' +
+    ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -230,6 +231,29 @@ function load(env) {
     [{ line: 1, employeeId: 'e2', code: 'MSR-010', date: '2026-12-06', status: 'present' }], emps, [], 'import'
   ).adds[0].employeeId === 'e2');
   ok('الكتابة بالجملة بترجع received', r1.received === 6, 'received ' + r1.received);
+})();
+
+
+/* ---- بنود المرتب ---- */
+(function testSalaryItems() {
+  console.log('\n[+] بنود المرتب');
+  var T = load(makeEnv());
+  var items = [
+    { name: 'الراتب الأساسي', kind: 'basic', amount: 10000, insurable: true },
+    { name: 'بدل سكن', kind: 'housing', amount: 2000, insurable: false },
+    { name: 'بدل انتقال', kind: 'transport', amount: 1000, insurable: true },
+    { name: 'بدل موبايل', kind: 'mobile', amount: 300, insurable: false },
+    { name: 'متغير', kind: 'variable', amount: 500, insurable: false }
+  ];
+  var tot = T.salaryTotalsFromItems_(items);
+  ok('الأساسي لوحده', tot.basic === 10000, 'basic=' + tot.basic);
+  ok('البدلات بكل الأنواع ما عدا الأساسي', tot.allowances === 3800, 'allowances=' + tot.allowances);
+  ok('الإجمالي = أساسي + بدلات', tot.gross === 13800, 'gross=' + tot.gross);
+  ok('قاعدة التأمينات = البنود الخاضعة بس', tot.insurableBase === 11000, 'base=' + tot.insurableBase);
+  ok('عدد البنود', tot.count === 5, 'count=' + tot.count);
+  ok('بند غير خاضع مش بيزود قاعدة التأمينات', T.salaryTotalsFromItems_([{ kind: 'housing', amount: 3000, insurable: false }]).insurableBase === 0);
+  ok('الأساسي الخاضع بيتحسب في القاعدة', T.salaryTotalsFromItems_([{ kind: 'basic', amount: 7000, insurable: '1' }]).insurableBase === 7000);
+  ok('أنواع البنود الخمسة متعرّفة', ['basic', 'housing', 'transport', 'mobile', 'variable'].every(function (k) { return !!T.SALARY_KINDS[k]; }));
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

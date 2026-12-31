@@ -54,7 +54,7 @@
       t.absence += num(l.absenceDeduction);
       t.other += num(l.otherDeductions);
       t.net += num(l.net);
-      t.employer += num(l.employerInsurance) || Math.round((num(l.insuranceBase) || num(l.basic) || g) * 18.75 / 100);
+      t.employer += num(l.costToCompany) ? (num(l.costToCompany) - g) : (num(l.employerInsurance) || Math.round((num(l.insuranceBase) || num(l.basic) || g) * 18.75 / 100));
     });
     t.deduct = t.insurance + t.tax + t.martyrs + t.loan + t.absence + t.other;
     t.employer += t.gross;
@@ -64,7 +64,7 @@
     var table = rows.length ? '<div class="table-wrap"><table class="data dense"><thead><tr>' +
       "<th>الموظف</th><th class=\"money\">الأساسي</th><th class=\"money\">البدلات</th><th class=\"money\">الإضافي</th>" +
       "<th class=\"money\">الإجمالي</th><th class=\"money\">الخصومات</th><th class=\"money\">التأمينات</th><th class=\"money\">الضريبة</th>" +
-      "<th class=\"money\">الصافي</th><th>الحالة</th><th></th>" +
+      "<th class=\"money\">الصافي</th><th class=\"money\">تكلفة الشركة</th><th>الحالة</th><th></th>" +
       "</tr></thead><tbody>" +
       rows.map(function (l) {
         var e = empById(l.employeeId);
@@ -80,6 +80,7 @@
           '<td class="money">' + esc(money(l.employeeInsurance || l.insurance)) + "</td>" +
           '<td class="money">' + esc(money(l.tax)) + "</td>" +
           '<td class="money strong">' + esc(money(l.net)) + "</td>" +
+          '<td class="money">' + esc(money(num(l.costToCompany) || (num(l.gross) + (num(l.employerInsurance) || Math.round((num(l.insuranceBase) || num(l.basic)) * 18.75 / 100))))) + "</td>" +
           '<td><span class="pill ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[l.status] || l.status || "مسودة") + "</span></td>" +
           '<td class="nowrap"><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">التفاصيل</button></td></tr>';
       }).join("") + "</tbody></table></div>"
@@ -449,12 +450,18 @@
       ((window.MASAR_CONFIG && MASAR_CONFIG.companyName) ? String(MASAR_CONFIG.companyName).split(/\s*[–-]\s*/)[0] : "مسار");
     var brandSub = setting("company.brandName") || setting("company.nameEn") || "كشف راتب";
     var cur = slip && slip.currency ? slip.currency : currency();
-    var earnings = slip ? slip.earnings : [
-      { label: "الراتب الأساسي", amount: num(l.basic) },
-      { label: "بدلات", amount: num(l.allowances) },
-      { label: "أجر إضافي", amount: num(l.overtime) },
-      { label: "مكافأة", amount: num(l.bonus) }
-    ];
+    var snapItems = [];
+    try { snapItems = JSON.parse(l.itemsJson || "[]") || []; } catch (e) { snapItems = []; }
+    var earnings = slip ? slip.earnings : (snapItems.length
+      ? snapItems.map(function (it) { return { label: it.name, amount: num(it.amount) }; })
+        .concat(num(l.overtime) ? [{ label: "أجر إضافي", amount: num(l.overtime) }] : [])
+        .concat(num(l.bonus) ? [{ label: "مكافأة", amount: num(l.bonus) }] : [])
+      : [
+        { label: "الراتب الأساسي", amount: num(l.basic) },
+        { label: "بدلات", amount: num(l.allowances) },
+        { label: "أجر إضافي", amount: num(l.overtime) },
+        { label: "مكافأة", amount: num(l.bonus) }
+      ]);
     var deductions = slip ? slip.deductions : [
       { label: "غياب", amount: num(l.absenceDeduction) },
       { label: "تأمينات", amount: num(l.employeeInsurance || l.insurance) },
