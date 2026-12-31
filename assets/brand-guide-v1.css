@@ -282,3 +282,16 @@ p a, li a, td a, .small a, .muted a, .lede a, .site-footer a, .hint a {
 .site-footer, .site-footer .small { color: #4F5860; }
 /* نص فاتح على الفحمي لازم يفضل مقروء */
 .sidebar .side-note, .sidebar .side-sub, .hero .small, .site-hero .small { color: #A9B0BA; }
+
+/* ---------- 14) حقل المصيدة (honeypot): يتشال من الشاشة بدون ما يمدد الصفحة ---------- */
+.honeypot {
+  position: absolute !important;
+  inset-inline-start: auto !important;
+  left: auto !important;
+  width: 1px !important; height: 1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important; padding: 0 !important; margin: -1px !important;
+  opacity: 0 !important; pointer-events: none !important;
+}
