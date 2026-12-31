@@ -98,7 +98,8 @@
       else if (seen[existingKey(emp.id, date)]) problem = "مكرر جوه الملف نفسه";
       if (!problem) seen[existingKey(emp.id, date)] = 1;
       out.push({
-        line: i + 1, emp: emp, employeeName: emp ? emp.name : (nm || code || "—"),
+        line: i + 1, emp: emp, codeRaw: String(code || "").trim(),
+        employeeName: emp ? emp.name : (nm || code || "—"),
         date: date, checkIn: tIn, checkOut: tOut, status: status, problem: problem
       });
     });
@@ -167,12 +168,17 @@
     }).join("");
 
     var summary = s.done
-      ? '<div class="card"><div class="card-head"><h3>نتيجة الترحيل</h3></div><div class="kv">' +
-          "<dt>اتضاف</dt><dd>" + D.pl(s.done.imported, "سطر") + "</dd>" +
+      ? '<div class="card"><div class="card-head"><h3>نتيجة الترحيل</h3><span class="hint">أرقام من السيرفر</span></div><div class="kv">' +
+          "<dt>اتضاف</dt><dd>" + D.pl(s.done.added, "سطر") + "</dd>" +
           "<dt>اتخطى (مسجل قبل كده أو مكرر)</dt><dd>" + D.pl(s.done.skipped, "سطر") + "</dd>" +
           "<dt>فشل</dt><dd>" + D.pl(s.done.failed, "سطر") + "</dd>" +
+          "<dt>اتقرأ من الملف</dt><dd>" + D.pl(s.done.received, "سطر") + "</dd>" +
         "</div>" +
-        (s.done.errors && s.done.errors.length ? '<p class="small muted">أول أخطاء: ' + esc(s.done.errors.slice(0, 3).join(" · ")) + "</p>" : "") +
+        ((s.doneFailures || []).length
+          ? '<div class="file-actions" style="margin-top:10px"><button class="btn small" data-act="att-failures">تنزيل الصفوف الفاشلة (CSV)</button></div>' +
+            '<p class="small muted" style="margin-top:6px">أول أسباب الفشل: ' +
+            esc(s.doneFailures.slice(0, 3).map(function (f) { return (f.code || "") + " — " + (f.reason || ""); }).join(" · ")) + "</p>"
+          : "") +
         "</div>"
       : "";
 
@@ -182,14 +188,19 @@
         '<p class="small muted">ارفع ملف البصمة (Excel أو CSV)، ظبّط الأعمدة، وشوف المعاينة قبل الترحيل. التكرار على (الموظف + التاريخ) بيتخطى ومش بيعدّل سطر موجود.</p></div>' +
         '<div class="file-actions"><label class="btn primary" for="attFile" style="cursor:pointer">اختيار ملف</label>' +
         '<input id="attFile" type="file" accept=".csv,.xlsx,.xls,text/csv" data-act="att-file" hidden></div></div>' +
-        (s.fileName ? '<p class="approval-count">' + esc(s.fileName) + " · " + D.pl(rows.length, "سطر") +
-            (rows.length ? " · جاهز " + ok.length + " · هيتخطى " + skipped.length + " · فشل " + failed.length : "") + "</p>" : "") +
+        (s.fileName
+          ? (s.done
+              ? '<p class="approval-count">' + esc(s.fileName) + " · آخر ترحيل: " + D.pl(s.done.added, "سطر") + " اتضاف · " +
+                  D.pl(s.done.skipped, "سطر") + " اتخطى · " + D.pl(s.done.failed, "سطر") + " فشل</p>"
+              : '<p class="approval-count">' + esc(s.fileName) + " · " + D.pl(rows.length, "سطر") + " في الملف" +
+                  (rows.length ? " · المعاينة: جاهز " + ok.length + " · متوقع تخطيه " + skipped.length + " · متوقع فشل " + failed.length : "") + "</p>")
+          : "") +
         (s.headers.length
           ? '<div class="card"><div class="card-head"><h3>خريطة الأعمدة</h3></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">' +
               sel("code", "كود الموظف") + sel("name", "اسم الموظف (بديل)") + sel("date", "التاريخ") + sel("in", "وقت الحضور") + sel("out", "وقت الانصراف") +
             "</div>" +
             '<div class="file-actions" style="margin-top:12px">' +
-              '<button class="btn primary" data-act="att-commit"' + (ok.length ? "" : " disabled") + ">ترحيل " + ok.length + " سطر</button>" +
+              '<button class="btn primary" data-act="att-commit"' + (rows.length ? "" : " disabled") + ">ترحيل " + rows.length + " سطر</button>" +
               '<button class="btn" data-act="att-clear">مسح الملف</button>' +
             "</div></div>" +
             '<div class="mobile-cards">' + preview + "</div>"
@@ -242,34 +253,69 @@
     D.render();
   };
   A["att-commit"] = function () {
-    var rows = analyse().filter(function (r) { return !r.problem; });
-    if (!rows.length) { D.toast("مفيش سطور جاهزة للترحيل", true); return; }
-    if (!window.confirm("ترحيل " + rows.length + " سطر حضور؟")) return;
+    var all = analyse();
+    if (!all.length) { D.toast("مفيش سطور في الملف", true); return; }
+    var okN = all.filter(function (r) { return !r.problem; }).length;
+    if (!window.confirm("ترحيل " + all.length + " سطر حضور؟ (" + okN + " جاهز في المعاينة، والباقي السيرفر هو اللي بيحكم عليه)")) return;
     var s = st();
-    var done = { imported: 0, skipped: 0, failed: 0, errors: [] };
+    var payload = all.map(function (r) {
+      return { line: r.line, code: r.codeRaw || (r.emp && r.emp.code) || "",
+        employeeId: r.emp ? r.emp.id : "", date: r.date,
+        status: r.status, checkIn: r.checkIn, checkOut: r.checkOut };
+    });
+    var CHUNK = 200;
+    var done = { added: 0, skipped: 0, failed: 0, received: 0, failures: [] };
+    var chunks = [];
+    for (var i = 0; i < payload.length; i += CHUNK) chunks.push(payload.slice(i, i + CHUNK));
+    var sent = 0;
     var chain = Promise.resolve();
-    rows.forEach(function (r) {
+    chunks.forEach(function (part, idx) {
       chain = chain.then(function () {
-        return D.api({
-          action: "saveAttendance", pin: S.pin,
-          record: {
-            employeeId: r.emp.id, date: r.date, status: r.status,
-            checkIn: r.checkIn, checkOut: r.checkOut, source: "import"
-          }
-        }).then(function (res) {
-          if (res && res.ok === false) { done.failed++; if (done.errors.length < 5) done.errors.push((r.employeeName || "") + ": " + (res.error || "خطأ")); }
-          else done.imported++;
-        }).catch(function (e) {
-          done.failed++;
-          if (done.errors.length < 5) done.errors.push((r.employeeName || "") + ": " + (e.message || "خطأ"));
-        });
+        return D.api({ action: "importAttendance", pin: S.pin, rows: part, source: "import" })
+          .then(function (res) {
+            if (res && res.ok === false) throw new Error(res.error || "النداء فشل");
+            done.added += num(res.added) || 0;
+            done.skipped += num(res.skipped) || 0;
+            done.failed += num(res.failed) || 0;
+            done.received += num(res.received) || part.length;
+            (res.failures || []).forEach(function (f) { done.failures.push(f); });
+            sent += part.length;
+            D.toast("اترحّل " + sent + " من " + payload.length);
+          });
       });
     });
     chain.then(function () {
-      done.skipped = analyse().filter(function (x) { return x.problem && /تخطى|مكرر/.test(x.problem); }).length;
       s.done = done;
-      return D.loadHr().then(function () { D.render(); D.toast("خلص الترحيل"); });
+      s.doneFailures = done.failures.slice();
+      return D.loadHr().then(function () {
+        D.render();
+        D.toast("خلص الترحيل: " + done.added + " اتضاف · " + done.skipped + " اتخطى · " + done.failed + " فشل");
+      });
+    }).catch(function (e) {
+      s.done = done;
+      s.doneFailures = done.failures.slice();
+      D.render();
+      D.toast(e.message || "الترحيل وقف في النص", true);
     });
+  };
+
+  /* تنزيل الصفوف الفاشلة كـ CSV عشان يصلّح الملف ويرفع الفشل بس */
+  A["att-failures"] = function () {
+    var s = st();
+    var list = (s && s.doneFailures) || [];
+    if (!list.length) { D.toast("مفيش صفوف فاشلة", true); return; }
+    var rows = [["line", "code", "date", "reason"]].concat(list.map(function (f) {
+      return [f.line || "", f.code || "", f.date || "", f.reason || ""];
+    }));
+    var csv = "\uFEFF" + rows.map(function (r) {
+      return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
+    }).join("\n");
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "masar-attendance-failures.csv";
+    a.click();
+    D.toast("اتنزّل ملف الصفوف الفاشلة");
   };
 
   if (D.addNav) D.addNav("att", [["att_import", "استيراد البصمة"]]);

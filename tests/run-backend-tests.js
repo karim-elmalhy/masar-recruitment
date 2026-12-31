@@ -76,7 +76,8 @@ function load(env) {
     '\n;globalThis.__T = { requirePin_: requirePin_, pinLockLeftMs_: pinLockLeftMs_,' +
     ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
     ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
-    ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES };';
+    ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
+    ' classifyAttendanceRows_: classifyAttendanceRows_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -179,6 +180,36 @@ function load(env) {
   var r2 = T.penaltyDeductionFor_(applied, 'e1', '2026-12');
   ok('الجزاء المخصوم قبل كده مايتخصمش تاني', r2.total === 250, 'total=' + r2.total);
   ok('مفيش جزاءات = صفر', T.penaltyDeductionFor_([], 'e1', '2026-12').total === 0);
+})();
+
+/* ---- استيراد الحضور بالجملة: التحقق والتكرار على السيرفر ---- */
+(function testImportAttendance() {
+  console.log('\n[bulk] استيراد الحضور بالجملة');
+  var env = makeEnv();
+  var T = load(env);
+  var emps = [{ id: 'e1', code: 'MSR-010', name: 'أ' }, { id: 'e2', code: 'MSR-011', name: 'ب' }];
+  var existing = [{ id: 'a1', employeeId: 'e1', date: '2026-12-01', status: 'present' }];
+
+  var r1 = T.classifyAttendanceRows_([
+    { line: 1, code: 'MSR-010', date: '2026-12-01', status: 'present' },   /* موجود قبل كده */
+    { line: 2, code: 'MSR-010', date: '2026-12-02', status: 'present' },   /* جديد */
+    { line: 3, code: 'MSR-010', date: '2026-12-02', status: 'late' },      /* مكرر جوه الملف */
+    { line: 4, code: 'NOPE-1', date: '2026-12-02', status: 'present' },    /* كود غلط */
+    { line: 5, code: 'MSR-011', date: 'xx', status: 'present' },           /* تاريخ غلط */
+    { line: 6, code: 'MSR-011', date: '2026-12-03', status: 'weird' }      /* حالة غلط */
+  ], emps, existing, 'import');
+
+  ok('الجديد بس اللي بيتضاف', r1.adds.length === 1, 'اتضاف ' + r1.adds.length);
+  ok('المسجل قبل كده والمكرر بيتخطوا', r1.skipped === 2, 'اتخطى ' + r1.skipped);
+  ok('الغلط بيتحسب فشل', r1.failed === 3, 'فشل ' + r1.failed);
+  ok('كل فشل ليه سبب', r1.failures.length === 3 && r1.failures.every(function (f) { return !!f.reason; }));
+  ok('السبب بيذكر الكود', /NOPE-1/.test(r1.failures[0].reason), r1.failures[0].reason);
+  ok('المطابقة بالكود مش حساسة للحروف', T.classifyAttendanceRows_(
+    [{ line: 1, code: 'msr-011', date: '2026-12-05', status: 'present' }], emps, [], 'import').adds.length === 1);
+  ok('الموظف بالـ id بياخد الأولوية', T.classifyAttendanceRows_(
+    [{ line: 1, employeeId: 'e2', code: 'MSR-010', date: '2026-12-06', status: 'present' }], emps, [], 'import'
+  ).adds[0].employeeId === 'e2');
+  ok('الكتابة بالجملة بترجع received', r1.received === 6, 'received ' + r1.received);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

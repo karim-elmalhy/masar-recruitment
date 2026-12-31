@@ -751,6 +751,40 @@
           resolve({ ok: true, url: du });
           return;
         }
+        if (p.action === "importAttendance") {
+          var hi = demoHrLoad();
+          hi.attendance = hi.attendance || [];
+          var rowsIn = (p.rows || []).slice(0, 1000);
+          var byIdD = {}, byCodeD = {};
+          (hi.employees || []).forEach(function (e) { byIdD[String(e.id)] = e; if (e.code) byCodeD[String(e.code).toLowerCase()] = e; });
+          var existD = {};
+          hi.attendance.forEach(function (r) { existD[String(r.employeeId) + "|" + String(r.date).slice(0, 10)] = 1; });
+          var seenD = {}, addedD = 0, skipD = 0, failD = 0, failsD = [];
+          rowsIn.forEach(function (row, i) {
+            var line = row.line || (i + 1);
+            var code = String(row.code || "").trim();
+            var emp = byIdD[String(row.employeeId || "")] || byCodeD[code.toLowerCase()] || null;
+            var date = String(row.date || "").slice(0, 10);
+            var status = String(row.status || "present");
+            var reason = "";
+            if (!emp) reason = "الكود مش مطابق لموظف: " + (code || "—");
+            else if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) reason = "تاريخ غير صحيح: " + (date || "—");
+            else if (existD[emp.id + "|" + date]) reason = "مسجل قبل كده — اتخطى";
+            else if (seenD[emp.id + "|" + date]) reason = "مكرر جوه نفس الملف — اتخطى";
+            if (reason) {
+              if (reason.indexOf("اتخطى") >= 0) skipD++;
+              else { failD++; failsD.push({ line: line, code: code, date: date, reason: reason }); }
+              return;
+            }
+            seenD[emp.id + "|" + date] = 1;
+            hi.attendance.push({ id: "att_" + Date.now().toString(36) + addedD, employeeId: emp.id, date: date,
+              status: status, checkIn: row.checkIn || "", checkOut: row.checkOut || "", source: p.source || "import" });
+            addedD++;
+          });
+          demoHrSave(hi);
+          resolve({ ok: true, added: addedD, skipped: skipD, failed: failD, failures: failsD, received: rowsIn.length });
+          return;
+        }
         if (p.action === "saveAttendance") {
           var ha = demoHrLoad();
           var rec = p.record || {};

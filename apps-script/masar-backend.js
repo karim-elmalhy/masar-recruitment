@@ -170,6 +170,7 @@ function doPost(e) {
       case 'saveDepartment':  requireAction_(body, 'saveDepartment'); return json_({ ok: true, department: saveDepartment_(body.department || {}) });
       case 'deleteDepartment':requireAction_(body, 'deleteDepartment'); if (!deleteRow_('Departments', body.id)) throw new Error('الإدارة غير موجودة'); return json_({ ok: true });
       case 'saveAttendance':  requireAction_(body, 'saveAttendance'); return json_({ ok: true, record: saveAttendance_(body.record || {}) });
+      case 'importAttendance': requireAction_(body, 'importAttendance'); return json_(importAttendance_(body.rows || [], body.source || 'import'));
       case 'saveLeave':       requireAction_(body, 'saveLeave'); return json_({ ok: true, leave: saveLeave_(body.leave || {}, body.decision || '', body.level || 'hr') });
       case 'login':           return json_(login_(body.identity || '', body.password || ''));
       case 'meData':          return json_(meData_(body.token || ''));
@@ -963,6 +964,7 @@ var ACTION_DOMAIN = {
   saveDepartment: 'departments',
   deleteDepartment: 'departments',
   saveAttendance: 'attendance',
+  importAttendance: 'attendance',
   saveLeave: 'leaves',
   saveUser: 'users',
   saveDocument: 'documents',
@@ -1404,6 +1406,73 @@ function saveAttendance_(record) {
     appendRow_('Attendance', rec);
   }
   return rec;
+}
+
+/* ---------- استيراد حضور بالجملة (ملف البصمة) ----------
+   بياخد صفوف جاهزة من الشاشة، بيتحقق منها ويشيل التكرار على السيرفر،
+   وبيكتب الجديد في كتابة واحدة. بيرجع نفس الأرقام اللي الشاشة بتعرضها:
+   added / skipped / failed + قائمة الصفوف الفاشلة بأسبابها. */
+function classifyAttendanceRows_(rows, employees, existingList, source) {
+  var allowed = ['present', 'late', 'absent', 'leave', 'holiday', 'remote', 'permission', 'mission'];
+  var byId = {}, byCode = {};
+  (employees || []).forEach(function (e) {
+    byId[String(e.id)] = e;
+    if (e.code) byCode[String(e.code).trim().toLowerCase()] = e;
+  });
+  var existing = {};
+  (existingList || []).forEach(function (r) {
+    existing[String(r.employeeId) + '|' + String(r.date).slice(0, 10)] = r;
+  });
+  var seen = {};
+  var adds = [], failures = [], skipped = 0, failed = 0;
+  var now = new Date().toISOString();
+
+  (rows || []).forEach(function (row, i) {
+    var line = (row && row.line) || (i + 1);
+    var code = String((row && row.code) || '').trim();
+    var emp = byId[String((row && row.employeeId) || '')] || byCode[code.toLowerCase()] || null;
+    var date = String((row && row.date) || '').slice(0, 10);
+    var status = String((row && row.status) || 'present');
+    var reason = '';
+    if (!emp) reason = 'الكود مش مطابق لموظف: ' + (code || '—');
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) reason = 'تاريخ غير صحيح: ' + (date || '—');
+    else if (allowed.indexOf(status) < 0) reason = 'حالة حضور غير معروفة: ' + status;
+    else if (existing[emp.id + '|' + date]) reason = 'مسجل قبل كده — اتخطى';
+    else if (seen[emp.id + '|' + date]) reason = 'مكرر جوه نفس الملف — اتخطى';
+
+    if (reason) {
+      if (reason.indexOf('اتخطى') >= 0) skipped++;
+      else { failed++; failures.push({ line: line, code: code, date: date, reason: reason }); }
+      return;
+    }
+    seen[emp.id + '|' + date] = 1;
+    adds.push({
+      id: uid_(), employeeId: emp.id, date: date, status: status,
+      checkIn: String((row && row.checkIn) || ''), checkOut: String((row && row.checkOut) || ''),
+      source: source || 'import', createdAt: now, updatedAt: now
+    });
+  });
+  return { adds: adds, skipped: skipped, failed: failed, failures: failures, received: (rows || []).length };
+}
+
+/* ---------- استيراد حضور بالجملة (ملف البصمة) ----------
+   بياخد صفوف جاهزة من الشاشة، بيتحقق منها ويشيل التكرار على السيرفر،
+   وبيكتب الجديد في كتابة واحدة. بيرجع نفس الأرقام اللي الشاشة بتعرضها:
+   added / skipped / failed + قائمة الصفوف الفاشلة بأسبابها. */
+function importAttendance_(rows, source) {
+  rows = (rows || []).slice(0, 1000);           /* سقف أمان لكل نداء */
+  var res = classifyAttendanceRows_(rows, readAll_('Employees'), readAll_('Attendance'), source);
+  if (res.adds.length) {
+    var sh = sheet_('Attendance');
+    var headers = headers_('Attendance', sh);
+    var start = Math.max(sh.getLastRow() + 1, 2);
+    sh.getRange(start, 1, res.adds.length, headers.length).setValues(res.adds.map(function (rec) {
+      return headers.map(function (h) { return safeCell_(rec[h] !== undefined ? rec[h] : ''); });
+    }));
+  }
+  cacheClear_();
+  return { ok: true, added: res.adds.length, skipped: res.skipped, failed: res.failed,
+    failures: res.failures, received: res.received };
 }
 
 function meData_(token) {
