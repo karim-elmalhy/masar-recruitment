@@ -277,6 +277,25 @@ function safeCell_(v) {
   return v;
 }
 
+/* بادئة المعرّف البديل لكل جدول بيوصل منه الواجهة لسجل واحد */
+var ID_PREFIX = {
+  Employees: 'emp_', Departments: 'dept_', Jobs: 'job_', Candidates: 'cand_',
+  Leaves: 'leave_', Attendance: 'att_', Payroll: 'pay_', Loans: 'loan_',
+  Reviews: 'rev_', Objectives: 'obj_', Documents: 'doc_', Requests: 'req_',
+  Letters: 'ltr_', Shifts: 'shift_', Permissions: 'perm_', Missions: 'mis_',
+  Penalties: 'pen_', Grievances: 'grv_', Trainings: 'trn_', TrainingEnrollments: 'enr_',
+  Custody: 'cus_', OnboardingTasks: 'onb_', Users: 'usr_', ReviewCycles: 'cyc_'
+};
+
+/* معرّف بديل ثابت لسطر مش عنده id: بيعتمد على الكود أو رقم الصف في الشيت،
+   فبيفضل نفسه في كل قراءة، والضغط على السطر وبعد كده الحفظ بيرجعوا لنفس السجل */
+function syntheticId_(name, row, obj, sheetRow) {
+  var prefix = ID_PREFIX[name] || (String(name).toLowerCase() + '_');
+  var code = obj.code || obj.key || obj.employeeId || obj.id;
+  if (code) return prefix + String(code).replace(/\s+/g, '');
+  return prefix + 'row' + sheetRow;
+}
+
 function readAll_(name) {
   var sh = sheet_(name);
   var values = sh.getDataRange().getValues();
@@ -284,11 +303,20 @@ function readAll_(name) {
   var headers = values[0];
   var out = [];
   for (var r = 1; r < values.length; r++) {
-    if (!values[r][0]) continue;
+    /* تخطّي الصفوف الفاضية بالكامل فقط — مش أي صف أول عمود فيه فاضي */
+    var empty = true;
+    for (var e = 0; e < values[r].length; e++) {
+      if (values[r][e] !== '' && values[r][e] !== null && values[r][e] !== undefined) { empty = false; break; }
+    }
+    if (empty) continue;
     var obj = {};
     for (var c = 0; c < headers.length; c++) {
       var v = values[r][c];
       if (headers[c]) obj[headers[c]] = (v instanceof Date) ? v.toISOString() : v;
+    }
+    if (obj.id === undefined || obj.id === '' || obj.id === null) {
+      obj.id = syntheticId_(name, r, obj, r + 1);
+      obj.__syntheticId = true;   /* الواجهة بتعرف بيه إنه مش من الشيت */
     }
     out.push(obj);
   }
@@ -312,10 +340,25 @@ function findRow_(name, id) {
 
 function rowIndex_(name, id) {
   var sh = sheet_(name);
-  var idCol = headers_(name, sh).indexOf('id');
-  if (idCol < 0) return -1;
-  var ids = sh.getRange(1, idCol + 1, sh.getLastRow(), 1).getValues();
-  for (var r = 1; r < ids.length; r++) if (String(ids[r][0]) === String(id)) return r + 1;
+  var hs = headers_(name, sh);
+  var idCol = hs.indexOf('id');
+  var last = sh.getLastRow();
+  if (last < 2) return -1;
+  /* 1) البحث بالعمود id لو موجود */
+  if (idCol >= 0) {
+    var ids = sh.getRange(2, idCol + 1, last - 1, 1).getValues();
+    for (var r = 0; r < ids.length; r++) if (String(ids[r][0]) === String(id)) return r + 2;
+  }
+  /* 2) البحث بالمعرّف البديل (سطر من غير id) — نفس القاعدة اللي readAll_ بتستخدمها */
+  var values = sh.getRange(2, 1, last - 1, hs.length).getValues();
+  for (var i = 0; i < values.length; i++) {
+    var obj = {};
+    for (var c = 0; c < hs.length; c++) {
+      if (hs[c]) obj[hs[c]] = (values[i][c] instanceof Date) ? values[i][c].toISOString() : values[i][c];
+    }
+    if (obj.id !== undefined && obj.id !== '' && obj.id !== null) continue;  /* عنده id أصلي */
+    if (String(syntheticId_(name, i + 1, obj, i + 2)) === String(id)) return i + 2;
+  }
   return -1;
 }
 

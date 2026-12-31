@@ -16,7 +16,19 @@
   var EMP_STATUS = { active: "على رأس العمل", on_leave: "في إجازة", ended: "انتهى" };
 
   function today() { return new Date().toISOString().slice(0, 10); }
-  function empById(id) { return (S.hr.employees || []).filter(function (e) { return e.id === id; })[0] || null; }
+  /* الموظف ممكن يتجاب بالـid أو بالكود أو بالرقم القومي — كلهم كنص بعد trim،
+     لأن الشيت مش مضمون إن فيه عمود id */
+  function empById(id) {
+    if (id === undefined || id === null || id === "") return null;
+    var key = String(id).trim();
+    var list = S.hr.employees || [];
+    var hit = list.filter(function (e) { return String(e.id || "").trim() === key; })[0];
+    if (hit) return hit;
+    hit = list.filter(function (e) { return String(e.code || "").trim() === key; })[0];
+    if (hit) return hit;
+    hit = list.filter(function (e) { return String(e.nationalId || "").trim() === key; })[0];
+    return hit || null;
+  }
   function deptName(id) {
     var d = (S.hr.departments || []).filter(function (x) { return x.id === id; })[0];
     return d ? d.name : "";
@@ -212,6 +224,7 @@
   };
   A["emp-focus-clear"] = function () { S.empFocus = ""; D.render(); };
 
+  A["emp-page"] = function (id) { S.empPage = Number(id) || 1; D.render(); };
   A["emp-sort"] = function (id) {
     var s = empSort();
     if (s.key === id) s.dir = s.dir === "asc" ? "desc" : "asc";
@@ -220,8 +233,27 @@
     D.render();
   };
 
+  var EMP_PAGE_SIZE = 25;
+  function empPager(page, pages, total) {
+    if (pages <= 1) return "";
+    var btn = function (n, label, dis) {
+      return '<button class="btn small' + (n === page ? " primary" : "") + '" type="button" data-act="emp-page" data-id="' + n + '"' +
+        (dis ? " disabled" : "") + ">" + label + "</button>";
+    };
+    var out = [btn(page - 1, "السابق", page <= 1)];
+    var from = Math.max(1, page - 2), to = Math.min(pages, from + 4);
+    for (var i = from; i <= to; i++) out.push(btn(i, String(i)));
+    out.push(btn(page + 1, "التالي", page >= pages));
+    return '<div class="pager" role="navigation" aria-label="صفحات الموظفين">' + out.join("") +
+      '<span class="small muted">صفحة ' + page + " من " + pages + " · " + total + " موظف</span></div>";
+  }
+
   VIEWS.employees = function () {
     var list = empFiltered();
+    var pages = Math.max(1, Math.ceil(list.length / EMP_PAGE_SIZE));
+    var page = Math.min(Math.max(1, Number(S.empPage) || 1), pages);
+    S.empPage = page;
+    var pageList = list.slice((page - 1) * EMP_PAGE_SIZE, page * EMP_PAGE_SIZE);
     var f = S.empFilters || { q: "", dept: "", status: "" };
     var deptOpts = '<option value="">كل الإدارات</option>' + (S.hr.departments || []).map(function (d) {
       return '<option value="' + esc(d.id) + '"' + (f.dept === d.id ? " selected" : "") + ">" + esc(d.name) + "</option>";
@@ -230,8 +262,8 @@
       return '<option value="' + k + '"' + (f.status === k ? " selected" : "") + ">" + EMP_STATUS[k] + "</option>";
     }).join("");
 
-    var rows = list.map(function (e) {
-      return '<tr data-act="open-employee" data-id="' + esc(e.id) + '">' +
+    var rows = pageList.map(function (e) {
+      return '<tr data-act="open-employee" data-id="' + esc(e.id || e.code || "") + '">' +
         '<td><div class="truncate" style="font-weight:700" title="' + esc(e.name) + '">' + esc(e.name) + '</div>' +
           '<div class="cell-sub ltr">' + esc(e.code || "") + " · " + esc(e.phone || "") + "</div></td>" +
         "<td>" + esc(e.jobTitle || "—") + "</td>" +
@@ -241,8 +273,8 @@
         '<td><span class="badge ' + (e.status === "active" ? "ok" : e.status === "on_leave" ? "warn" : "") + '">' + esc(EMP_STATUS[e.status] || e.status || "—") + "</span></td></tr>";
     }).join("");
 
-    var cards = list.map(function (e) {
-      return '<div class="mobile-card" data-act="open-employee" data-id="' + esc(e.id) + '">' +
+    var cards = pageList.map(function (e) {
+      return '<div class="mobile-card" data-act="open-employee" data-id="' + esc(e.id || e.code || "") + '">' +
         '<div class="mc-top"><div class="mc-name truncate">' + esc(e.name) + '</div><span class="spacer"></span>' +
         '<span class="badge ' + (e.status === "active" ? "ok" : "") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span></div>" +
         '<div class="cell-sub">' + esc(e.jobTitle || "") + " · " + esc(deptName(e.department) || "") + "</div>" +
@@ -277,7 +309,7 @@
                   '" data-act="emp-sort" data-id="' + k + '" title="اضغط للفرز حسب ' + esc(EMP_SORTABLE[k]) + '">' +
                   esc(EMP_SORTABLE[k]) + '<span aria-hidden="true">' + mark + "</span></button></th>";
               }).join("") +
-            "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+            "</tr></thead><tbody>" + rows + "</tbody></table></div>" + empPager(page, pages, list.length) +
             '<div class="mobile-cards" style="margin-top:14px">' + cards + "</div>"
           : '<div class="empty" style="margin-top:14px"><strong>مفيش موظفين لسه</strong>ابدأ بإضافة أول ملف موظف.</div>'),
       after: function () {
@@ -304,9 +336,49 @@
   };
 
   /* ---------------- ملف الموظف ---------------- */
+  /* اختيار موظف بدل شاشة ميتة: بحث + أول 50 موظف + رجوع للقائمة */
+  function empPickerView(lookedFor) {
+    var q = String(S.empPickQ || "").trim();
+    var list = (S.hr.employees || []).filter(function (x) { return String(x.status) !== "ended"; });
+    if (q) {
+      list = list.filter(function (x) {
+        return [x.name, x.code, x.nationalId, x.phone].join(" ").toLowerCase().indexOf(q.toLowerCase()) >= 0;
+      });
+    }
+    var shown = list.slice(0, 50);
+    return {
+      title: "ملف الموظف",
+      crumb: "اختر موظف",
+      html: '<div class="card"><div class="card-head"><h2>اختار الموظف</h2></div>' +
+        (lookedFor ? '<p class="small muted">دوّرت على: <bdi dir="ltr">' + esc(String(lookedFor)) + "</bdi> — مش موجود في قائمة الموظفين الحالية.</p>" : "") +
+        '<div class="field" style="margin:12px 0"><label for="pickQ">بحث بالاسم أو الكود أو الرقم القومي</label>' +
+          '<input class="input" id="pickQ" type="search" value="' + esc(q) + '" placeholder="اكتب اسم أو كود"></div>' +
+        '<div class="file-actions" style="flex-wrap:wrap">' +
+          '<button class="btn small" type="button" data-act="go" data-id="employees">ارجع لقائمة الموظفين</button></div>' +
+        '<div class="table-wrap" style="margin-top:12px">' + (shown.length
+          ? '<table class="data"><thead><tr><th>الموظف</th><th>الكود</th><th>المسمى</th><th>الإدارة</th></tr></thead><tbody>' +
+            shown.map(function (x) {
+              return '<tr data-act="open-employee" data-id="' + esc(x.id || x.code) + '" style="cursor:pointer">' +
+                "<td><b>" + esc(x.name) + "</b></td><td class=ltr>" + esc(x.code || "—") + "</td>" +
+                "<td>" + esc(x.jobTitle || "—") + "</td><td>" + esc(deptName(x.department) || "—") + "</td></tr>";
+            }).join("") + "</tbody></table>"
+          : '<div class="empty"><strong>مفيش موظف بالاسم ده</strong>جرّب كلمة تانية أو ارجع للقائمة.</div>') +
+        "</div>" +
+        (list.length > 50 ? '<p class="small muted">بيظهر أول 50 من ' + list.length + " — اكتب في البحث للوصول لباقي الفريق.</p>" : "") +
+        "</div>",
+      after: function () {
+        var el = document.getElementById("pickQ");
+        if (el) {
+          el.addEventListener("input", function () { S.empPickQ = el.value; D.render(); });
+          el.focus();
+        }
+      }
+    };
+  }
+
   VIEWS.employee = function () {
     var e = empById(S.sel);
-    if (!e) return { title: "ملف الموظف", html: '<div class="empty"><strong>الموظف مش موجود</strong></div>' };
+    if (!e) return empPickerView(S.sel);
     var month = today().slice(0, 7);
     var att = (S.hr.attendance || []).filter(function (r) { return r.employeeId === e.id && String(r.date).indexOf(month) === 0; });
     var counts = {};
