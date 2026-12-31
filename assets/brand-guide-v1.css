@@ -295,3 +295,62 @@ p a, li a, td a, .small a, .muted a, .lede a, .site-footer a, .hint a {
   border: 0 !important; padding: 0 !important; margin: -1px !important;
   opacity: 0 !important; pointer-events: none !important;
 }
+
+/* ---------- 15) السايدبار: النافبار بيسكرول لوحده والفوتر ثابت تحت ---------- */
+/* 15 موديول × صفحاتهم بتخلي القائمة أطول من الشاشة، فلازم منطقة سكرول مستقلة */
+.shell .sidebar, .sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+.sidebar .side-brand { flex: 0 0 auto; }
+.sidebar .nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3A424D transparent;
+}
+.sidebar .nav::-webkit-scrollbar { width: 8px; }
+.sidebar .nav::-webkit-scrollbar-thumb { background: #3A424D; border-radius: 8px; }
+.sidebar .nav::-webkit-scrollbar-track { background: transparent; }
+.sidebar .side-foot {
+  flex: 0 0 auto;
+  border-top: 1px solid #2B313A;
+  padding-top: 12px;
+  background: var(--dark);
+  position: sticky;
+  bottom: 0;
+}
+@media (max-width: 900px) {
+  .sidebar { max-height: none; }
+  .sidebar .nav { overflow-y: auto; }
+}
+
+/* ---------- 16) فرز الجداول وأخطاء الحقول ---------- */
+.th-sort {
+  background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 32px;
+}
+.th-sort:hover { color: var(--ink); text-decoration: underline; }
+.th-sort.on { color: var(--brand-2); font-weight: 700; }
+.th-sort:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+.field-err {
+  color: #B42318; font-size: 13px; margin-top: 6px; line-height: 1.6;
+}
+[aria-invalid="true"] { border-color: #F04438 !important; box-shadow: 0 0 0 3px rgba(240,68,56,.12) !important; }
+.form-summary {
+  background: #FEF2F2; border: 1px solid #FECACA; color: #B42318;
+  border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 12px; line-height: 1.7;
+}
+
+/* ---------- 17) شريط الفلتر على موظف واحد ---------- */
+.focus-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: var(--soft); border: 1px solid #DDE3D6; color: var(--brand-2);
+  border-radius: var(--r-btn); padding: 10px 14px; margin-bottom: 16px; font-size: 14px;
+}
+.focus-bar b { color: var(--ink); }
