@@ -509,7 +509,10 @@
     }
     var legal = setting("company.name") || ((window.MASAR_CONFIG && MASAR_CONFIG.companyName) || "مسار");
     var brandEn = setting("company.brandName") || setting("company.nameEn") || "";
-    function amt(v) { return num(v) ? money(v) : "0.00 ج.م"; }
+    /* الريجستر 16 عمود: الأرقام لوحدها والعملة في الترويسة — الحروف بتاكل عرض العمود */
+    function amt(v) {
+      return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num(v) || 0);
+    }
     var cols = [
       ["الموظف", function (l) { return l.employeeName || ""; }, "text"],
       ["الكود", function (l) { return (empById(l.employeeId) || {}).code || ""; }, "text"],
@@ -560,8 +563,8 @@
       ".title{font-size:14px;font-weight:800;color:#0b5e52}" +
       /* الريجستر 16 عمود: عرض الورقة الأفقي 273مم، فالجداول بتاخد 10.5px
          وحشو 4px عشان ما يطلعش عمود بره الورقة */
-      "table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#f1f7f5;text-align:right;padding:4px 2px;border:1px solid #dbe7e4;font-size:10px;font-weight:700;line-height:1.25}" +
-      "td{padding:4px 2px;border:1px solid #dbe7e4;font-size:10px;line-height:1.3}td.n{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}" +
+      "table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#f1f7f5;text-align:right;padding:4px 3px;border:1px solid #dbe7e4;font-size:12px;font-weight:700;line-height:1.25}" +
+      "td{padding:4px 3px;border:1px solid #dbe7e4;font-size:12px;line-height:1.3}td.n{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}" +
       "tr.tot td{font-weight:800;background:#f8fbfa}" +
       ".sign{margin-top:22px;display:flex;justify-content:space-between;font-size: 12px;color:#41524f}" +
       ".sign div{width:30%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
@@ -569,7 +572,8 @@
       "</style></head><body><div class='sheet'>" +
       "<div class='head'><div class='brand'><div class='mark'>" + esc(String(legal).trim().charAt(0) || "م") + "</div><div><b>" + esc(legal) +
         "</b><span>" + esc(brandEn || "مسار") + "</span></div></div>" +
-      "<div class='title'>كشف رواتب — " + esc(monthLabel(m)) + "</div></div>" +
+      "<div class='title'>كشف رواتب — " + esc(monthLabel(m)) +
+        "<div style='font-size:12px;font-weight:400;color:#6b7c79'>كل المبالغ بـ " + esc(currency()) + "</div></div></div>" +
       "<table><thead>" + head + "</thead><tbody>" + body + totalRow + "</tbody></table>" +
       "<div class='sign'><div>أعدّه: الموارد البشرية</div><div>اعتمده: مدير الموارد البشرية</div><div>اعتماد المالية</div></div>" +
       "<div class='foot'><span>" + esc(legal) + (brandEn ? " — " + esc(brandEn) : "") + "</span><span>طُبع في " + esc(D.fmtDate(today())) + "</span></div>" +
