@@ -83,3 +83,38 @@ table.data .cell-sub, .cell-sub { font-size: 11.5px; color: var(--muted); font-w
 .pill { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 9px; border-radius: 999px; background: #eef1ee; color: #22322b; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .pill.ok { background: #e7f4ec; color: #14532d; }
 .pill.warn { background: #fdf3e3; color: #7a4a06; }
+
+/* ===== رأس ملف الموظف: كارت واحد فيه صورة + اسم + كود + شرائح ===== */
+.file-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+.fh-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fh-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.fh-photo { width: 52px; height: 52px; border-radius: 50%; background: var(--brand-50); color: var(--brand-700); display: grid; place-items: center; font-weight: 800; font-size: 19px; flex: none; object-fit: cover; }
+.fh-name { font-size: 19px; font-weight: 800; line-height: 1.3; }
+.fh-sub { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+.fh-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fh-chips .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 10px; background: #f4f7f5; font-size: 12.5px; max-width: 100%; }
+.fh-chips .chip i { font-style: normal; color: var(--muted); font-size: 11.5px; }
+.fh-chips .chip b { font-weight: 700; }
+.extra-data { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.extra-data > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--brand-700); min-height: 32px; display: flex; align-items: center; gap: 6px; }
+.extra-data > summary::marker { content: ""; }
+.extra-data > summary::before { content: "▾"; font-size: 11px; }
+.extra-data[open] > summary::before { content: "▴"; }
+.extra-data .kv { margin-top: 8px; }
+@media (max-width: 720px) {
+  .file-card { padding: 12px; }
+  .fh-top { align-items: flex-start; }
+  .fh-photo { width: 44px; height: 44px; font-size: 16px; }
+  .fh-name { font-size: 17px; }
+  .fh-chips { gap: 6px; }
+  .fh-chips .chip { font-size: 12px; padding: 5px 8px; }
+  .fh-chips .chip:nth-child(n+5) { flex: 1 1 calc(50% - 6px); }
+}
+.file-layout.single { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .file-layout.single { max-width: 980px; } }
+@media (max-width: 720px) {
+  .file-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .file-actions .btn { min-height: 44px; }
+}
+.page-head.compact { padding-top: 8px; margin-bottom: 8px; }
+.page-head.compact #pageCrumb:empty { display: none; }

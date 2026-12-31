@@ -1469,7 +1469,10 @@
     renderNav();
     var fn = VIEWS[S.view] || VIEWS.hr_overview || VIEWS.overview;
     var out = fn();
-    $("pageTitle").textContent = out.title;
+    $("pageTitle").textContent = out.title || "";
+    $("pageTitle").hidden = !out.title;
+    var ph = document.querySelector(".page-head");
+    if (ph) ph.classList.toggle("compact", !out.title);
     $("pageCrumb").textContent = out.crumb || "";
     var crumbCur = document.getElementById("crumbCur");
     var gid = groupOfView(S.view);

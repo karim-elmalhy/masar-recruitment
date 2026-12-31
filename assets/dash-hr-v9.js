@@ -390,6 +390,19 @@
     };
   }
 
+  function serviceLabel(hireDate) {
+    var s = String(hireDate || "").slice(0, 10);
+    if (!s) return "—";
+    var a = new Date(s + "T00:00:00"), b = new Date(today() + "T00:00:00");
+    if (isNaN(a.getTime())) return "—";
+    var months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+    if (b.getDate() < a.getDate()) months -= 1;
+    if (months < 0) return "—";
+    var y = Math.floor(months / 12), m = months % 12;
+    if (!y) return D.pl(m, "شهر");
+    return D.pl(y, "سنة") + (m ? " و" + D.pl(m, "شهر") : "");
+  }
+
   VIEWS.employee = function () {
     var e = empById(S.sel);
     if (!e) return empPickerView(S.sel);
@@ -405,14 +418,18 @@
       return "<dt>" + esc(label) + "</dt><dd>" + (val ? esc(val) : "—") + "</dd>";
     };
 
-    var summary = '<div class="card"><div class="card-head"><h3>البيانات</h3></div><div class="kv">' +
-      kv("الكود", e.code) + kv("الرقم القومي", e.nationalId) + kv("المسمى", e.jobTitle) + kv("الإدارة", deptName(e.department)) +
-      kv("الدرجة", e.grade) + kv("الموبايل", e.phone) + kv("الإيميل", e.email) +
-      kv("تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : "") +
-      kv("نوع العقد", e.contractType) + kv("نهاية العقد", e.contractEnd ? D.fmtDate(e.contractEnd) : "") +
-      kv("الراتب الأساسي", money(e.basicSalary)) + kv("البدلات", money(e.allowances)) +
-      kv("التأمينات", e.insuranceNo) +
-      "</div></div>" +
+    var summary = '<div class="card"><div class="card-head"><h3>البيانات</h3><span class="spacer"></span>' +
+        '<button class="btn small" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button></div>' +
+      '<div class="kv">' +
+        kv("المسمى", e.jobTitle) + kv("الإدارة", deptName(e.department)) + kv("الدرجة", e.grade) +
+        kv("تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : "") + kv("نوع العقد", e.contractType) +
+        kv("نهاية العقد", e.contractEnd ? D.fmtDate(e.contractEnd) : "") +
+        kv("الراتب الأساسي", money(e.basicSalary)) + kv("البدلات", money(e.allowances)) +
+      "</div>" +
+      '<details class="extra-data"><summary>بيانات إضافية — الكود، الرقم القومي، التأمينات، الاتصال</summary>' +
+        '<div class="kv">' + kv("الكود", e.code) + kv("الرقم القومي", e.nationalId) + kv("التأمينات", e.insuranceNo) +
+        kv("الموبايل", e.phone) + kv("الإيميل", e.email) + kv("العنوان", e.address) + "</div>" +
+      "</details></div>" +
       '<div class="card"><div class="card-head"><h3>إجازات السنة</h3></div>' +
         '<div class="kv"><dt>سنوية مستخدمة</dt><dd>' + D.pl(annualUsed, "يوم") + "</dd>" +
         "<dt>الرصيد التقديري</dt><dd>" + D.pl(Math.max(0, 21 - annualUsed), "يوم") + "</dd></div>" +
@@ -599,19 +616,37 @@
       }).join("") + "</div>";
 
     return {
-      title: e.name || "ملف الموظف",
-      crumb: (e.code || "") + (e.jobTitle ? " · " + e.jobTitle : ""),
-      html: '<div class="file-head">' +
-          '<button class="btn small" type="button" data-act="go" data-id="employees">رجوع</button>' +
-          '<div class="avatar" aria-hidden="true">' + esc(D.initials(e.name) || "م") + "</div>" +
-          '<span class="badge ' + (e.status === "active" ? "ok" : "warn") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span>" +
-          '<div class="file-actions">' +
-            '<button class="btn small primary" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
-            '<button class="btn small" data-act="print-emp-file" data-id="' + esc(e.id) + '">طباعة الملف</button>' +
-            '<button class="btn small" data-act="emp-more" data-id="' + esc(e.id) + '">المزيد</button>' +
-          "</div></div>" +
+      title: "",
+      crumb: deptName(e.department) || "",
+      html: '<div class="file-card">' +
+          '<div class="fh-top">' +
+            '<div class="fh-id">' +
+              (e.photoUrl
+                ? '<img class="fh-photo" src="' + esc(e.photoUrl) + '" alt="">'
+                : '<div class="fh-photo" aria-hidden="true">' + esc(D.initials(e.name) || "م") + "</div>") +
+              '<div class="fh-idtext">' +
+                '<div class="fh-name">' + esc(e.name || "—") + "</div>" +
+                '<div class="fh-sub"><span class="ltr fh-code">' + esc(e.code || "—") + "</span>" +
+                  '<span class="pill ' + (e.status === "active" ? "ok" : "warn") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span></div>" +
+              "</div>" +
+            "</div>" +
+            '<div class="file-actions">' +
+              '<button class="btn small primary" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
+              '<button class="btn small" data-act="print-emp-file" data-id="' + esc(e.id) + '">طباعة الملف</button>' +
+              '<button class="btn small" data-act="emp-more" data-id="' + esc(e.id) + '">المزيد</button>' +
+              '<button class="btn small" type="button" data-act="go" data-id="employees">رجوع</button>' +
+            "</div>" +
+          "</div>" +
+          '<div class="fh-chips">' +
+            [["المسمى", e.jobTitle || "—"], ["الإدارة", deptName(e.department) || "—"],
+             ["تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : "—"],
+             ["المدير المباشر", (empById(e.managerId) || {}).name || "—"],
+             ["نوع العقد", e.contractType || "—"], ["سنوات الخدمة", serviceLabel(e.hireDate)]]
+              .map(function (c) { return '<span class="chip"><i>' + esc(c[0]) + "</i><b>" + esc(c[1]) + "</b></span>"; }).join("") +
+          "</div>" +
+        "</div>" +
         tabsBar +
-        '<div class="file-layout"><div class="file-col">' + (contentByTab[tab] || summary) + "</div></div>"
+        '<div class="file-layout single"><div class="file-col">' + (contentByTab[tab] || summary) + "</div></div>"
     };
   };
 
