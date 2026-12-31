@@ -71,7 +71,7 @@
       var e = empById(g.employeeId);
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(g.subject || "—") + '</div><span class="spacer"></span>' +
         '<span class="badge ' + (g.status === "accepted" ? "ok" : "") + '">' + esc(G_STATUS[g.status] || g.status || "—") + "</span></div>" +
-        '<div class="cell-sub">' + esc(g.employeeName || (e && e.name) || "—") + (g.createdAt ? " · " + esc(D.fmtDate(g.createdAt)) : "") + "</div>" +
+        '<div class="cell-sub">' + esc(g.employeeName || (e && e.name) || "بدون موظف") + (g.createdAt ? " · " + esc(D.fmtDate(g.createdAt)) : "") + "</div>" +
         (g.decision ? '<div class="mc-meta"><span>القرار: ' + esc(g.decision) + "</span></div>" : "") +
         '<div class="approval-actions">' +
           '<button class="btn small" data-act="grievance-edit" data-id="' + esc(g.id) + '">تعديل</button>' +
@@ -83,7 +83,11 @@
       html: '<div class="page-head"><div>' +
         '<p class="small muted">الموظف بيقدّم تظلمه من بوابته، وHR بيقرر هنا. القرار بيتسجل باسم اللي قرر.</p></div>' +
         '<div class="file-actions"><button class="btn primary" data-act="grievance-edit">تسجيل تظلم</button></div></div>' +
-        (rows.length ? '<p class="approval-count">' + D.pl(rows.length, "تظلم") + (openCount ? " · " + openCount + " مستني قرار" : "") + "</p>" : "") +
+        (rows.length ? '<p class="approval-count">' + D.pl(rows.length, "تظلم") + (openCount
+          ? " · " + (openCount === rows.length
+              ? (openCount === 1 ? "مستني قرار" : "كلهم مستنيين قرار")
+              : (openCount === 1 ? "منهم واحد مستني قرار" : "منهم " + openCount + " مستنيين قرار"))
+          : "") + "</p>" : "") +
         (rows.length ? '<div class="mobile-cards">' + gcards + "</div>" : "") +
         '<div class="card desk-only" style="margin-top:12px">' + body + "</div>"
     };
@@ -306,9 +310,12 @@
     return {
       title: "العهد والأصول", crumb: "تسليم واسترداد العهد",
       html: '<div class="page-head"><div>' +
-        '<p class="small muted">العهد المُسلّمة دلوقتي قيمتها <b>' + D.money(value) + "</b> جنيه — دي اللي لسه في إيد الموظفين.</p></div>" +
+        '<p class="small muted">العهد المُسلّمة دلوقتي قيمتها <b>' + D.money(value) + "</b> — دي اللي لسه في إيد الموظفين.</p></div>" +
         '<div class="file-actions"><button class="btn primary" data-act="custody-edit">تسليم عهدة</button></div></div>' +
-        (rows.length ? '<p class="approval-count">' + D.pl(rows.length, "عهدة") + " · منها " + D.pl(open.length, "عهدة") + " لسه مُسلّمة" + "</p>" : "") +
+        (rows.length ? '<p class="approval-count">' + D.pl(rows.length, "عهدة") +
+          (open.length === rows.length
+            ? (rows.length === 1 ? " · لسه مُسلّمة" : " · كلها لسه مُسلّمة")
+            : (open.length ? " · منها " + D.pl(open.length, "عهدة") + " لسه مُسلّمة" : " · كلها مستردة")) + "</p>" : "") +
         (rows.length ? '<div class="mobile-cards">' + cards + "</div>" : "") +
         '<div class="card desk-only" style="margin-top:12px">' + body + "</div>"
     };
