@@ -35,6 +35,7 @@ function makeFakeSheets() {
   };
   Sheet.prototype.getMaxRows = function () { return Math.max(this.rows.length, 100); };
   Sheet.prototype.appendRow = function (arr) { this.rows.push(arr.slice()); };
+  Sheet.prototype.deleteRow = function (n) { this.rows.splice(n - 1, 1); };
   Sheet.prototype.setFrozenRows = function () {};
   Sheet.prototype.getDataRange = function () {
     var self = this;
@@ -369,6 +370,26 @@ function load(env) {
   ok('الخصم دخل في السطر', Number(line.otherDeductions) === 350, String(line.otherDeductions));
   ok('ملاحظة الخصم مكتوبة', String(line.note || '').indexOf('جزاء') >= 0, String(line.note));
   ok('الصافي أقل من الأساسي', Number(line.net) < 14500, String(line.net));
+  ok('السطر عارف المسير اللي عمله', !!line.runId && String(line.runId).indexOf('run_2026-12') === 0, String(line.runId));
+
+  /* تعليم الجزاءات بالشهر */
+  var after = T.readAll_('Penalties');
+  var p1 = after.filter(function (x) { return x.id === 'pen_1'; })[0];
+  var p2 = after.filter(function (x) { return x.id === 'pen_2'; })[0];
+  var p3 = after.filter(function (x) { return x.id === 'pen_3'; })[0];
+  ok('الجزاء المخصوم عليه الشهر', p1.appliedMonth === '2026-12', String(p1.appliedMonth));
+  ok('ومعاه رقم المسير', p1.appliedRunId === line.runId, String(p1.appliedRunId));
+  ok('حالته فضلت approved', p1.status === 'approved', p1.status);
+  ok('الجزاء التاني اتعلّم كمان', p2.appliedMonth === '2026-12');
+  ok('جزاء شهر تاني مااتلمسش', !p3.appliedMonth, String(p3.appliedMonth));
+
+  /* إعادة تشغيل المسير بعد حذف السطر: مايتخصمش تاني */
+  T.deleteRow_('Payroll', line.id);
+  var run2 = T.runPayroll_('2026-12');
+  ok('المسير اتعمل تاني', run2.created === 1, JSON.stringify(run2));
+  var line2 = T.readAll_('Payroll')[0];
+  ok('مفيش خصم مكرر', Number(line2.otherDeductions) === 0, String(line2.otherDeductions));
+  ok('مسير تاني = رقم تاني', line2.runId !== line.runId);
 })();
 
 /* ---- 9) التظلمات ---- */

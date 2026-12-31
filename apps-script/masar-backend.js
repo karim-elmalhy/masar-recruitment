@@ -52,7 +52,7 @@ var SHEETS = {
     'basicSalary','allowances','insuranceNo','bankAccount','status','documents','notes','createdAt','updatedAt',
     'shiftId','weeklyOff'],
   /* ===== v10: جداول إضافية ===== */
-  Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','createdAt','updatedAt'],
+  Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','appliedMonth','appliedRunId','createdAt','updatedAt'],
   Grievances: ['id','employeeId','employeeName','subject','details','against','status','decision','decidedBy','decidedAt','createdAt','updatedAt'],
   Trainings: ['id','title','provider','mode','startDate','endDate','cost','hours','capacity','status','skills','description','createdAt','updatedAt'],
   TrainingEnrollments: ['id','trainingId','employeeId','employeeName','status','score','certificateUrl','completedAt','note','createdAt','updatedAt'],
@@ -64,7 +64,7 @@ var SHEETS = {
   Settings: ['key','value','label','note','updatedAt'],
   /* ===== المرحلة الثانية ===== */
   Payroll: ['id','month','employeeId','employeeName','basic','allowances','overtime','bonus',
-    'absenceDeduction','insurance','tax','otherDeductions','net','status','note','createdAt','updatedAt',
+    'absenceDeduction','insurance','tax','otherDeductions','net','status','note','runId','createdAt','updatedAt',
     'gross','insuranceBase','employeeInsurance','employerInsurance','taxBase','martyrsFund',
     'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt'],
   Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments',
@@ -1998,7 +1998,9 @@ function penaltyDeductionFor_(penalties, employeeId, month) {
   var list = (penalties || []).filter(function (p) {
     return String(p.employeeId) === String(employeeId) &&
       String(p.status) === 'approved' &&
-      String(p.effectiveDate || '').slice(0, 7) === m;
+      String(p.effectiveDate || '').slice(0, 7) === m &&
+      /* اللي اتخصم قبل كده في نفس الشهر مايتخصمش تاني */
+      String(p.appliedMonth || '') !== m;
   });
   var total = list.reduce(function (a, p) { return a + numOr0_(p.amount); }, 0);
   return { total: Math.round(total * 100) / 100, count: list.length, ids: list.map(function (p) { return p.id; }) };
@@ -2009,6 +2011,7 @@ function runPayroll_(month) {
   var emps = readAll_('Employees').filter(function (e) { return String(e.status) === 'active'; });
   if (!emps.length) throw new Error('مفيش موظفين نشطين');
   var penaltiesAll = readAll_('Penalties');
+  var runId = 'run_' + month + '_' + Date.now().toString(36);
   var made = 0, skipped = 0, total = 0;
   emps.forEach(function (e) {
     var existing = readAll_('Payroll').filter(function (r) {
@@ -2020,12 +2023,24 @@ function runPayroll_(month) {
       month: month, employeeId: e.id, employeeName: e.name,
       basic: e.basicSalary, allowances: e.allowances, overtime: 0, bonus: 0,
       otherDeductions: pen.total,
-      note: pen.count ? 'خصم ' + pen.count + ' جزاء معتمد بقيمة ' + pen.total : ''
+      note: pen.count ? 'خصم ' + pen.count + ' جزاء معتمد بقيمة ' + pen.total : '',
+      runId: runId
     });
+    /* بنعلّم الجزاءات إنها اتخصمت في الشهر ده — الحالة بتفضل approved */
+    if (pen.count) {
+      pen.ids.forEach(function (pid) {
+        var prow = findRow_('Penalties', pid);
+        if (!prow) return;
+        prow.appliedMonth = month;
+        prow.appliedRunId = runId;
+        prow.updatedAt = nowIso_();
+        updateRow_('Penalties', prow);
+      });
+    }
     made++;
     total += numOr0_(line.net);
   });
-  return { month: month, created: made, skipped: skipped, totalNet: Math.round(total * 100) / 100 };
+  return { month: month, runId: runId, created: made, skipped: skipped, totalNet: Math.round(total * 100) / 100 };
 }
 
 function payrollRuns_(month) {
