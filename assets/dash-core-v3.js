@@ -364,6 +364,16 @@
     return S.candidates.filter(function (c) { return c.id === id; })[0] || null;
   }
 
+  var ICON_MAP = { "▦": "overview", "👥": "users", "🕒": "clock", "💵": "wallet", "⭐": "star",
+    "📩": "inbox", "📊": "chart", "⚙️": "settings", "⚙": "settings", "👤": "user", "💼": "briefcase",
+    "✉️": "letter", "✉": "letter", "🗓️": "calendar", "🗓": "calendar", "🔁": "cycle", "📜": "history",
+    "🔔": "bell", "📄": "docs", "📅": "calendar", "⏰": "alert" };
+  function navIcon(raw) {
+    var name = ICON_MAP[raw];
+    if (window.MasarIcon && name) return window.MasarIcon.svg(name);
+    return esc(raw || "");
+  }
+
   function renderNav() {
     $("nav").innerHTML = NAV.map(function (n) {
       if (n.group) return '<div class="nav-group">' + esc(n.group) + "</div>";
@@ -372,7 +382,7 @@
         (n[0] === "employees" && S.view === "employee");
       return '<button class="nav-btn" type="button" data-nav="' + n[0] + '"' +
         (active ? ' aria-current="page"' : "") + '>' +
-        '<span class="nav-icon" aria-hidden="true">' + n[2] + "</span>" + n[1] +
+        '<span class="nav-icon" aria-hidden="true">' + navIcon(n[2]) + "</span>" + n[1] +
         (c ? '<span class="count">' + c + "</span>" : "") + "</button>";
     }).join("");
     /* على الموبايل: القائمة بتتقفل بعد أي اختيار */
