@@ -62,7 +62,8 @@
             "<td>" + esc(g.decidedBy || "—") + "</td>" +
             "<td>" + esc(String(g.createdAt || "").slice(0, 10)) + "</td>" +
             '<td class="nowrap"><button class="btn small" data-act="grievance-edit" data-id="' + esc(g.id) + '">تعديل</button> ' +
-            '<button class="btn small" data-act="grievance-decide" data-id="' + esc(g.id) + '">قرار</button></td></tr>';
+            '<button class="btn small" data-act="grievance-decide" data-id="' + esc(g.id) + '">قرار</button> ' +
+            '<button class="btn small" data-act="form-for" data-id="grievance|' + esc(g.id) + '|' + esc(g.employeeId) + '">نموذج</button></td></tr>';
         }).join("") + "</tbody></table></div>"
       : '<p class="small muted">مفيش تظلمات مسجّلة. سجّل تظلم من الزرار فوق.</p>';
     return {
@@ -234,6 +235,7 @@
             '<td><span class="badge ' + (c.status === "returned" ? "ok" : "") + '">' + esc(C_STATUS[c.status] || c.status || "—") + "</span></td>" +
             '<td class="nowrap"><button class="btn small" data-act="custody-edit" data-id="' + esc(c.id) + '">تعديل</button>' +
             (String(c.status) === "handed" ? ' <button class="btn small" data-act="custody-return" data-id="' + esc(c.id) + '">استرداد</button>' : "") +
+            ' <button class="btn small" data-act="form-for" data-id="custody|' + esc(c.id) + '|' + esc(c.employeeId) + '">نموذج</button>' +
             "</td></tr>";
         }).join("") + "</tbody></table></div>"
       : '<p class="small muted">مفيش عهد مسجّلة. سجّل عهدة من الزرار فوق.</p>';

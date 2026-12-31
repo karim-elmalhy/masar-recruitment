@@ -55,7 +55,8 @@
             '<td><span class="badge ' + (BADGE[p.status] || "") + '">' + esc(STATUS[p.status] || p.status || "—") + "</span></td>" +
             "<td>" + esc(p.issuedBy || "—") + "</td>" +
             '<td class="nowrap"><button class="btn small" data-act="penalty-edit" data-id="' + esc(p.id) + '">تعديل</button> ' +
-            '<button class="btn small danger" data-act="penalty-del" data-id="' + esc(p.id) + '">حذف</button></td></tr>';
+            '<button class="btn small danger" data-act="penalty-del" data-id="' + esc(p.id) + '">حذف</button> ' +
+            '<button class="btn small" data-act="form-for" data-id="penalty|' + esc(p.id) + '|' + esc(p.employeeId) + '">نموذج</button></td></tr>';
         }).join("") + "</tbody></table></div>"
       : '<p class="small muted">مفيش جزاءات مسجّلة. سجّل جزاء من الزرار فوق.</p>';
 

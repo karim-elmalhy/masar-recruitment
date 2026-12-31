@@ -33,9 +33,35 @@
     return n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج.م";
   }
   function today() { return new Date().toISOString().slice(0, 10); }
+  function empFromEvent(ev) {
+    try {
+      var el = ev && ev.target && ev.target.closest ? ev.target.closest("[data-emp]") : null;
+      return el ? (el.getAttribute("data-emp") || "") : "";
+    } catch (e) { return ""; }
+  }
+  /* هوية الشركة: من إعدادات الشيت الأول، وبعدها config.js، وبعدها اسم محايد.
+     الاسم مش متثبت في الكود عشان كريم يغيّره من الإعدادات من غير تعديل ملف. */
+  function settingVal(key) {
+    var rows = arr("settings");
+    var hit = rows.filter(function (r) { return String(r.key) === key; })[0];
+    return hit && hit.value !== undefined && hit.value !== "" ? String(hit.value) : "";
+  }
   function company() {
+    var fromSettings = settingVal("company.name");
+    if (fromSettings) return fromSettings;
     var cfg = window.MASAR_CONFIG || {};
-    return cfg.companyName ? String(cfg.companyName).split(/\s*[–-]\s*/)[0] : "مسار";
+    if (cfg.companyName) return String(cfg.companyName).split(/\s*[–-]\s*/)[0];
+    return "الشركة";
+  }
+  function legalLine() { return settingVal("company.legalLine"); }
+  function logoUrl() { return settingVal("company.logoUrl"); }
+  /* مبلغ + حروفه: 17,500 ج.م (سبعة عشر ألفًا وخمسمائة جنيه فقط لا غير) */
+  function moneyWords(v) {
+    var n = num(v);
+    if (isNaN(n)) return "—";
+    var A = window.ArabicAmount;
+    var words = A ? A.amount(n) : "";
+    return money(n) + (words ? " (" + words + " فقط لا غير)" : "");
   }
   function employeeLine(e) {
     if (!e) return [];
@@ -50,42 +76,17 @@
   }
 
   /* ---------------- أرقام بالعربي للكتابة في الشيكات/السلف ---------------- */
-  var ONES = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة",
-    "عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر",
-    "ثمانية عشر", "تسعة عشر"];
-  var TENS = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
-  var HUND = ["", "مائة", "مائتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"];
-  function under100(n) {
-    if (n < 20) return ONES[n];
-    var t = Math.floor(n / 10), o = n % 10;
-    return o ? ONES[o] + " و" + TENS[t] : TENS[t];
-  }
-  function under1000(n) {
-    var h = Math.floor(n / 100), r = n % 100;
-    var out = HUND[h];
-    if (r) out = out ? out + " و" + under100(r) : under100(r);
-    return out;
-  }
-  function arabicWords(n) {
-    n = Math.round(Number(n) || 0);
-    if (n === 0) return "صفر";
-    var parts = [];
-    var millions = Math.floor(n / 1000000);
-    var thousands = Math.floor((n % 1000000) / 1000);
-    var rest = n % 1000;
-    if (millions) parts.push(millions === 1 ? "مليون" : millions === 2 ? "مليونان" : under1000(millions) + " ملايين");
-    if (thousands) parts.push(thousands === 1 ? "ألف" : thousands === 2 ? "ألفان" : under1000(thousands) + " آلاف");
-    if (rest) parts.push(under1000(rest));
-    return parts.join(" و");
-  }
-
   /* ---------------- مرجع النموذج ---------------- */
   var REF = { leave: "LV", mission: "MS", permission: "PR", loan: "LN", experience: "EX", "salary-cert": "SC",
     penalty: "PN", grievance: "GR", custody: "CU", resignation: "RS", "attendance-report": "AR", review: "RV" };
+  /* مرجع واضح: نوع النموذج + السنة + رقم تسلسلي من السجل (أرقام لاتينية بس).
+     مفيش أي حاجة شكلها كود موظف مقطوع. */
   function refNo(form, r) {
     var year = String(new Date().getFullYear());
-    var tail = r && r.id ? String(r.id).replace(/[^0-9a-zA-Z]/g, "").slice(-4).toUpperCase() : "0000";
-    return "MSR-" + (REF[form.id] || "FM") + "-" + year + "-" + tail;
+    var digits = r && r.id ? String(r.id).replace(/[^0-9]/g, "") : "";
+    var seq = digits ? digits.slice(-4) : "0000";
+    while (seq.length < 4) seq = "0" + seq;
+    return "MSR-" + (REF[form.id] || "FM") + "-" + year + "-" + seq;
   }
 
   /* ---------------- سجل النماذج ----------------
@@ -168,11 +169,11 @@
           { title: "بيانات الموظف", rows: employeeLine(e) },
           { title: "بيانات السلفة", rows: [
             ["قيمة السلفة", r ? money(amount) : ""],
-            ["القيمة كتابةً", amount ? arabicWords(amount) + " جنيهًا مصريًا فقط لا غير" : ""],
+            ["القيمة كتابةً", amount ? (window.ArabicAmount ? window.ArabicAmount.amount(amount) + " فقط لا غير" : "") : ""],
             ["سبب السلفة", r ? (r.reason || "") : ""],
             ["عدد الأقساط", inst ? String(inst) : ""],
-            ["القسط الشهري", inst ? money(Math.round(amount / inst)) : ""],
-            ["الرصيد المتبقي بعد الخصم الأول", inst ? money(amount - Math.round(amount / inst)) : ""],
+            ["القسط الشهري", inst ? moneyWords(Math.round(amount / inst)) : ""],
+            ["الرصيد المتبقي بعد الخصم الأول", inst ? moneyWords(amount - Math.round(amount / inst)) : ""],
             ["تاريخ الطلب", r ? dt(r.createdAt) : dt(today())]
           ] }
         ];
@@ -206,9 +207,9 @@
           .sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); })[0];
         return [{ title: "بيانات الموظف", rows: employeeLine(e) },
           { title: "بيانات الراتب", rows: [
-            ["الراتب الأساسي", e ? money(e.basicSalary) : ""],
+            ["الراتب الأساسي", e ? moneyWords(e.basicSalary) : ""],
             ["البدلات", e ? money(e.allowances) : ""],
-            ["إجمالي آخر مسير معتمد", last ? money(last.net) : ""],
+            ["إجمالي آخر مسير معتمد", last ? moneyWords(last.net) : ""],
             ["شهر آخر مسير", last ? String(last.month) : ""],
             ["جهة تقديم الشهادة", ""],
             ["تاريخ الإصدار", dt(today())]
@@ -227,7 +228,7 @@
             ["وصف الواقعة", r ? (r.reason || "") : ""],
             ["المادة أو اللائحة المخالفة", ""],
             ["نوع الجزاء", r ? ({ warning: "إنذار", deduction: "خصم", suspension: "وقف عن العمل", termination: "إنهاء خدمة" }[r.type] || r.type) : ""],
-            ["قيمة الخصم", r ? money(r.amount) : ""],
+            ["قيمة الخصم", r ? moneyWords(r.amount) : ""],
             ["تاريخ السريان", r ? dt(r.effectiveDate) : dt(today())],
             ["صادر من", r ? (r.issuedBy || "") : ""]
           ] }];
@@ -262,7 +263,7 @@
             ["اسم العهدة", r ? (r.itemName || "") : ""],
             ["النوع", r ? (r.itemType || "") : ""],
             ["الرقم التسلسلي", r ? (r.serial || "") : ""],
-            ["القيمة", r ? money(r.value) : ""],
+            ["القيمة", r ? moneyWords(r.value) : ""],
             ["تاريخ التسليم", r ? dt(r.handedAt) : dt(today())],
             ["تاريخ الاسترداد المتوقع", r ? dt(r.dueBack) : ""],
             ["حالة العهدة عند التسليم", ""]
@@ -362,10 +363,14 @@
     var ref = refNo(form, r);
     return '<div class="sheet' + (form.wide ? " wide" : "") + '">' +
       '<header class="sheet-head">' +
-        '<div class="sheet-logo" aria-hidden="true">م</div>' +
+        (logoUrl()
+          ? '<img class="sheet-logo" src="' + esc(logoUrl()) + '" alt="">'
+          : '<div class="sheet-logo" aria-hidden="true">' + esc(company().trim().charAt(0) || "م") + "</div>") +
         "<div><div class=\"sheet-co\">" + esc(company()) + "</div>" +
-          '<div class="sheet-sub">إدارة الموارد البشرية</div></div>' +
-        '<div class="sheet-meta" dir="ltr">' + esc(ref) + "<br>" + esc(dt(today())) + "</div>" +
+          '<div class="sheet-sub">إدارة الموارد البشرية</div>' +
+          (legalLine() ? '<div class="sheet-legal">' + esc(legalLine()) + "</div>" : "") + "</div>" +
+        '<div class="sheet-meta" dir="ltr">' + esc(ref) + "<br>" + esc(dt(today())) +
+          (e && e.code ? "<br>" + esc(e.code) : "") + "</div>" +
       "</header>" +
       '<h1 class="sheet-title">' + esc(form.title) + "</h1>" +
       (form.note ? '<div class="sheet-note">' + esc(form.note) + "</div>" : "") +
@@ -392,7 +397,7 @@
     ".sheet-head{display:flex;align-items:center;gap:8px;border-bottom:2px solid #000;padding-bottom:4px}",
     ".sheet-logo{width:13mm;height:13mm;border:2px solid #000;border-radius:3mm;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15pt}",
     ".sheet-co{font-size:14pt;font-weight:700}",
-    ".sheet-sub{font-size:9.5pt}",
+    ".sheet-sub{font-size:9.5pt}\n.sheet-legal{font-size:8pt}",
     ".sheet-meta{margin-inline-start:auto;font-size:9pt;text-align:start;white-space:nowrap}",
     ".sheet-title{text-align:center;font-size:14pt;margin:4mm 0 2mm;text-decoration:underline;text-underline-offset:4px}",
     ".sheet-note{font-size:9pt;border:1px solid #000;padding:1.5mm 2.5mm;margin:0 0 3mm}",
@@ -535,6 +540,22 @@
       (html ? html.innerHTML : "") + "</body></html>");
     w.document.close();
     setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 400);
+  };
+
+  A["forms-for-emp"] = function (id, act, ev) {
+    var empId = empFromEvent(ev);
+    var e = empById(empId);
+    var groups = {};
+    FORMS.forEach(function (f) { (groups[f.group] = groups[f.group] || []).push(f); });
+    D.modal("<h2>نماذج — " + esc(e ? e.name : "الموظف") + "</h2>" +
+      Object.keys(groups).map(function (g) {
+        return '<div class="small muted" style="margin:10px 0 4px">' + esc(g) + "</div>" +
+          groups[g].map(function (f) {
+            return '<button class="btn small" style="margin:0 4px 4px 0" data-act="form-for" data-id="' +
+              esc(f.id) + "||" + esc(empId) + '">' + esc(f.title) + "</button>";
+          }).join("");
+      }).join("") +
+      '<div class="modal-foot"><button class="btn" data-act="close-modal">إغلاق</button></div>');
   };
 
   if (D.addNav) D.addNav("people", [["forms", "النماذج والطباعة"]]);

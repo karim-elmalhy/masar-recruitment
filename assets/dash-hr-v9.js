@@ -615,6 +615,7 @@
             '<button class="btn small" type="button" data-act="emp-goto" data-id="leave_requests" data-emp="' + esc(e.id) + '">الإجازات</button>' +
           "</div>" +
           '<div class="file-actions">' +
+            '<button class="btn small" data-act="forms-for-emp" data-emp="' + esc(e.id) + '">نموذج</button>' +
             '<button class="btn small" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
             (canDo("employees.archive")
               ? (e.status === "ended"
