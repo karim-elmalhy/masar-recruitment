@@ -154,3 +154,8 @@ label.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13
 /* شريط التبويبات بيفضل جوه الشاشة وبيتسحب أفقيًا بدل ما يطلع برة */
 .tab-strip { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
 .tab-strip .tab { flex: 0 0 auto; min-height: 40px; }
+
+/* زر زيادة في آخر صف بياخد العرض كله عشان الكتلة تفضل منتظمة على الموبايل */
+@media (max-width: 640px) {
+  .file-actions .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
