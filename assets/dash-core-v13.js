@@ -457,7 +457,8 @@
             "relations.write", "training.write", "assets.write", "onboarding.write"],
           payroll_officer: ["core.read", "employees.read", "payroll.write", "payroll.run", "payroll.bank", "letters.read"],
           recruiter: ["core.read", "recruitment.write", "employees.read"],
-          manager: [], employee: []
+          manager: ["core.read", "employees.read", "leaves.write", "attendance.write", "requests.write"],
+          employee: []
         }
       }
     };

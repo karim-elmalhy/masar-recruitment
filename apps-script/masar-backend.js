@@ -891,6 +891,19 @@ function orgTree_(body) {
   };
 }
 
+/* فريق المدير المباشر: نفسه + كل موظف managerId بتاعه = هو.
+   لو مفيش خط إدارة متسجل، الفريق = نفسه بس — مش بنخترع خط إدارة. */
+function teamIds_(employees, managerEmpId) {
+  var me = String(managerEmpId || '');
+  var ids = {};
+  if (!me) return ids;
+  ids[me] = 1;
+  (employees || []).forEach(function (e) {
+    if (String(e.managerId || '') === me) ids[String(e.id)] = 1;
+  });
+  return ids;
+}
+
 function hrData_(ctx) {
   var data = hrDataAll_();
   /* صلاحيات الجلسة — باسم مختلف عن جدول Permissions اللي بيرجع في نفس الرد */
@@ -906,6 +919,17 @@ function hrData_(ctx) {
     if (allow.indexOf(HRDATA_KEY_DOMAIN[k]) < 0) delete data[k];
   });
   data.trimmedForRole = ctx.role;
+  /* المدير المباشر بيشوف فريقه بس — نفس القاعدة على كل جدول بيخص الموظف */
+  if (ctx.role === 'manager') {
+    var ids = teamIds_(data.employees || [], ctx.user && ctx.user.employeeId);
+    var keep = function (x) { return ids[String(x.employeeId)]; };
+    data.employees = (data.employees || []).filter(function (e) { return ids[String(e.id)]; });
+    ['leaves', 'permissions', 'missions', 'requests', 'attendance', 'documents', 'custody',
+      'trainingEnrollments', 'reviews', 'objectives', 'onboardingTasks', 'leaveBalances'].forEach(function (k) {
+      if (data[k]) data[k] = data[k].filter(keep);
+    });
+    data.scope = { role: 'manager', employeeId: (ctx.user && ctx.user.employeeId) || '', teamSize: Object.keys(ids).length };
+  }
   return data;
 }
 
@@ -1072,7 +1096,10 @@ var ROLE_GROUPS = {
   payroll_officer: ['core.read', 'employees.read', 'payroll.write', 'payroll.run', 'payroll.bank',
     'letters.read'],
   recruiter: ['core.read', 'recruitment.write', 'employees.read'],
-  manager: [], employee: []
+  /* المدير المباشر: بيقرا اللوحة، وبيوافق على إجازات وأذونات وطلبات فريقه بس.
+     مفيش جزاءات ولا رواتب ولا إعدادات — دي قرارات مالك/HR. */
+  manager: ['core.read', 'employees.read', 'leaves.write', 'attendance.write', 'requests.write'],
+  employee: []
 };
 
 /* grants المستخدم: نص مفصول بفواصل أو JSON array */
@@ -1101,7 +1128,8 @@ var ROLE_DATA = {
     'documents', 'requests', 'jobs', 'candidates', 'logs', 'relations', 'training', 'assets', 'onboarding'],
   payroll_officer: ['employees', 'departments', 'attendance', 'payroll', 'loans', 'letters', 'letterTemplates'],
   recruiter: ['jobs', 'candidates', 'logs', 'departments'],
-  manager: [],
+  manager: ['employees', 'departments', 'leaves', 'permissions', 'missions', 'requests',
+    'attendance', 'leaveTypes', 'leaveBalances', 'approvalSteps', 'shifts', 'holidays', 'settings'],
   employee: []
 };
 

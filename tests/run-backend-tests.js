@@ -77,7 +77,7 @@ function load(env) {
     ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
     ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
-    ' classifyAttendanceRows_: classifyAttendanceRows_ };';
+    ' classifyAttendanceRows_: classifyAttendanceRows_, teamIds_: teamIds_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -180,6 +180,26 @@ function load(env) {
   var r2 = T.penaltyDeductionFor_(applied, 'e1', '2026-12');
   ok('الجزاء المخصوم قبل كده مايتخصمش تاني', r2.total === 250, 'total=' + r2.total);
   ok('مفيش جزاءات = صفر', T.penaltyDeductionFor_([], 'e1', '2026-12').total === 0);
+})();
+
+/* ---- نطاق فريق المدير المباشر ---- */
+(function testTeamScope() {
+  console.log('\n[scope] فريق المدير المباشر');
+  var env = makeEnv();
+  var T = load(env);
+  var emps = [
+    { id: 'm1', name: 'مدير', managerId: '' },
+    { id: 'e1', name: 'أ', managerId: 'm1' },
+    { id: 'e2', name: 'ب', managerId: 'm1' },
+    { id: 'e3', name: 'ج', managerId: 'm2' }
+  ];
+  var ids = T.teamIds_(emps, 'm1');
+  ok('المدير نفسه داخل النطاق', !!ids.m1);
+  ok('مرؤوسيه الاتنين داخلين', !!ids.e1 && !!ids.e2);
+  ok('موظف مدير تاني برّه النطاق', !ids.e3);
+  ok('العدد 3 (المدير + مرؤوسين)', Object.keys(ids).length === 3, JSON.stringify(Object.keys(ids)));
+  ok('من غير ربط بموظف مفيش نطاق', Object.keys(T.teamIds_(emps, '')).length === 0);
+  ok('مدير من غير مرؤوسين بيشوف نفسه بس', Object.keys(T.teamIds_(emps, 'm2')).length === 2);
 })();
 
 /* ---- استيراد الحضور بالجملة: التحقق والتكرار على السيرفر ---- */

@@ -138,3 +138,10 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   }
   .mobile-card .approval-actions { width: 100%; }
 }
+
+/* أكشنز الكارت على الموبايل: اتنين في الصف بالكتير، عشان أي شاشة فيها أزرار
+   كتير (زي حالات الحضور) تتقسم صفوف بدل ما تتزنق في صف واحد */
+@media (max-width: 600px) {
+  .approval-actions { display: flex; flex-wrap: wrap; }
+  .approval-actions .btn { flex: 1 1 calc(50% - 4px); min-width: calc(50% - 4px); }
+}
