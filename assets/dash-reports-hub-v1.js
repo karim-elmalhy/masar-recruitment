@@ -92,8 +92,8 @@
 
     var cards = '<div class="mobile-cards">' + rows.map(function (r) {
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(r[1]) + '</div><span class="spacer"></span>' +
-        '<span class="badge">' + esc(r[0]) + "</span></div>" +
-        '<div class="mc-meta"><span style="font-weight:700">' + esc(r[2]) + "</span></div></div>";
+        '<span class="mc-value">' + esc(r[2]) + "</span></div>" +
+        '<div class="mc-meta muted">' + esc(r[0]) + "</div></div>";
     }).join("") + "</div>";
 
     var links = [

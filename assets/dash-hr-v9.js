@@ -304,7 +304,7 @@
                          : "مفيش نتائج مطابقة — جرّب كلمة تانية أو امسح الفلاتر") +
           "</span>" +
           '<span class="spacer"></span>' +
-          '<button class="btn small" data-act="export-employees" type="button">تصدير Excel</button>' +
+          '<button class="btn small" data-act="export-menu" type="button">تصدير</button>' +
           '<button class="btn small" data-act="import-employees" type="button">استيراد CSV</button>' +
           '<button class="btn small primary" data-act="new-employee" type="button">موظف جديد</button></div>' +
         '<div class="toolbar">' +
@@ -603,7 +603,7 @@
       crumb: (e.code || "") + (e.jobTitle ? " · " + e.jobTitle : ""),
       html: '<div class="file-head">' +
           '<button class="btn small" type="button" data-act="go" data-id="employees">رجوع</button>' +
-          '<div class="avatar" aria-hidden="true">' + esc((e.name || "؟").trim().charAt(0)) + "</div>" +
+          '<div class="avatar" aria-hidden="true">' + esc(D.initials(e.name) || "م") + "</div>" +
           '<span class="badge ' + (e.status === "active" ? "ok" : "warn") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span>" +
           '<div class="file-actions">' +
             '<button class="btn small primary" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +

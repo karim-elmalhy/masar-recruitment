@@ -91,9 +91,7 @@
     var head = '<div class="card"><div class="card-head"><h2>' + esc(monthLabel(m)) + '</h2><span class="spacer"></span>' +
       '<input class="input" id="payMonth" type="month" value="' + esc(m) + '" style="max-width:170px" aria-label="شهر الرواتب">' +
       (D.canDo && !D.canDo("payroll.run") ? "" : '<button class="btn small primary" data-act="pay-run">تشغيل رواتب الشهر</button>') +
-      (D.canDo && !D.canDo("payroll.approve") ? "" : '<button class="btn small" data-act="pay-approve"' + (rows.length ? "" : " disabled") + '>اعتماد</button>') +
-      '<button class="btn small" data-act="pay-paid"' + (rows.length ? "" : " disabled") + '>تم الصرف</button>' +
-      '<button class="btn small" data-act="pay-bank"' + (rows.length ? "" : " disabled") + '>ملف البنك</button></div>' +
+      '<button class="btn small" data-act="pay-more">المزيد</button></div>' +
       '<div class="result-line" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">' +
         '<span class="badge">' + D.pl(rows.length, "سطر") + "</span>" +
         '<span class="badge ' + (status === "paid" ? "ok" : status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[status]) + "</span>" +
@@ -234,6 +232,17 @@
 
   /* ---------- إجراءات الشهر ---------- */
   A["pay-tab"] = function (id) { S.payTab = id; D.render(); };
+
+  /* إجراءات المسير الثانوية في نافذة واحدة بدل صف أزرار طويل */
+  A["pay-more"] = function () {
+    D.modal("<h2>إجراءات مسير الشهر</h2>" +
+      '<div class="stack" style="gap:8px">' +
+        (D.canDo && !D.canDo("payroll.approve") ? "" : '<button class="btn" data-act="pay-approve">اعتماد المسير</button>') +
+        '<button class="btn" data-act="pay-paid">تم الصرف</button>' +
+        '<button class="btn" data-act="pay-bank">ملف البنك</button>' +
+        '<button class="btn" data-act="close-modal">إغلاق</button>' +
+      "</div>");
+  };
 
   /* «السلف» في القائمة كان بيقع على نظرة عامة لأن مفيش VIEWS.loans.
      بقى يفتح شاشة الرواتب على تاب السلف مباشرةً — نفس الشاشة، نفس الأكشنز. */

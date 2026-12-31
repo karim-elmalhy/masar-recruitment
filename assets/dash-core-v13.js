@@ -1343,17 +1343,25 @@
     render();
   }
 
+  /* الحروف الأولى من أول كلمتين — للصور الرمزية، ومفيش علامة تعجب ولا شرطة */
+  function initials(name) {
+    var words = String(name || "").replace(/\s+/g, " ").trim().split(" ").filter(function (w) { return w.length; });
+    if (!words.length) return "";
+    var out = words.slice(0, 2).map(function (w) { return Array.from(w)[0] || ""; }).join("");
+    return out || "";
+  }
+
   /* اسم اللي داخل اللوحة ودوره — من الجلسة مش من نص ثابت */
   function identity() {
     var name = (S.user && S.user.name) ? S.user.name : "المالك";
     var role = ROLE_LABEL[S.role] || "مدير الموارد البشرية";
-    return { name: name, role: role, initial: String(name).trim().charAt(0) || "م" };
+    return { name: name, role: role, initial: initials(name) };
   }
   function applyIdentity() {
     var idn = identity();
     if ($("userName")) $("userName").textContent = idn.name;
     if ($("userRole")) $("userRole").textContent = idn.role;
-    if ($("userAv")) $("userAv").textContent = idn.initial;
+    if ($("userAv")) $("userAv").textContent = idn.initial || "م";
   }
 
   /* ---------- على الموبايل: أي جدول بيتحوّل كروت تلقائيًا ----------
@@ -1461,9 +1469,9 @@
     var gname = "";
     for (var gi = 0; gi < NAV.length; gi++) if (NAV[gi] && NAV[gi].id === gid) gname = NAV[gi].name || "";
     if (crumbCur) {
-      crumbCur.innerHTML = (gname ? '<span class="sep">/</span> ' : "") + esc(out.title);
+      crumbCur.textContent = "";
       var cr = document.getElementById("crumbs");
-      if (cr && gname) cr.innerHTML = '<span>' + esc(gname) + '</span><span class="cur" id="crumbCur">' + esc(out.title) + "</span>";
+      if (cr && gname) cr.innerHTML = '<span>' + esc(gname) + "</span>";
     }
     var nd = document.getElementById("notifDot");
     if (nd) nd.hidden = !((S.hr && (S.hr.leaves || []).filter(function (l) { return l.status === "pending"; }).length) || 0);
@@ -1663,7 +1671,7 @@
     var mark = document.querySelector(".side-mark");
     if (mark) {
       if (logo) { mark.innerHTML = '<img src="' + logo.replace(/"/g, "&quot;") + '" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:10px">'; mark.classList.add("has-logo"); }
-      else { mark.textContent = String(brandName).trim().charAt(0) || "م"; mark.classList.add("no-arc"); }
+      else { mark.textContent = initials(brandName) || "م"; mark.classList.add("no-arc"); }
     }
     document.title = "لوحة التحكم — " + name;
     $("sideName").textContent = short;
@@ -1835,7 +1843,7 @@
   window.D = {
     cfg: cfg, DEMO: DEMO, S: S, STAGES: STAGES, STAGE_LABEL: STAGE_LABEL, REASONS: REASONS,
     SCORE_FIELDS: SCORE_FIELDS, VIEWS: VIEWS, NAV: NAV,
-    esc: esc, num: num, pl: pl, money: money, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
+    esc: esc, initials: initials, num: num, pl: pl, money: money, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
     daysBetween: daysBetween, waNumber: waNumber, stageLabel: stageLabel, bucketOf: bucketOf,
     parseNotes: parseNotes, noteLine: noteLine, hasOffer: hasOffer, jobById: jobById, candById: candById,
     compat: compat, scoreOf: scoreOf, avgScore: avgScore, filled: filled,

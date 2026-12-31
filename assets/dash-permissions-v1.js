@@ -124,7 +124,7 @@
       html: '<div class="page-head"><div>' +
         '<p class="small muted">الأدوار والمجموعات بتتفرض في الباك-إند، والشاشة دي بتعرضها زي ما هي جاية منه — مش نسخة مكتوبة هنا. كل تعديل بيسجّل في سجل التغييرات.</p></div>' +
         '<div class="file-actions"><button class="btn small" data-act="perm-audit">سجل التغييرات</button></div></div>' +
-        '<p class="approval-count">' + D.pl(roleKeys.length, "دور") + " · " + D.pl(APPROVALS.length, "نوع موافقة") + "</p>" +
+        '<p class="approval-count">' + roleKeys.length + " أدوار · " + D.pl(APPROVALS.length, "نوع موافقة") + "</p>" +
         mineCard +
         '<h3 style="margin:16px 0 8px">مين بيوافق على إيه</h3>' +
         apprTable +
