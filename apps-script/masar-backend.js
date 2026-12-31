@@ -83,7 +83,7 @@ var SHEETS = {
     'gross','insuranceBase','employeeInsurance','employerInsurance','taxBase','martyrsFund',
     'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt','costToCompany','itemsJson',
     /* خصم التأخير كان بيتحسب في الصافي ومش بيتخزن — يعني القسيمة بتقل من غير سطر يفسرها */
-    'lateMinutes','lateDeduction','lateBracket'],
+    'lateMinutes','lateDeduction','lateBracket','partial','workedDays'],
   Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments',
     'remaining','startMonth','status','note','createdAt','updatedAt'],
   Reviews: ['id','employeeId','employeeName','cycleId','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
@@ -1642,9 +1642,13 @@ function settlementFor_(employeeId, endDate) {
   var workDaysPerMonth = payrollNum_('payroll.workDaysPerMonth', 26) || 26;
   var partial = end < monthEnd;
   var workedDays = partial ? workingDays_(month + '-01', end).days : workDaysPerMonth;
-  var partialSalary = partial ? r2(monthly * workedDays / workDaysPerMonth) : 0;
+  /* مرتب الشهر الأخير بيتصرف من مسير الشهر نفسه (سطر بالتناسب)، مش من التسوية —
+     عشان ما يتدفعش مرتين. التسوية بتقول الشهر اللي بيتصرف فيه. */
+  var payrollHasLine = readAll_('Payroll').some(function (r) {
+    return String(r.employeeId) === String(employeeId) && String(r.month) === month;
+  });
 
-  var total = r2(gratuity + leavePayout + partialSalary - loanOutstanding);
+  var total = r2(gratuity + leavePayout - loanOutstanding);
   return {
     ok: true, employeeId: emp.id, employeeName: emp.name, employeeCode: emp.code || '',
     hireDate: hire, endDate: end,
@@ -1653,10 +1657,15 @@ function settlementFor_(employeeId, endDate) {
     gratuityMonths: gratuityMonths, gratuity: gratuity,
     leaveDays: leaveDays, leavePayout: leavePayout,
     partialMonth: partial ? month : '', workedDays: partial ? workedDays : 0,
-    workDaysPerMonth: workDaysPerMonth, partialSalary: partialSalary,
+    workDaysPerMonth: workDaysPerMonth,
+    payrollMonth: month, payrollHasLine: payrollHasLine,
     loanOutstanding: loanOutstanding, loanIds: loanIds,
     total: total,
-    note: partial ? 'مرتب الشهر الأخير محسوب على ' + workedDays + ' يوم عمل من ' + workDaysPerMonth : 'الشهر الأخير كامل — مفيش مرتب جزئي'
+    rule: 'مكافأة نهاية الخدمة: ' + (first5 === 1 ? 'شهر' : first5 + ' شهر') + ' عن كل سنة من أول 5 سنين' +
+      ' + ' + (after5 === 1.5 ? 'شهر ونص' : after5 + ' شهر') + ' عن كل سنة بعدها. القاعدة دي من إعدادات الشركة — راجعها مع محاسب',
+    note: (partial
+      ? 'مرتب الشهر الأخير (' + workedDays + ' يوم عمل من ' + workDaysPerMonth + ') بيتصرف من مسير ' + month + '، مش من التسوية — عشان ما يتدفعش مرتين'
+      : 'الشهر الأخير كامل — مفيش مرتب جزئي')
   };
 }
 
@@ -3626,6 +3635,10 @@ function deleteLateBracket_(id) {
 function computePayrollLine_(input) {
   var line = merge_({}, input);
   var items = line.employeeId ? salaryItemsFor_(line.employeeId) : [];
+  /* شهر الخروج: الأساسي والبدلات بالتناسب مع أيام العمل الفعلية */
+  var empRec = line.employeeId ? readAll_('Employees').filter(function (x) { return String(x.id) === String(line.employeeId); })[0] : null;
+  var endMonth = empRec && empRec.endDate ? String(empRec.endDate).slice(0, 7) : '';
+  var isPartial = !!(endMonth && String(line.month) === endMonth);
   /* البنود بتحكم المرتب بس لو فيها بند أساسي — غير كده بنرجع للأساسي
      والبدلات اللي على ملف الموظف بدل ما ندفع صفر */
   var hasBasicItem = items.some(function (it) { return String(it.kind) === 'basic'; });
@@ -3633,6 +3646,13 @@ function computePayrollLine_(input) {
   var itemTotals = useItems ? salaryTotalsFromItems_(items) : null;
   var basic = useItems ? itemTotals.basic : numOr0_(line.basic);
   var allowances = useItems ? itemTotals.allowances : numOr0_(line.allowances);
+  var prorataWorkedDays = 0, prorataFullDays = payrollNum_('payroll.workDaysPerMonth', 26) || 26;
+  if (isPartial) {
+    prorataWorkedDays = workingDays_(String(line.month) + '-01', String(empRec.endDate).slice(0, 10)).days;
+    var factor = Math.max(0, Math.min(1, prorataWorkedDays / prorataFullDays));
+    basic = Math.round(basic * factor * 100) / 100;
+    allowances = Math.round(allowances * factor * 100) / 100;
+  }
   var overtime = numOr0_(line.overtime);
   var bonus = numOr0_(line.bonus);
   var ins;
@@ -3680,6 +3700,7 @@ function computePayrollLine_(input) {
     loanDeduction: loanDeduction, loanIds: loan.loanIds.join(','),
     absenceDeduction: absenceDeduction,
     lateMinutes: lateMinutes, lateDeduction: lateDeduction, lateBracket: lateCalc.bracketId || '',
+    partial: isPartial ? '1' : '0', workedDays: isPartial ? prorataWorkedDays : workDays,
     absentDays: att.absentDays, unpaidLeaveDays: att.unpaidDays,
     net: net,
     costToCompany: costToCompany,
@@ -3734,7 +3755,12 @@ function penaltyDeductionFor_(penalties, employeeId, month) {
 
 function runPayroll_(month) {
   if (!/^\d{4}-\d{2}$/.test(String(month))) throw new Error('الشهر مطلوب بصيغة YYYY-MM');
-  var emps = readAll_('Employees').filter(function (e) { return String(e.status) === 'active'; });
+  /* الموظف اللي آخر يوم عمله في الشهر ده ليه سطر في مسير الشهر ده —
+     عشان ما يتدفعش مرتين (تسوية + مسير) ولا يضيع (مفيش حد بيدفعه) */
+  var emps = readAll_('Employees').filter(function (e) {
+    if (String(e.status) === 'active') return true;
+    return String(e.endDate || '').slice(0, 7) === String(month);
+  });
   if (!emps.length) throw new Error('مفيش موظفين نشطين');
   var penaltiesAll = readAll_('Penalties');
   var runId = 'run_' + month + '_' + Date.now().toString(36);

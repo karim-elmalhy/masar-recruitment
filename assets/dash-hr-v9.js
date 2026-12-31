@@ -866,10 +866,11 @@
         '<div class="table-wrap"><table class="data"><tbody>' +
           row("مكافأة نهاية الخدمة", r.gratuity, D.pl(r.fullYears, "سنة") + " خدمة × " + r.gratuityMonths + " شهر") +
           row("بدل الإجازات المتبقية", r.leavePayout, D.pl(r.leaveDays, "يوم") + " × " + D.money(r.dailyWage)) +
-          (r.partialSalary ? row("مرتب الشهر الأخير بالتناسب", r.partialSalary, D.pl(r.workedDays, "يوم عمل") + " من " + D.pl(r.workDaysPerMonth, "يوم")) : "") +
           (r.loanOutstanding ? row("السلف المتبقية (خصم)", -r.loanOutstanding, "") : "") +
           '<tr><td><b>الإجمالي المستحق</b></td><td class="money"><b>' + esc(D.money(r.total)) + "</b></td></tr>" +
         "</tbody></table></div>" +
+        /* القاعدة على الشاشة: رقم من غير مصدر بيبقى مشكلة */
+        '<div class="notice" style="margin-top:10px"><b>قاعدة الشركة</b> — ' + esc(r.rule || "") + "</div>" +
         '<p class="small muted" style="margin-top:8px">' + esc(r.note || "") + "</p></div>";
       S.lastSettle = r;
     }).catch(function (err) {
@@ -886,7 +887,6 @@
       ["مكافأة نهاية الخدمة", r.gratuity],
       ["بدل الإجازات المتبقية", r.leavePayout]
     ];
-    if (r.partialSalary) rows.push(["مرتب الشهر الأخير بالتناسب", r.partialSalary]);
     if (r.loanOutstanding) rows.push(["السلف المتبقية", -r.loanOutstanding]);
     w.document.open();
     w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تسوية نهاية الخدمة</title>' +
@@ -894,6 +894,7 @@
       "<h2>تسوية نهاية الخدمة</h2><p>" + esc(r.employeeName) + " — " + esc(r.employeeCode) + " · من " + esc(r.hireDate) + " إلى " + esc(r.endDate) + "</p>" +
       "<table><tbody>" + rows.map(function (x) { return "<tr><td>" + esc(x[0]) + "</td><td>" + esc(D.money(x[1])) + "</td></tr>"; }).join("") +
       "<tr><td><b>الإجمالي المستحق</b></td><td><b>" + esc(D.money(r.total)) + "</b></td></tr></tbody></table>" +
+      "<p style='font-size:12px'>" + esc(r.rule || "") + "</p>" +
       "<p style='font-size:12px;color:#666'>" + esc(r.note || "") + "</p></body></html>");
     w.document.close();
     w.focus();
