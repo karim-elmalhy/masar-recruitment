@@ -15,7 +15,7 @@
     var v = (S.hr || {})[k];
     return Object.prototype.toString.call(v) === "[object Array]" ? v : [];
   }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
   function addDays(iso, n) {
     var d = new Date(iso + "T00:00:00");
     d.setDate(d.getDate() + n);

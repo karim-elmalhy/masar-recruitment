@@ -16,7 +16,7 @@
   function empById(id) {
     return arr("employees").filter(function (e) { return String(e.id) === String(id); })[0] || null;
   }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
   /* الموظف المختار من الزرار اللي اتضغط في ملف الموظف (delegated event) */
   function empFromEvent(ev) {
     try {

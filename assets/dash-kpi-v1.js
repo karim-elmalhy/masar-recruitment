@@ -19,7 +19,7 @@
   }
   function money(v) { return (num(v) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " ج.م"; }
   function pct(a, b) { return b ? Math.round((a / b) * 100) + "%" : "—"; }
-  function thisMonth() { return new Date().toISOString().slice(0, 7); }
+  function thisMonth() { return (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7)); }
 
   /* ---------- الحسابات ---------- */
   function costPerHire() {

@@ -14,7 +14,7 @@
 
   function hr() { return S.hr || {}; }
   function arr(k) { var v = hr()[k]; return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
   function month() { return String(S.payMonth || today().slice(0, 7)); }
   /* الكارت لازم يعرض قيمة دايماً — الصفر بيتكتب «0 ج.م» مش خلية فاضية */
   function m0(v) { return money(v) || "0 ج.م"; }

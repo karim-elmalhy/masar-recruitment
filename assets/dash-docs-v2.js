@@ -14,7 +14,7 @@
   function letters() { return arr("letters").slice().sort(function (a, b) { return String(b.serial).localeCompare(String(a.serial)); }); }
   function emps() { return arr("employees").filter(function (e) { return String(e.status) !== "ended"; }); }
   function empById(id) { return arr("employees").filter(function (e) { return String(e.id) === String(id); })[0] || null; }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
   function brand() {
     return (window.MASAR_CONFIG && MASAR_CONFIG.companyName) ? String(MASAR_CONFIG.companyName).split(/\s*[–-]\s*/)[0] : "مسار";
   }

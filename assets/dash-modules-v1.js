@@ -17,7 +17,7 @@
 
   function hr() { return S.hr || {}; }
   function arr(k) { var v = hr()[k]; return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
-  function curMonth() { return String(S.payMonth || new Date().toISOString().slice(0, 7)); }
+  function curMonth() { return String(S.payMonth || (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7))); }
   function monthLabel(m) {
     var s = String(m || "");
     if (s.length < 7) return s;

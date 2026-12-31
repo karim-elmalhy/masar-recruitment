@@ -20,7 +20,7 @@
     var hit = rows.filter(function (r) { return String(r.key) === key; })[0];
     return hit && hit.value !== undefined && hit.value !== null ? String(hit.value) : "";
   }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
   function money(v) { return (num(v) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " ج.م"; }
 
   /* ---------- القوالب ----------

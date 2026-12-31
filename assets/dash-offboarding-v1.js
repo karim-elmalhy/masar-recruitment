@@ -122,11 +122,9 @@
     if (!e) return;
     var r = clearanceFor(e);
     if (!r.ready) { D.toast("فيه موانع لسه — اقفلها الأول", true); return; }
-    if (!window.confirm("إنهاء خدمة " + (e.name || "الموظف") + " وأرشفة ملفه؟")) return;
-    D.api({ action: "archiveEmployee", pin: S.pin, id: id })
-      .then(function () { D.closeModal(); return D.loadHr(); })
-      .then(function () { D.toast("اتأرشف ملف " + (e.name || "الموظف")); D.render(); })
-      .catch(function (err) { D.toast(err.message || "ماحصلش إنهاء الخدمة", true); });
+    /* نفس نافذة إنهاء الخدمة اللي في ملف الموظف — تاريخ آخر يوم عمل مطلوب */
+    if (window.DashActions && window.DashActions["emp-exit"]) { window.DashActions["emp-exit"](id); return; }
+    D.toast("شاشة إنهاء الخدمة مش محمّلة", true);
   };
 
   A["offboard-restore"] = function (id) {

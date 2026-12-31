@@ -38,7 +38,7 @@
   function emps() { return arr("employees"); }
   function empById(id) { return emps().filter(function (e) { return String(e.id) === String(id); })[0] || null; }
   function reviewsOf(cycleId) { return allReviews().filter(function (r) { return String(r.cycleId) === String(cycleId); }); }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
 
   function progressOf(cycleId) {
     var rows = reviewsOf(cycleId);

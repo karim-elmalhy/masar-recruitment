@@ -18,7 +18,7 @@
     return Object.prototype.toString.call(v) === "[object Array]" ? v : [];
   }
   function active() { return arr("employees").filter(function (e) { return String(e.status) !== "ended"; }); }
-  function monthNow() { return new Date().toISOString().slice(0, 7); }
+  function monthNow() { return (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7)); }
 
   function metrics() {
     var emps = active();

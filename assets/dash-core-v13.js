@@ -67,7 +67,8 @@
     if (v === "" || v === null || v === undefined) return "";
     var n = num(v);
     if (!n) return "";
-    return new Intl.NumberFormat("en-US").format(n) + " ج.م";
+    /* خانتين عشريتين دايماً: 65,897.1 و65,897.10 مش نفس الرقم في عين المحاسب */
+    return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " ج.م";
   }
   var dFmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", year: "numeric" });
   /* ساعة 24: ar-EG افتراضيًا 12 ساعة («06:58 م») — والقاعدة عندنا 24 */
@@ -1052,7 +1053,7 @@
             demoHrSave(hw); resolve({ ok: true, moved: movedA }); return;
           }
           case "runMonthlyAccrual": {
-            var accMonth = String(p.month || new Date().toISOString().slice(0, 7));
+            var accMonth = String(p.month || (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7)));
             var accMade = 0;
             (hw.leaveTypes || []).filter(function (ty) { return String(ty.accrual) === "monthly"; }).forEach(function (ty) {
               var amt = Math.round((Number(ty.daysPerYear) || 0) / 12 * 100) / 100;
@@ -1790,6 +1791,15 @@
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
 
+  /* تاريخ النهاردة بشهر النهاردة بتوقيت القاهرة — مش UTC.
+     من غير كده بين 12 و2 بالليل التاريخ بيرجع يوم ورا ومسير الشهر يختلف عن التقارير. */
+  function todayISO() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    } catch (e) { return new Date().toISOString().slice(0, 10); }
+  }
+  function thisMonthISO() { return todayISO().slice(0, 7); }
+
   function loadHr() {
     return api({ action: "hrData", pin: S.pin }).then(function (res) {
       /* بناخد كل المصفوفات اللي الباك-إند بيرجعها، مش قائمة ثابتة،
@@ -2184,6 +2194,7 @@
     compat: compat, scoreOf: scoreOf, avgScore: avgScore, filled: filled,
     api: api, adminData: adminData, saveCandidate: saveCandidate, reload: reload,
     loadHr: loadHr, hr: function () { return S.hr; },
+    todayISO: todayISO, thisMonthISO: thisMonthISO,
     render: render, setView: setView, renderNav: renderNav, toast: toast,
     modal: modal, closeModal: closeModal, logout: logout, login: login, addNav: addNav
   };

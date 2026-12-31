@@ -49,7 +49,7 @@
   }
   function empById(id) { return arr("employees").filter(function (e) { return String(e.id) === String(id); })[0] || null; }
   function activeEmployees() { return arr("employees").filter(function (e) { return String(e.status) !== "ended"; }); }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
   function balYear() { return String(S.balYear || today().slice(0, 4)); }
 
   /* أيام العمل: نفس قاعدة الباك-إند (راحة أسبوعية + عطلات رسمية) */

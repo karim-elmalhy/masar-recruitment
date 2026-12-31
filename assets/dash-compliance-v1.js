@@ -137,7 +137,7 @@
           var left = (num(b.entitled) || 0) - (num(b.used) || 0);
           if (left < 0) hits.push({ employee: b.employeeName || "", detail: "الرصيد " + D.pl(left, "يوم") });
         });
-        var month = new Date().toISOString().slice(0, 7);
+        var month = (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7));
         var recs = {};
         arr("attendance").forEach(function (r) {
           if (String(r.date || "").slice(0, 7) !== month) return;

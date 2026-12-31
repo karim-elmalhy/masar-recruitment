@@ -15,7 +15,7 @@
   var LEAVE_TYPE = { annual: "سنوية", sick: "مرضية", unpaid: "بدون راتب", casual: "عارضة", maternity: "وضع" };
   var EMP_STATUS = { active: "على رأس العمل", on_leave: "في إجازة", ended: "انتهى" };
 
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
   /* الموظف ممكن يتجاب بالـid أو بالكود أو بالرقم القومي — كلهم كنص بعد trim،
      لأن الشيت مش مضمون إن فيه عمود id */
   function empById(id) {
@@ -2296,7 +2296,10 @@
   /* أرشفة ناعمة: السطر بيفضل في الشيت، والحالة بتبقى ended، والرجوع ممكن */
   A["delete-employee"] = function (id) {
     var e = empById(id);
-    if (!e || !window.confirm("تأرشف ملف «" + e.name + "»؟ البيانات هتفضل في الشيت وتقدر ترجّعه في أي وقت.")) return;
+    if (!e) return;
+    /* الأرشفة من الملف بقت بتاخد آخر يوم عمل زي شاشة الإنهاء */
+    A["emp-exit"](id);
+    return;
     D.api({ action: "archiveEmployee", pin: S.pin, id: e.id }).then(function (res) {
       D.toast("اتأرشف الملف — تقدر ترجّعه من فلتر «منتهي»");
       /* نحدّث السجل المحفوظ فورًا عشان الكارت المفتوح مايفضلش بحالة قديمة */
@@ -2308,6 +2311,34 @@
       D.render();
       return D.loadHr().then(function () { D.render(); });
     }).catch(function (err) { D.toast(err.message || "تعذّرت الأرشفة", true); });
+  };
+
+  /* إنهاء الخدمة بياخد آخر يوم عمل — من غيره المسير مش هيعرف يعمل سطر
+     بالتناسب، والتسوية هتاخد تاريخ غلط. بيستخدم saveEmployee + archiveEmployee
+     الموجودين، مفيش إجراء جديد. */
+  A["emp-exit"] = function (id) {
+    var e = empById(id);
+    if (!e) return;
+    D.modal("<h2>إنهاء خدمة — " + esc(e.name || "") + "</h2>" +
+      '<div class="field"><label for="exEnd">آخر يوم عمل</label><input class="input ltr" id="exEnd" type="date" value="' + esc(today()) + '"></div>' +
+      '<p class="small muted" style="margin-top:8px">بعد الحفظ: الملف بيتأرشف (بيفضل في الشيت)، الشهر ده بيتعمل له سطر مسير بالتناسب، والتسوية بتتحسب من ملفه.</p>' +
+      '<div class="stack" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="emp-exit-run" data-id="' + esc(e.id) + '">إنهاء الخدمة</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+
+  A["emp-exit-run"] = function (id) {
+    var e = empById(id);
+    if (!e) return;
+    var el = document.getElementById("exEnd");
+    var end = el ? String(el.value || "").trim() : "";
+    if (!end) { D.toast("اكتب آخر يوم عمل", true); return; }
+    if (e.hireDate && end < String(e.hireDate).slice(0, 10)) { D.toast("آخر يوم عمل قبل تاريخ التعيين", true); return; }
+    /* saveEmployee بيتحقق من الاسم والكود، فلازم يتبعتوا مع التعديل */
+    D.api({ action: "saveEmployee", pin: S.pin, employee: { id: e.id, name: e.name, code: e.code, endDate: end } })
+      .then(function () { return D.api({ action: "archiveEmployee", pin: S.pin, id: e.id }); })
+      .then(function () { D.closeModal(); return D.loadHr(); })
+      .then(function () { D.toast("اتنهت خدمة " + (e.name || "الموظف") + " — آخر يوم عمل " + D.fmtDate(end)); D.render(); })
+      .catch(function (err) { D.toast((err && err.message) || "ماحصلش إنهاء الخدمة", true); });
   };
 
   A["restore-employee"] = function (id) {

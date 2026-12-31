@@ -32,7 +32,7 @@
     if (isNaN(n)) return "—";
     return n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج.م";
   }
-  function today() { return new Date().toISOString().slice(0, 10); }
+  function today() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
   /* اليوم اللي بعد تاريخ معيّن، بالتوقيت المحلي (toISOString كان بيرجّع اليوم اللي قبله في القاهرة) */
   function nextDay(iso) {
     if (!iso) return "";
