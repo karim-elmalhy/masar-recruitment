@@ -128,3 +128,13 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
 
 /* جدول الديسكتوب بيتخفي على الموبايل لما نفس القائمة بتتعرض ككروت */
 @media (max-width: 600px) { .desk-only { display: none !important; } }
+
+/* كروت الموبايل: أي نص طويل يلتف بدل ما يوسّع الكارت ويطلّع سكرول أفقي */
+@media (max-width: 600px) {
+  .mobile-cards, .mobile-card, .mobile-card * { min-width: 0; }
+  .mobile-card .mc-top, .mobile-card .mc-meta { flex-wrap: wrap; }
+  .mobile-card .mc-name, .mobile-card .mc-meta span, .mobile-card .cell-sub {
+    overflow-wrap: anywhere; word-break: break-word; white-space: normal;
+  }
+  .mobile-card .approval-actions { width: 100%; }
+}
