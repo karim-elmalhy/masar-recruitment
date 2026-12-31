@@ -152,7 +152,29 @@
       return people.some(function (x) { return String(x.managerId) === String(e.id); });
     });
 
-    var cards = list.map(function (d) {
+    /* أقسام تحت الإدارات: parentId على نفس جدول Departments */
+    function sectionsOf(id) { return list.filter(function (d) { return String(d.parentId) === String(id); }); }
+    function unitCard(d, isSection) {
+      var team = byDept[String(d.id)] || byDept[String(d.name)] || [];
+      var mgr = empById(d.managerId);
+      var subs = isSection ? [] : sectionsOf(d.id);
+      return '<div class="card"' + (isSection ? ' style="margin-top:10px;border-inline-start:3px solid var(--line)"' : "") +
+        '><div class="card-head"><h2>' + esc(d.name) + '</h2>' +
+          '<span class="badge">' + team.length + " موظف</span>" +
+          '<span class="spacer"></span>' +
+          '<button class="btn small" data-act="dept-edit" data-id="' + esc(d.id) + '">تعديل</button></div>' +
+        '<p class="small muted">المدير: ' + esc(mgr ? mgr.name : "غير محدد") + (subs.length ? " · " + subs.length + " قسم" : "") + "</p>" +
+        (subs.length ? subs.map(function (sd) { return unitCard(sd, true); }).join("") : "") +
+        (team.length
+          ? '<ul style="line-height:2;margin-top:8px">' + team.map(function (e) {
+              return "<li>" + esc(e.name) + ' <span class="small muted">— ' + esc(e.jobTitle || "") + "</span></li>";
+            }).join("") + "</ul>"
+          : '<p class="small muted">مفيش موظفين مربطين بالوحدة دي لسه.</p>') +
+        "</div>";
+    }
+    var cards = list.filter(function (d) { return !d.parentId; }).map(function (d) { return unitCard(d, false); }).join("");
+
+    var legacyCards = list.map(function (d) {
       var team = byDept[String(d.id)] || byDept[String(d.name)] || [];
       var mgr = empById(d.managerId);
       return '<div class="card"><div class="card-head"><h2>' + esc(d.name) + '</h2>' +
@@ -186,14 +208,23 @@
             '<div class="field"><label for="deptMgr">المدير</label><select class="input" id="deptMgr"><option value="">بدون</option>' +
               employees().map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name) + "</option>"; }).join("") +
             "</select></div>" +
+            '<div class="field"><label for="deptParent">تابع لإدارة (اختياري)</label><select class="input" id="deptParent"><option value="">إدارة رئيسية</option>' +
+              list.filter(function (d) { return !d.parentId; }).map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.name) + "</option>"; }).join("") +
+            "</select></div>" +
             '<button class="btn primary" data-act="dept-save" type="button">حفظ</button>' +
           "</div></div>" +
         '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px">' +
           (cards || '<div class="empty"><strong>مفيش إدارات لسه</strong>أضف أول إدارة من الفورم فوق.</div>') +
         "</div>" + mgrCards +
         (noDept.length ? '<div class="card" style="margin-top:16px"><div class="card-head"><h2>موظفين بدون إدارة</h2>' +
-          '<span class="badge warn">' + noDept.length + "</span></div><p>" +
-          noDept.map(function (e) { return esc(e.name); }).join("، ") + "</p></div>" : "")
+          '<span class="badge warn">' + noDept.length + '</span><span class="spacer"></span><span class="small muted">اختار الوحدة لكل موظف واربطه</span></div>' +
+          '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>المسمى</th><th>الوحدة</th><th></th></tr></thead><tbody>' +
+          noDept.map(function (e) {
+            return "<tr><td>" + esc(e.name) + "</td><td>" + esc(e.jobTitle || "—") + "</td>" +
+              '<td><select class="select" id="assign_' + esc(e.id) + '"><option value="">— اختار —</option>' +
+              list.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.name) + "</option>"; }).join("") + "</select></td>" +
+              '<td><button class="btn small primary" data-act="emp-assign" data-id="' + esc(e.id) + '">ربط</button></td></tr>';
+          }).join("") + "</tbody></table></div></div>" : "")
     };
   };
 
@@ -201,8 +232,43 @@
     var n = document.getElementById("deptName"), mg = document.getElementById("deptMgr");
     var name = n ? n.value.trim() : "";
     if (!name) { D.toast("اكتب اسم الإدارة الأول", true); return; }
-    D.api({ action: "saveDepartment", pin: S.pin, department: { name: name, managerId: mg ? mg.value : "" } })
+    var parent = document.getElementById("deptParent");
+    D.api({ action: "saveDepartment", pin: S.pin, department: { name: name, managerId: mg ? mg.value : "", parentId: parent ? parent.value : "" } })
       .then(function () { D.toast("اتحفظت الإدارة"); return D.loadHr(); })
+      .then(function () { D.render(); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  A["emp-assign"] = function (id) {
+    var sel = document.getElementById("assign_" + id);
+    if (!sel || !sel.value) { D.toast("اختار الوحدة الأول", true); return; }
+    D.api({ action: "saveEmployee", pin: S.pin, employee: { id: id, department: sel.value } })
+      .then(function () { D.toast("اتربط الموظف بالوحدة"); return D.loadHr(); })
+      .then(function () { D.render(); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الربط", true); });
+  };
+
+  A["dept-edit"] = function (id) {
+    var d = depts().filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!d) return;
+    var empOpts = '<option value="">بدون</option>' + employees().map(function (e) {
+      return '<option value="' + esc(e.id) + '"' + (String(d.managerId) === String(e.id) ? " selected" : "") + ">" + esc(e.name) + "</option>";
+    }).join("");
+    var parentOpts = '<option value="">إدارة رئيسية</option>' + depts().filter(function (x) {
+      return !x.parentId && String(x.id) !== String(d.id);
+    }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(d.parentId) === String(x.id) ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("");
+    D.modal("<h2>تعديل وحدة تنظيمية</h2>" +
+      '<div class="field"><label for="de_name">الاسم</label><input class="input" id="de_name" value="' + esc(d.name) + '"></div>' +
+      '<div class="field" style="margin-top:10px"><label for="de_mgr">المدير</label><select class="select" id="de_mgr">' + empOpts + "</select></div>" +
+      '<div class="field" style="margin-top:10px"><label for="de_parent">تابع لإدارة</label><select class="select" id="de_parent">' + parentOpts + "</select></div>" +
+      '<div class="modal-foot"><button class="btn primary" data-act="dept-update" data-id="' + esc(d.id) + '">حفظ</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["dept-update"] = function (id) {
+    var n = document.getElementById("de_name"), m = document.getElementById("de_mgr"), p = document.getElementById("de_parent");
+    if (!n || !n.value.trim()) { D.toast("اكتب اسم الوحدة", true); return; }
+    D.api({ action: "saveDepartment", pin: S.pin, department: { id: id, name: n.value.trim(), managerId: m ? m.value : "", parentId: p ? p.value : "" } })
+      .then(function () { D.closeModal(); D.toast("اتحفظت الوحدة"); return D.loadHr(); })
       .then(function () { D.render(); })
       .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
   };
