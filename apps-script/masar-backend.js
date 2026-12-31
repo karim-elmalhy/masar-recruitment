@@ -60,7 +60,9 @@ var SHEETS = {
   Departments: ['id','name','managerId','parentId','notes','createdAt'],
   Employees: ['id','code','name','phone','email','nationalId','birthDate','gender','address',
     'department','jobTitle','grade','managerId','hireDate','contractType','contractEnd','contractStatus',
-    'basicSalary','allowances','insuranceNo','bankAccount','status','documents','notes','createdAt','updatedAt',
+    'basicSalary','allowances','insuranceNo','bankAccount','leaveGroupCode',
+    'phonePunchAllowed','phonePunchLocationId','phonePunchDeviceId',
+    'status','documents','notes','createdAt','updatedAt',
     'shiftId','weeklyOff'],
   /* ===== v10: جداول إضافية ===== */
   Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','appliedMonth','appliedRunId','createdAt','updatedAt'],
@@ -103,7 +105,10 @@ var SHEETS = {
     'serviceCode','currentStep','slaDue','closedAt','satisfaction','visibility','fields'],
   /* ===== المرحلة الرابعة: سياسات الإجازات ===== */
   LeaveTypes: ['id','code','name','paid','daysPerYear','accrual','carryoverMax','carryoverExpiryMonths','requiresDoc','minServiceMonths',
-    'noticeDays','maxTimes','oncePerService','active','sortOrder','note','createdAt','updatedAt'],
+    'noticeDays','maxTimes','oncePerService','countMode','gender','minDaysPerRequest','maxDaysPerRequest','maxRequestsPerMonth',
+    'allowNegative','active','sortOrder','note','createdAt','updatedAt'],
+  /* مجموعات الإجازات: كل موظف بيشوف أنواع مجموعته بس */
+  LeaveGroups: ['id','code','name','typeCodes','note','active','createdAt','updatedAt'],
   LeaveBalances: ['id','employeeId','year','typeCode','entitled','carried','adjusted','note','createdAt','updatedAt'],
   Holidays: ['id','name','date','type','recurring','note','createdAt'],
   ApprovalSteps: ['id','scope','key','minDays','maxDays','steps','slaHours','active','note','createdAt'],
@@ -260,6 +265,9 @@ function doPost(e) {
       case 'leavePolicy':     requireAction_(body, 'leavePolicy'); return json_(leavePolicy_(body.year || ''));
       case 'saveLeaveType':   requireAction_(body, 'saveLeaveType'); return json_({ ok: true, type: saveLeaveType_(body.type || {}) });
       case 'deleteLeaveType': requireAction_(body, 'deleteLeaveType'); if (!deleteRow_('LeaveTypes', body.id)) throw new Error('النوع غير موجود'); cacheClear_(); return json_({ ok: true });
+      case 'leaveGroups':     return json_(leaveGroupsData_());
+      case 'saveLeaveGroup':  return json_({ ok: true, group: saveLeaveGroup_(requireAction_(body, 'saveLeaveGroup'), body.group || {}) });
+      case 'deleteLeaveGroup': requireAction_(body, 'deleteLeaveGroup'); return json_(deleteLeaveGroup_(body.id || ''));
       case 'saveHoliday':     requireAction_(body, 'saveHoliday'); return json_({ ok: true, holiday: saveHoliday_(body.holiday || {}) });
       case 'deleteHoliday':   requireAction_(body, 'deleteHoliday'); if (!deleteRow_('Holidays', body.id)) throw new Error('العطلة غير موجودة'); cacheClear_(); return json_({ ok: true });
       case 'saveApprovalStep':requireAction_(body, 'saveApprovalStep'); return json_({ ok: true, rule: saveApprovalStep_(body.rule || {}) });
@@ -549,7 +557,7 @@ function json_(obj) {
 var HRDATA_KEY_DOMAIN = {
   employees: 'employees', departments: 'departments',
   attendance: 'attendance', shifts: 'shifts', permissions: 'permissions', missions: 'missions',
-  leaves: 'leaves', leaveTypes: 'leaveTypes', leaveBalances: 'leaveBalances',
+  leaves: 'leaves', leaveTypes: 'leaveTypes', leaveGroups: 'leaveTypes', leaveBalances: 'leaveBalances',
   holidays: 'holidays', approvalSteps: 'approvalSteps',
   payroll: 'payroll', loans: 'loans',
   reviews: 'reviews', objectives: 'objectives', reviewCycles: 'reviewCycles',
@@ -958,6 +966,7 @@ function hrDataAll_() {
     onboardingTasks: readAll_('OnboardingTasks'),
     objectives: readAll_('Objectives'),
     leaveTypes: leaveTypeRows_(),
+    leaveGroups: leaveGroupRows_(),
     leaveBalances: readAll_('LeaveBalances'),
     holidays: holidayRows_(),
     approvalSteps: approvalRows_(),
@@ -1043,6 +1052,9 @@ var ACTION_DOMAIN = {
   runExpiryNotices: 'audit',
   leavePolicy: 'leaves',
   saveLeaveType: 'leaves',
+  leaveGroups: 'leaves',
+  saveLeaveGroup: 'leaves',
+  deleteLeaveGroup: 'leaves',
   deleteLeaveType: 'leaves',
   saveHoliday: 'leaves',
   deleteHoliday: 'leaves',
@@ -1636,12 +1648,19 @@ function saveLeave_(leave, decision, level) {
   var type = leaveTypeOf_(rec.type || 'annual');
   if (!type) throw new Error('نوع إجازة غير معروف');
   if (String(type.active) === 'false') throw new Error('نوع الإجازة ده موقوف');
-  /* أيام الإجازة = أيام العمل الفعلية بعد استبعاد الراحة الأسبوعية والعطلات الرسمية */
+  /* الموظف بيشوف أنواع مجموعته بس */
+  var emp = findEmp_(rec.employeeId);
+  var allowedTypes = leaveTypesForEmployee_(emp).map(function (t) { return String(t.code); });
+  if (allowedTypes.length && allowedTypes.indexOf(String(type.code)) < 0) {
+    throw new Error('نوع الإجازة ده مش ضمن مجموعة إجازاتك — كلّم HR');
+  }
+  /* الأيام: أيام عمل بعد استبعاد الراحة والعطلات، أو أيام تقويمية حسب إعداد النوع */
   var calc = workingDays_(rec.fromDate, rec.toDate);
-  if (calc.days <= 0) throw new Error('المدة كلها عطلات أو راحة أسبوعية — مفيش يوم عمل يتحسب');
+  var counted = leaveDaysFor_(type, calc);
+  if (counted <= 0) throw new Error('المدة كلها عطلات أو راحة أسبوعية — مفيش يوم يتحسب');
   rec.workDays = calc.days;
   rec.calendarDays = calc.calendar;
-  rec.days = calc.days;
+  rec.days = counted;
   rec.type = type.code;
   /* حد المرات في الخدمة (وضع / حج) */
   var maxTimes = numOr0_(type.maxTimes);
@@ -1651,16 +1670,21 @@ function saveLeave_(leave, decision, level) {
     }).length;
     if (prevSame >= maxTimes) throw new Error('النوع ده اتاخد ' + prevSame + ' مرة، والحد الأقصى ' + maxTimes);
   }
-  /* الرصيد: بنمنع الطلب اللي مش متغطي، إلا لو الإعداد بيسمح برصيد سالب */
+  /* شروط النوع: الجنس، أقل/أقصى مدة، عدد الطلبات في الشهر، والرصيد السالب */
   var bal = balanceFor_(rec.employeeId, String(rec.fromDate).slice(0, 4), type.code);
-  if (bal && String(type.paid) === 'true' && type.code !== 'sick') {
-    var allowNeg = String(settingVal_('leave.allowNegative', 'false')) === 'true';
-    if (bal.available < calc.days && !allowNeg) {
-      throw new Error('الرصيد مش كافي: المتاح ' + bal.available + ' يوم (المستحق ' + bal.entitled +
-        (bal.carried ? ' + مرحّل ' + bal.carried : '') + (bal.adjusted ? ' + تسوية ' + bal.adjusted : '') +
-        ') والمطلوب ' + calc.days);
-    }
-  }
+  var monthKey = String(rec.fromDate).slice(0, 7);
+  var requestsThisMonth = readAll_('Leaves').filter(function (l) {
+    return String(l.employeeId) === String(rec.employeeId) && String(l.type) === String(type.code) &&
+      l.status !== 'rejected' && String(l.fromDate).slice(0, 7) === monthKey;
+  }).length;
+  var gate = leaveTypeAllows_(type, {
+    days: counted,
+    gender: emp ? emp.gender : '',
+    requestsThisMonth: requestsThisMonth,
+    available: (bal && String(type.paid) === 'true' && type.code !== 'sick') ? bal.available : null,
+    allowNegative: String(settingVal_('leave.allowNegative', 'false')) === 'true'
+  });
+  if (!gate.ok) throw new Error(gate.error);
   /* مسار الاعتماد بيتحدد من جدول ApprovalSteps حسب النوع وعدد الأيام */
   var chain = approvalChain_('leave', type.code, calc.days);
   rec.steps = chain.steps.join('|');
@@ -1875,6 +1899,67 @@ function saveSetting_(key, value) {
 }
 
 /* ---------- أنواع الإجازات ---------- */
+
+/* ===== مجموعات الإجازات: الأنواع اللي كل موظف بيشوفها ===== */
+function leaveGroupRows_() {
+  var rows = readAll_('LeaveGroups');
+  if (!rows.length) {
+    /* مجموعة واحدة افتراضية بكل الأنواع، عشان مفيش موظف يفقد حقه في الترحيل */
+    var now = new Date().toISOString();
+    var rec = { id: 'LG-ALL', code: 'all', name: 'كل الأنواع', typeCodes: leaveTypeRows_().map(function (t) { return String(t.code); }).join(','),
+      note: 'المجموعة الافتراضية — بتتعدل من شاشة سياسة الإجازات', active: 'true', createdAt: now, updatedAt: now };
+    appendRow_('LeaveGroups', rec);
+    cacheClear_();
+    rows = readAll_('LeaveGroups');
+  }
+  return rows;
+}
+
+function leaveGroupOf_(emp) {
+  var code = String((emp && emp.leaveGroupCode) || '').trim();
+  if (!code) return null;
+  return leaveGroupRows_().filter(function (g) { return String(g.code) === code; })[0] || null;
+}
+
+/* الأنواع المسموحة للموظف: مجموعة موظفه، أو الكل لو مش متحدد/المجموعة مقفولة */
+function leaveTypesForEmployee_(emp) {
+  var all = leaveTypeRows_().filter(function (t) { return String(t.active) !== 'false'; });
+  var group = leaveGroupOf_(emp);
+  if (!group || String(group.active) === 'false') return all;
+  var codes = String(group.typeCodes || '').split(',').map(function (x) { return String(x).trim(); }).filter(Boolean);
+  if (!codes.length) return all;
+  return all.filter(function (t) { return codes.indexOf(String(t.code)) >= 0; });
+}
+
+/* شروط النوع — دالة نقية عشان تتختبر من غير شيتات */
+function leaveTypeAllows_(type, ctx) {
+  var c = ctx || {};
+  var g = String((type && type.gender) || 'any');
+  if (g !== 'any' && c.gender && String(c.gender) !== g) {
+    return { ok: false, error: 'النوع ده متاح لـ' + (g === 'female' ? 'النساء' : 'الرجال') + ' بس' };
+  }
+  var days = numOr0_(c.days);
+  var minD = numOr0_(type.minDaysPerRequest);
+  if (minD && days < minD) return { ok: false, error: 'أقل مدة للطلب ' + minD + ' يوم' };
+  var maxD = numOr0_(type.maxDaysPerRequest);
+  if (maxD && days > maxD) return { ok: false, error: 'أقصى مدة للطلب ' + maxD + ' يوم' };
+  var maxM = numOr0_(type.maxRequestsPerMonth);
+  if (maxM && numOr0_(c.requestsThisMonth) >= maxM) {
+    return { ok: false, error: 'الحد الأقصى ' + maxM + ' طلب في الشهر للنوع ده' };
+  }
+  var allowNeg = String(type.allowNegative) === 'true' || c.allowNegative === true;
+  if (c.available !== null && c.available !== undefined && days > numOr0_(c.available) && !allowNeg) {
+    return { ok: false, error: 'الرصيد مش كافي: المتاح ' + numOr0_(c.available) + ' يوم والمطلوب ' + days };
+  }
+  return { ok: true, error: '' };
+}
+
+/* النوع بيتحسب بأيام العمل أو بالأيام التقويمية */
+function leaveDaysFor_(type, calc) {
+  var mode = String((type && type.countMode) || 'working');
+  var c = calc || {};
+  return mode === 'calendar' ? numOr0_(c.calendar) : numOr0_(c.days);
+}
 
 function leaveTypeRows_() {
   return cacheGet_('leaveTypes', function () {
@@ -2191,11 +2276,56 @@ function stepLabel_(step) {
 
 /* ---------- إجراءات المرحلة الرابعة ---------- */
 
+function leaveGroupsData_() {
+  return { ok: true, groups: leaveGroupRows_(), types: leaveTypeRows_() };
+}
+
+function saveLeaveGroup_(perm, group) {
+  if (!group.name) throw new Error('اسم المجموعة مطلوب');
+  var code = String(group.code || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (!code) throw new Error('كود المجموعة مطلوب (حروف إنجليزي وأرقام)');
+  var codes = Array.isArray(group.typeCodes) ? group.typeCodes : String(group.typeCodes || '').split(',');
+  codes = codes.map(function (x) { return String(x).trim(); }).filter(Boolean);
+  if (!codes.length) throw new Error('اختار نوع واحد على الأقل للمجموعة');
+  var known = leaveTypeRows_().map(function (t) { return String(t.code); });
+  codes.forEach(function (c) {
+    if (known.indexOf(c) < 0) throw new Error('نوع غير معروف في المجموعة: ' + c);
+  });
+  var rec = merge_({}, group);
+  rec.code = code;
+  rec.typeCodes = codes.join(',');
+  rec.active = String(group.active) === 'false' ? 'false' : 'true';
+  var existing = leaveGroupRows_().filter(function (g) { return String(g.code) === code; })[0];
+  if (existing) {
+    rec = merge_(existing, rec);
+    rec.updatedAt = new Date().toISOString();
+    updateRow_('LeaveGroups', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = new Date().toISOString();
+    rec.updatedAt = rec.createdAt;
+    appendRow_('LeaveGroups', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteLeaveGroup_(id) {
+  var g = leaveGroupRows_().filter(function (x) { return String(x.id) === String(id); })[0];
+  if (!g) throw new Error('المجموعة مش موجودة');
+  var used = readAll_('Employees').filter(function (e) { return String(e.leaveGroupCode) === String(g.code); });
+  if (used.length) throw new Error('المجموعة مستخدمة عند ' + used.length + ' موظف — انقلهم الأول');
+  if (!deleteRow_('LeaveGroups', id)) throw new Error('المجموعة مش موجودة');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
 function leavePolicy_(year) {
   var y = String(year || new Date().getFullYear());
   return {
     ok: true, year: y,
     types: leaveTypeRows_(),
+    groups: leaveGroupRows_(),
     holidays: holidayRows_().slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }),
     approvalSteps: approvalRows_(),
     settings: settingRows_(),
@@ -2208,9 +2338,12 @@ function myLeave_(token) {
   var ctx = requireUser_(token);
   if (!ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
   var y = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy');
-  var types = leaveTypeRows_().filter(function (t) { return String(t.active) !== 'false'; });
+  var empForTypes = readAll_('Employees').filter(function (e) { return String(e.id) === String(ctx.user.employeeId); })[0];
+  var types = leaveTypesForEmployee_(empForTypes);
+  var myGroup = leaveGroupOf_(empForTypes);
   return {
     ok: true, year: y,
+    group: myGroup ? myGroup.name : 'كل الأنواع',
     balances: types.map(function (t) { return balanceFor_(ctx.user.employeeId, y, t.code); }).filter(Boolean),
     types: types.map(function (t) {
       return { code: t.code, name: t.name, paid: t.paid, requiresDoc: t.requiresDoc, note: t.note };

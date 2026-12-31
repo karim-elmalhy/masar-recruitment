@@ -2398,6 +2398,10 @@
           '<option value="">— بدون —</option>' + (S.hr.shifts || []).filter(function (x) { return String(x.active) !== "0"; }).map(function (x) {
             return '<option value="' + esc(x.id) + '"' + (String(e.shiftId) === String(x.id) ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.startTime + "–" + x.endTime) + "</option>";
           }).join("") + "</select></div>" +
+        '<div class="field"><label for="eLeaveGroup">مجموعة الإجازات</label><select class="select" id="eLeaveGroup">' +
+          '<option value="">— كل الأنواع —</option>' + (S.hr.leaveGroups || []).filter(function (g) { return String(g.active) !== "false"; }).map(function (g) {
+            return '<option value="' + esc(g.code) + '"' + (String(e.leaveGroupCode) === String(g.code) ? " selected" : "") + ">" + esc(g.name) + "</option>";
+          }).join("") + "</select></div>" +
         '<div class="field"><label for="eWeeklyOff">يوم الراحة الأسبوعي</label><select class="select" id="eWeeklyOff">' +
           '<option value="">— مش محدد —</option>' + WEEK_DAYS.map(function (n, i) {
             return '<option value="' + i + '"' + (String(e.weeklyOff) === String(i) ? " selected" : "") + ">" + esc(n) + "</option>";
@@ -2515,6 +2519,7 @@
     var emp = {
       code: v("eCode"), name: v("eName"), nationalId: v("eNat"), phone: v("ePhone"), email: v("eEmail"), jobTitle: v("eJob"),
       birthDate: v("eBirth"), gender: v("eGender"), address: v("eAddr"), managerId: v("eMgr"), bankAccount: v("eBank"),
+      leaveGroupCode: v("eLeaveGroup"),
       department: v("eDept"), grade: v("eGrade"), hireDate: v("eHire"), contractType: v("eCType"),
       contractEnd: v("eCEnd"), basicSalary: v("eSalary"), allowances: v("eAllow"),
       insuranceNo: v("eIns"), status: v("eStatus"), notes: v("eNotes"),

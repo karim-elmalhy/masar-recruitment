@@ -18,6 +18,7 @@
   function activeTypes() { return allTypes().filter(function (t) { return String(t.active) !== "false"; }); }
   function holidays() { return arr("holidays"); }
   function approvals() { return arr("approvalSteps"); }
+  function groups() { return arr("leaveGroups"); }
   function settings() { return arr("settings"); }
   function setting(key, fb) {
     var r = settings().filter(function (x) { return String(x.key) === key; })[0];
@@ -355,12 +356,33 @@
         '<td class="small muted">' + esc(s.note || "") + "</td></tr>";
     }).join("");
 
+    var groupRows = groups().map(function (g) {
+      var codes = String(g.typeCodes || "").split(",").filter(Boolean);
+      var headcount = arr("employees").filter(function (e) { return String(e.leaveGroupCode) === String(g.code); }).length;
+      return "<tr><td><div style=\"font-weight:700\">" + esc(g.name) + '</div><div class="cell-sub"><bdi dir="ltr">' + esc(g.code) + "</bdi></div></td>" +
+        "<td>" + (codes.length ? codes.map(function (c) { return esc(typeName(c)); }).join(" · ") : "—") + "</td>" +
+        "<td>" + headcount + "</td>" +
+        "<td>" + (String(g.active) === "false" ? '<span class="badge">موقوفة</span>' : '<span class="badge ok">مفعّلة</span>') + "</td>" +
+        '<td class="nowrap"><button class="btn small" data-act="edit-leave-group" data-id="' + esc(g.id) + '">تعديل</button> ' +
+        '<button class="btn small danger" data-act="del-leave-group" data-id="' + esc(g.id) + '">حذف</button></td></tr>';
+    }).join("");
+
+    var groupsCard = '<div class="card"><div class="card-head"><h2>مجموعات الإجازات</h2><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="edit-leave-group">مجموعة جديدة</button></div>' +
+        '<p class="small muted">كل موظف بيشوف أنواع مجموعته بس. الموظف اللي من غير مجموعة بيشوف كل الأنواع النشطة.</p>' +
+        (groups().length
+          ? '<div class="table-wrap"><table class="data"><thead><tr><th>المجموعة</th><th>الأنواع</th><th>الموظفين</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+            groupRows + "</tbody></table></div>"
+          : '<div class="empty"><strong>مفيش مجموعات</strong>كل الموظفين بيشوفوا كل الأنواع. اعمل مجموعة لو عايز تفصل أنواع عن فئة موظفين.</div>') +
+        "</div>";
+
     return {
       title: "سياسة الإجازات",
       crumb: "الأنواع والأرصدة والمسار — كل رقم قابل للتعديل",
       html: guard() +
         '<div class="notice" style="margin-bottom:14px"><b>الأرقام دي محتاجة تأكيد محاسب.</b> ' +
           "القيم الافتراضية مبنية على قانون العمل المصري 12/2003، لكنها مش استشارة قانونية. راجعها مع محاسب الشركة قبل ما تعتمد عليها في الرواتب، وعدّلها من الجدول اللي تحت.</div>" +
+        groupsCard +
         '<div class="card"><div class="card-head"><h2>أنواع الإجازات</h2><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="new-leave-type">نوع جديد</button></div>' +
           (types.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>مدفوعة؟</th><th>أيام السنة</th><th>الاستحقاق</th><th>ترحيل</th><th>حد المرات</th><th>مستند</th><th>الحالة</th><th></th></tr></thead><tbody>' +
@@ -419,6 +441,21 @@
         '<div class="field"><label for="ltActive">الحالة</label><select class="select" id="ltActive">' +
           '<option value="true"' + (String(x.active) !== "false" ? " selected" : "") + ">مفعّل</option>" +
           '<option value="false"' + (String(x.active) === "false" ? " selected" : "") + ">موقوف</option></select></div></div>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="ltCountMode">بتحسب بأيام إيه؟</label><select class="select" id="ltCountMode">' +
+          [["working", "أيام عمل (بدون راحة وعطلات)"], ["calendar", "أيام تقويمية (بالراحة والعطلات)"]].map(function (o) {
+            return '<option value="' + o[0] + '"' + ((x.countMode || "working") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+          }).join("") + "</select></div>" +
+        '<div class="field"><label for="ltGender">لمين؟</label><select class="select" id="ltGender">' +
+          [["any", "الكل"], ["male", "الرجال بس"], ["female", "النساء بس"]].map(function (o) {
+            return '<option value="' + o[0] + '"' + ((x.gender || "any") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+          }).join("") + "</select></div>" +
+        f("أقل مدة للطلب (يوم، 0 = بلا حد)", "ltMinDays", "number", x.minDaysPerRequest) +
+        f("أقصى مدة للطلب (يوم، 0 = بلا حد)", "ltMaxDays", "number", x.maxDaysPerRequest) +
+        f("أقصى عدد طلبات في الشهر (0 = بلا حد)", "ltMaxPerMonth", "number", x.maxRequestsPerMonth) +
+        '<div class="field"><label for="ltNeg">رصيد سالب مسموح؟</label><select class="select" id="ltNeg">' +
+          '<option value="false"' + (String(x.allowNegative) !== "true" ? " selected" : "") + ">لأ — لازم رصيد يغطي</option>" +
+          '<option value="true"' + (String(x.allowNegative) === "true" ? " selected" : "") + ">أيوه — يقبل ويسجل سالب</option></select></div></div>" +
       '<div class="field" style="margin-top:10px"><label for="ltNote">ملاحظة قانونية</label><textarea class="textarea" id="ltNote">' + esc(x.note || "") + "</textarea></div>" +
       '<div class="modal-foot"><button class="btn primary" data-act="save-leave-type"' + (t ? ' data-id="' + esc(t.id) + '"' : "") + ">حفظ</button>" +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
@@ -431,6 +468,9 @@
       name: v("ltName"), code: v("ltCode"), daysPerYear: v("ltDays"), carryoverMax: v("ltCarry"),
       accrual: v("ltAccrual") || "annual", carryoverExpiryMonths: v("ltCarryExp"),
       maxTimes: v("ltMax"), noticeDays: v("ltNotice"), paid: v("ltPaid"), requiresDoc: v("ltDoc"),
+      countMode: v("ltCountMode") || "working", gender: v("ltGender") || "any",
+      minDaysPerRequest: v("ltMinDays"), maxDaysPerRequest: v("ltMaxDays"),
+      maxRequestsPerMonth: v("ltMaxPerMonth"), allowNegative: v("ltNeg"),
       active: v("ltActive"), note: v("ltNote")
     };
     D.api({ action: "saveLeaveType", pin: S.pin, type: payload }).then(function () {
@@ -441,6 +481,49 @@
     if (!window.confirm("تحذف نوع الإجازة؟ الطلبات القديمة مش هتتأثر.")) return;
     D.api({ action: "deleteLeaveType", pin: S.pin, id: id }).then(function () {
       D.toast("اتحذف"); refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  /* ===== مجموعات الإجازات ===== */
+  function leaveGroupModal(g) {
+    var x = g || {};
+    var chosen = String(x.typeCodes || "").split(",").map(function (c) { return String(c).trim(); }).filter(Boolean);
+    var boxes = allTypes().map(function (t) {
+      return '<label class="check"><input type="checkbox" class="lgType" value="' + esc(t.code) + '"' +
+        (chosen.indexOf(String(t.code)) >= 0 ? " checked" : "") + "> " + esc(t.name) + "</label>";
+    }).join("");
+    D.modal("<h2>" + (g ? "تعديل مجموعة إجازات" : "مجموعة إجازات جديدة") + "</h2>" +
+      '<div class="grid two">' +
+        '<div class="field"><label for="lgName">اسم المجموعة *</label><input class="input" id="lgName" value="' + esc(x.name || "") + '" placeholder="موظفين المكاتب"></div>' +
+        '<div class="field"><label for="lgCode">الكود (إنجليزي) *</label><input class="input ltr" id="lgCode" value="' + esc(x.code || "") + '" placeholder="office"></div>' +
+      "</div>" +
+      '<div class="field" style="margin-top:10px"><label>الأنواع اللي بيشوفها الموظف</label><div class="grid two">' + boxes + "</div></div>" +
+      '<div class="field" style="margin-top:10px"><label for="lgActive">الحالة</label><select class="select" id="lgActive">' +
+        '<option value="true"' + (String(x.active) !== "false" ? " selected" : "") + ">مفعّلة</option>" +
+        '<option value="false"' + (String(x.active) === "false" ? " selected" : "") + ">موقوفة</option></select></div>" +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-leave-group"' + (g ? ' data-id="' + esc(g.id) + '"' : "") + ">حفظ</button>" +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  A["edit-leave-group"] = function (id) {
+    leaveGroupModal(id ? groups().filter(function (g) { return String(g.id) === String(id); })[0] : null);
+  };
+  A["save-leave-group"] = function (id) {
+    function v(k) { var el = document.getElementById(k); return el ? String(el.value || "").trim() : ""; }
+    var codes = [];
+    Array.prototype.forEach.call(document.querySelectorAll(".lgType:checked"), function (c) { codes.push(c.value); });
+    if (!v("lgName")) { D.toast("اكتب اسم المجموعة", true); return; }
+    if (!v("lgCode")) { D.toast("اكتب كود المجموعة بالإنجليزي", true); return; }
+    if (!codes.length) { D.toast("اختار نوع واحد على الأقل", true); return; }
+    var payload = { name: v("lgName"), code: v("lgCode"), typeCodes: codes, active: v("lgActive") };
+    if (id) payload.id = id;
+    D.api({ action: "saveLeaveGroup", pin: S.pin, group: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظت المجموعة"); refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["del-leave-group"] = function (id) {
+    if (!window.confirm("تحذف المجموعة؟ الموظفين اللي عليها لازم يتنقلوا الأول.")) return;
+    D.api({ action: "deleteLeaveGroup", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذفت"); refresh();
     }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
   };
 

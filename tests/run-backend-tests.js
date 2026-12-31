@@ -78,7 +78,8 @@ function load(env) {
     ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
     ' classifyAttendanceRows_: classifyAttendanceRows_, teamIds_: teamIds_,' +
-    ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS };';
+    ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
+    ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -254,6 +255,35 @@ function load(env) {
   ok('بند غير خاضع مش بيزود قاعدة التأمينات', T.salaryTotalsFromItems_([{ kind: 'housing', amount: 3000, insurable: false }]).insurableBase === 0);
   ok('الأساسي الخاضع بيتحسب في القاعدة', T.salaryTotalsFromItems_([{ kind: 'basic', amount: 7000, insurable: '1' }]).insurableBase === 7000);
   ok('أنواع البنود الخمسة متعرّفة', ['basic', 'housing', 'transport', 'mobile', 'variable'].every(function (k) { return !!T.SALARY_KINDS[k]; }));
+})();
+
+/* ---- شروط نوع الإجازة ---- */
+(function testLeaveTypeRules() {
+  console.log('\n[شروط نوع الإجازة]');
+  var env = makeEnv();
+  var T = load(env);
+  var base = { code: 'annual', name: 'سنوية', gender: 'any', minDaysPerRequest: 0, maxDaysPerRequest: 0, maxRequestsPerMonth: 0, allowNegative: 'false' };
+
+  ok('نوع عادي من غير شروط بيعدي', T.leaveTypeAllows_(base, { days: 3, available: 10 }).ok);
+  ok('الرصيد مش كافي بيترفض', !T.leaveTypeAllows_(base, { days: 12, available: 10 }).ok);
+  ok('رسالة الرصيد فيها المتاح والمطلوب', T.leaveTypeAllows_(base, { days: 12, available: 10 }).error.indexOf('10') > -1);
+  ok('الرصيد السالب مسموح لو النوع بيسمح', T.leaveTypeAllows_({ allowNegative: 'true' }, { days: 12, available: 10 }).ok);
+  ok('أقل مدة للطلب', !T.leaveTypeAllows_({ minDaysPerRequest: 3 }, { days: 2, available: 30 }).ok);
+  ok('أقل مدة — الطلب المطابق بيعدي', T.leaveTypeAllows_({ minDaysPerRequest: 3 }, { days: 3, available: 30 }).ok);
+  ok('أقصى مدة للطلب', !T.leaveTypeAllows_({ maxDaysPerRequest: 5 }, { days: 6, available: 30 }).ok);
+  ok('عدد الطلبات في الشهر', !T.leaveTypeAllows_({ maxRequestsPerMonth: 2 }, { days: 1, available: 30, requestsThisMonth: 2 }).ok);
+  ok('تحت سقف الطلبات بيعدي', T.leaveTypeAllows_({ maxRequestsPerMonth: 2 }, { days: 1, available: 30, requestsThisMonth: 1 }).ok);
+  ok('الجنس: نوع للنساء بس', !T.leaveTypeAllows_({ gender: 'female' }, { days: 1, available: 30, gender: 'male' }).ok);
+  ok('الجنس: الموظفة بتعدي', T.leaveTypeAllows_({ gender: 'female' }, { days: 1, available: 30, gender: 'female' }).ok);
+  ok('الجنس any بيعدي للكل', T.leaveTypeAllows_({ gender: 'any' }, { days: 1, available: 30, gender: 'male' }).ok);
+  ok('بدون رصيد (نوع غير مدفوع) مش بيتقارن', T.leaveTypeAllows_(base, { days: 40, available: null }).ok);
+
+  console.log('\n[أيام العمل مقابل الأيام التقويمية]');
+  var calc = { days: 5, calendar: 7 };
+  ok('الافتراضي أيام عمل', T.leaveDaysFor_({}, calc) === 5);
+  ok('countMode=working', T.leaveDaysFor_({ countMode: 'working' }, calc) === 5);
+  ok('countMode=calendar', T.leaveDaysFor_({ countMode: 'calendar' }, calc) === 7);
+  ok('من غير حساب بيرجع صفر', T.leaveDaysFor_({ countMode: 'calendar' }, {}) === 0);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

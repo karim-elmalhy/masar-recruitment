@@ -463,7 +463,22 @@
         { id: "onb_demo_4", employeeId: "emp_demo_6", employeeName: people[5][0], task: "تدريب على نظام المبيعات", owner: "المدير المباشر", dueDate: prev + "-20", done: false }
       ],
       leaves: leaves, payroll: payroll, salaryItems: salaryItems, reviews: reviews, requests: requests, objectives: [],
-      leaveTypes: [{ code: "annual", name: "سنوية" }, { code: "sick", name: "مرضية" }],
+      leaveTypes: [
+        { id: "lt_annual", code: "annual", name: "سنوية", paid: "true", daysPerYear: 21, accrual: "annual", carryoverMax: 7,
+          countMode: "working", gender: "any", minDaysPerRequest: 0, maxDaysPerRequest: 0, maxRequestsPerMonth: 0, allowNegative: "false", active: "true" },
+        { id: "lt_sick", code: "sick", name: "مرضية", paid: "true", daysPerYear: 15, accrual: "annual", carryoverMax: 0,
+          countMode: "working", gender: "any", minDaysPerRequest: 0, maxDaysPerRequest: 0, maxRequestsPerMonth: 0, allowNegative: "false",
+          requiresDoc: "true", active: "true" },
+        { id: "lt_unpaid", code: "unpaid", name: "بدون راتب", paid: "false", daysPerYear: 0, accrual: "none",
+          countMode: "calendar", gender: "any", minDaysPerRequest: 0, maxDaysPerRequest: 30, maxRequestsPerMonth: 2, allowNegative: "true", active: "true" },
+        { id: "lt_maternity", code: "maternity", name: "وضع", paid: "true", daysPerYear: 90, accrual: "none", carryoverMax: 0,
+          countMode: "calendar", gender: "female", minDaysPerRequest: 1, maxDaysPerRequest: 90, maxRequestsPerMonth: 1, allowNegative: "false", active: "true" }
+      ],
+      /* مجموعتان: المكاتب (سنوية/مرضية/بدون راتب) والمصنع (بدون وضع) — مثال للعرض */
+      leaveGroups: [
+        { id: "lg_office", code: "office", name: "موظفين المكاتب", typeCodes: "annual,sick,unpaid,maternity", active: "true" },
+        { id: "lg_field", code: "field", name: "العاملين الميدانيين", typeCodes: "annual,sick,unpaid", active: "true" }
+      ],
       leaveBalances: (employees || []).map(function (e, i) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, entitled: 21, used: [3, 5, 2, 7, 4, 6, 1, 3][i % 8], carry: 0 }; }),
       holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
       reviewCycles: [],
@@ -967,6 +982,26 @@
             if (!need(p.id, "مفيش نوع محدد.")) return;
             hw.leaveTypes = (hw.leaveTypes || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true }); return;
+          case "leaveGroups":
+            resolve({ ok: true, groups: hw.leaveGroups || [], types: hw.leaveTypes || [] }); return;
+          case "saveLeaveGroup": {
+            var lg = p.group || {};
+            if (!need(lg.name, "اكتب اسم المجموعة.")) return;
+            if (!need(lg.code, "اكتب كود المجموعة.")) return;
+            var lgCodes = Array.isArray(lg.typeCodes) ? lg.typeCodes : String(lg.typeCodes || "").split(",");
+            if (!lgCodes.filter(Boolean).length) { resolve({ ok: false, error: "اختار نوع واحد على الأقل." }); return; }
+            upsert(hw.leaveGroups = hw.leaveGroups || [], lg, "lg_"); demoHrSave(hw);
+            resolve({ ok: true, group: lg }); return;
+          }
+          case "deleteLeaveGroup": {
+            var lgUsed = (hw.employees || []).filter(function (e) {
+              var g = (hw.leaveGroups || []).filter(function (x) { return String(x.id) === String(p.id); })[0];
+              return g && String(e.leaveGroupCode) === String(g.code);
+            }).length;
+            if (lgUsed) { resolve({ ok: false, error: "المجموعة مستخدمة عند " + lgUsed + " موظف — انقلهم الأول." }); return; }
+            hw.leaveGroups = (hw.leaveGroups || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          }
           case "generateBalances":
             hw.leaveBalances = (hw.employees || []).map(function (e) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, entitled: 21, used: 0 }; });
             demoHrSave(hw); resolve({ ok: true, balances: hw.leaveBalances }); return;
@@ -1610,7 +1645,7 @@
       var hr = {
         employees: [], departments: [], attendance: [], leaves: [], settings: [],
         payroll: [], reviews: [], requests: [], objectives: [],
-        leaveTypes: [], leaveBalances: [], holidays: [], approvalSteps: [], salaryItems: []
+        leaveTypes: [], leaveGroups: [], leaveBalances: [], holidays: [], approvalSteps: [], salaryItems: []
       };
       Object.keys(res || {}).forEach(function (k) {
         if (k === "ok" || k === "capabilities" || k === "schemaVersion") return;
