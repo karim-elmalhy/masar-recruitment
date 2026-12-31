@@ -75,7 +75,8 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { requirePin_: requirePin_, pinLockLeftMs_: pinLockLeftMs_,' +
     ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
-    ' payslipAllowed_: payslipAllowed_, PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES };';
+    ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
+    ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -154,6 +155,30 @@ function load(env) {
   ok('موظف تاني مرفوض', !T.payslipAllowed_(other, empA));
   ok('من غير جلسة مرفوض', !T.payslipAllowed_(null, empA));
   ok('من غير موظف مرفوض', !T.payslipAllowed_(hr, null));
+})();
+
+
+/* ---- 5) خصم الجزاءات في مسير الرواتب ---- */
+(function testPenaltyDeduction() {
+  console.log('\n[5] خصم الجزاءات في الرواتب');
+  var T = load(makeEnv());
+  var pens = [
+    { id: 'p1', employeeId: 'e1', amount: 500, status: 'approved', effectiveDate: '2026-12-05' },
+    { id: 'p2', employeeId: 'e1', amount: 250, status: 'approved', effectiveDate: '2026-12-20' },
+    { id: 'p3', employeeId: 'e1', amount: 900, status: 'pending', effectiveDate: '2026-12-10' },
+    { id: 'p4', employeeId: 'e1', amount: 700, status: 'approved', effectiveDate: '2026-11-10' },
+    { id: 'p5', employeeId: 'e2', amount: 300, status: 'approved', effectiveDate: '2026-12-11' }
+  ];
+  var r = T.penaltyDeductionFor_(pens, 'e1', '2026-12');
+  ok('بيجمع المعتمد في نفس الشهر بس', r.total === 750, 'total=' + r.total);
+  ok('عدد الجزاءات المخصومة', r.count === 2, 'count=' + r.count);
+  ok('مش بياخد جزاء موظف تاني', r.ids.indexOf('p5') < 0);
+  ok('مش بياخد المعلّق', r.ids.indexOf('p3') < 0);
+  ok('مش بياخد شهر تاني', r.ids.indexOf('p4') < 0);
+  var applied = pens.map(function (p) { return p.id === 'p1' ? Object.assign({}, p, { appliedMonth: '2026-12' }) : p; });
+  var r2 = T.penaltyDeductionFor_(applied, 'e1', '2026-12');
+  ok('الجزاء المخصوم قبل كده مايتخصمش تاني', r2.total === 250, 'total=' + r2.total);
+  ok('مفيش جزاءات = صفر', T.penaltyDeductionFor_([], 'e1', '2026-12').total === 0);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

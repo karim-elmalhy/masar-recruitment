@@ -593,6 +593,7 @@
     var leave = { employeeId: v("lvEmp"), type: v("lvType") || "annual", fromDate: v("lvFrom"), toDate: v("lvTo"), reason: v("lvReason") };
     if (!leave.fromDate || !leave.toDate) { D.toast("حدد التواريخ", true); return; }
     var subId = v("lvSub");
+    if (!subId) { D.toast("اختار من ينوب عنك في العمل.", true); return; }
     if (subId) {
       if (String(subId) === String(leave.employeeId)) { D.toast("الموظف ما ينوبش عن نفسه — اختار زميل تاني.", true); return; }
       var sub = activeEmployees().filter(function (e) { return String(e.id) === String(subId); })[0] || {};

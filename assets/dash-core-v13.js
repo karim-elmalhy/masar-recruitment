@@ -783,11 +783,11 @@
             hw.leaveTypes = (hw.leaveTypes || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true }); return;
           case "generateBalances":
-            hw.balances = (hw.employees || []).map(function (e) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, annual: 21, used: 0 }; });
-            demoHrSave(hw); resolve({ ok: true, balances: hw.balances }); return;
+            hw.leaveBalances = (hw.employees || []).map(function (e) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, entitled: 21, used: 0 }; });
+            demoHrSave(hw); resolve({ ok: true, balances: hw.leaveBalances }); return;
           case "adjustBalance": {
             if (!need(p.balance && p.balance.employeeId, "اختار الموظف.")) return;
-            upsert(hw.balances = hw.balances || [], p.balance, "bal_"); demoHrSave(hw);
+            upsert(hw.leaveBalances = hw.leaveBalances || [], p.balance, "bal_"); demoHrSave(hw);
             resolve({ ok: true, balance: p.balance }); return;
           }
           case "saveAttendance": {
@@ -826,13 +826,13 @@
           case "saveReviewCycle": {
             var cy = p.cycle || {};
             if (!need(cy.name || cy.title, "اكتب اسم دورة التقييم.")) return;
-            upsert(hw.cycles = hw.cycles || [], cy, "cyc_"); demoHrSave(hw);
+            upsert(hw.reviewCycles = hw.reviewCycles || [], cy, "cyc_"); demoHrSave(hw);
             resolve({ ok: true, cycle: cy }); return;
           }
           case "openCycle":
           case "closeCycle": {
             if (!need(p.id, "مفيش دورة محددة.")) return;
-            hw.cycles = (hw.cycles || []).map(function (x) { if (String(x.id) === String(p.id)) x.status = p.action === "openCycle" ? "open" : "closed"; return x; });
+            hw.reviewCycles = (hw.reviewCycles || []).map(function (x) { if (String(x.id) === String(p.id)) x.status = p.action === "openCycle" ? "open" : "closed"; return x; });
             demoHrSave(hw); resolve({ ok: true }); return;
           }
           case "saveApprovalStep": {
@@ -848,14 +848,20 @@
             resolve({ ok: true, row: pr }); return;
           }
           case "runPayroll": {
+            var month2 = p.month || "";
             var emps = (hw.employees || []).filter(function (e) { return e.status !== "archived"; });
             if (!need(emps.length, "مفيش موظفين على رأس العمل.")) return;
-            hw.payroll = emps.map(function (e) {
+            hw.payroll = hw.payroll || [];
+            var made = 0, skipped = 0;
+            emps.forEach(function (e) {
+              var exists = hw.payroll.filter(function (x) { return String(x.employeeId) === String(e.id) && String(x.month) === String(month2); })[0];
+              if (exists) { skipped++; return; }
               var gross = num(e.salary || e.basic || 0);
-              var net = Math.round(gross * 0.93);
-              return { id: "pay_" + e.id, employeeId: e.id, employeeName: e.name, month: p.month || "", gross: gross, net: net, status: "draft" };
+              hw.payroll.push({ id: "pay_" + e.id + "_" + month2, employeeId: e.id, employeeName: e.name, month: month2, gross: gross, net: Math.round(gross * 0.93), status: "draft" });
+              made++;
             });
-            demoHrSave(hw); resolve({ ok: true, rows: hw.payroll }); return;
+            demoHrSave(hw);
+            resolve({ ok: true, created: made, skipped: skipped, rows: hw.payroll }); return;
           }
           case "approvePayroll":
             if (!need((hw.payroll || []).length, "مفيش مسير معتمد.")) return;

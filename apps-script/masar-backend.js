@@ -1428,6 +1428,9 @@ function teamData_(token) {
 
 function saveLeave_(leave, decision, level) {
   var rec = merge_({}, leave);
+  if (!rec.id && !String(rec.substitute || '').trim()) {
+    throw new Error('اختار من ينوب عنك في العمل قبل حفظ الطلب');
+  }
   if (rec.id) {
     var current = findRow_('Leaves', rec.id);
     if (!current) throw new Error('طلب الإجازة غير موجود');
