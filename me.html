@@ -252,6 +252,7 @@
 
   var FIELD_LABEL = {
     type: "نوع الإجازة", fromDate: "من تاريخ", toDate: "إلى تاريخ", reason: "السبب",
+    substitute: "مين ينوب عنك في الشغل",
     purpose: "الغرض من الخطاب", addressedTo: "موجه إلى", language: "اللغة",
     amount: "المبلغ", installments: "عدد الأقساط", field: "البيان المطلوب تعديله", newValue: "القيمة الجديدة",
     subject: "الموضوع", details: "التفاصيل", against: "بخصوص", date: "التاريخ", correctStatus: "الحالة الصحيحة"
@@ -274,8 +275,10 @@
         }
         if (f === "type") {
           return '<div class="field" style="margin-top:10px"><label for="' + id + '">' + esc(label) + "</label>" +
-            '<select class="select" id="' + id + '"><option value="annual">سنوية</option><option value="sick">مرضية</option>' +
-            '<option value="unpaid">بدون أجر</option><option value="emergency">عارضة</option></select></div>';
+            '<select class="select" id="' + id + '">' +
+            '<option value="annual">سنوية</option><option value="casual">عارضة</option><option value="sick">مرضية</option>' +
+            '<option value="maternity">وضع</option><option value="paternity">أبوة</option><option value="unpaid">بدون أجر</option>' +
+            "</select></div>";
         }
         return '<div class="field" style="margin-top:10px"><label for="' + id + '">' + esc(label) + "</label>" +
           '<input class="input" id="' + id + '" type="' + (FIELD_TYPE[f] || "text") + '"></div>';

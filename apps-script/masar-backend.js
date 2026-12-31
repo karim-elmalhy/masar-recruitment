@@ -2173,7 +2173,7 @@ function leaveTypeAllows_(type, ctx) {
   var c = ctx || {};
   var g = String((type && type.gender) || 'any');
   if (g !== 'any' && c.gender && String(c.gender) !== g) {
-    return { ok: false, error: 'النوع ده متاح لـ' + (g === 'female' ? 'النساء' : 'الرجال') + ' بس' };
+    return { ok: false, error: 'النوع ده متاح ' + (g === 'female' ? 'للنساء' : 'للرجال') + ' بس' };
   }
   var days = numOr0_(c.days);
   var minD = numOr0_(type.minDaysPerRequest);
@@ -3994,7 +3994,7 @@ function saveRequest_(request, decision) {
 var DEFAULT_SERVICES = [
   { code: 'leave', name: 'طلب إجازة', category: 'الإجازات', approverRole: 'manager', slaHours: 48,
     description: 'طلب إجازة سنوية أو عارضة أو مرضية', fulfillmentSteps: 'موافقة المدير|اعتماد HR|تسجيل في الحضور',
-    fields: 'type,fromDate,toDate,reason', audience: 'employee', sortOrder: 1 },
+    fields: 'type,fromDate,toDate,substitute,reason', audience: 'employee', sortOrder: 1 },
   { code: 'salary_certificate', name: 'شهادة راتب', category: 'الخطابات', approverRole: 'hr_admin', slaHours: 24,
     description: 'خطاب تعريف بالراتب لجهة خارجية', fulfillmentSteps: 'مراجعة HR|إصدار الخطاب|تسليم',
     fields: 'purpose,addressedTo,language', audience: 'employee', sortOrder: 2 },
@@ -4053,6 +4053,11 @@ function addCaseEvent_(caseId, actor, action, note, visibility) {
 }
 
 function createCase_(token, serviceCode, fields) {
+  try { return createCaseInner_(token, serviceCode, fields); }
+  catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+}
+
+function createCaseInner_(token, serviceCode, fields) {
   var ctx = requireUser_(token);
   if (!ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
   var svc = seedServices_().filter(function (sv) { return sv.code === serviceCode; })[0];
@@ -4063,13 +4068,26 @@ function createCase_(token, serviceCode, fields) {
   var subject = String(f.subject || f.purpose || svc.name).slice(0, 200);
   var details = Object.keys(f).map(function (k) { return k + ': ' + f[k]; }).join(' · ').slice(0, 2000);
   var now = new Date();
+  /* الإجازة مش طلب عادي: لازم تنشئ سجل إجازة عشان الرصيد والقواعد (الوضع 45 يوم، الحدود، التخصيص) تشتغل */
+  var leaveRec = null;
+  if (String(svc.code) === 'leave') {
+    var typeCode = String(f.type || 'annual');
+    if (typeCode === 'emergency') typeCode = 'casual';
+    leaveRec = saveLeave_({
+      employeeId: emp.id, type: typeCode,
+      fromDate: f.fromDate || '', toDate: f.toDate || '',
+      substitute: f.substitute || '', substituteName: f.substitute || '',
+      reason: f.reason || f.note || ''
+    });
+  }
   var rec = {
     id: uid_(), employeeId: emp.id, employeeName: emp.name, type: svc.code,
     subject: subject, details: details, status: 'open', priority: f.priority || 'normal',
     assignedTo: '', response: '', serviceCode: svc.code, currentStep: svc.approverRole || 'hr_admin',
     slaDue: new Date(now.getTime() + Number(svc.slaHours || 48) * 3600 * 1000).toISOString(),
     closedAt: '', satisfaction: '', visibility: f.visibility || 'all',
-    fields: JSON.stringify(f), createdAt: now.toISOString(), updatedAt: now.toISOString()
+    fields: JSON.stringify(f), createdAt: now.toISOString(), updatedAt: now.toISOString(),
+    leaveId: leaveRec ? leaveRec.id : ''
   };
   appendRow_('Requests', rec);
   addCaseEvent_(rec.id, { id: ctx.user.id, name: ctx.user.name }, 'created', svc.name, 'all');
