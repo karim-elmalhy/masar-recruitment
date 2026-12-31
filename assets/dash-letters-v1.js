@@ -34,7 +34,10 @@
       },
       table: function (emps) {
         return { head: ["م", "الاسم", "الرقم القومي", "الوظيفة", "تاريخ بدء العمل"],
-          rows: emps.map(function (e, i) { return [String(i + 1), e.name || "", e.nationalId || "", e.jobTitle || "", MasarLetter.dt(e.hireDate) || ""]; }) };
+          /* الخانة الفاضية في خطاب بيروح لجهة حكومية لازم تتقال «غير مسجل» مش تسيب بياض */
+          rows: emps.map(function (e, i) {
+            return [String(i + 1), e.name || "غير مسجل", e.nationalId || "غير مسجل", e.jobTitle || "غير مسجل", MasarLetter.dt(e.hireDate) || "غير مسجل"];
+          }) };
       }
     },
     salary: {
