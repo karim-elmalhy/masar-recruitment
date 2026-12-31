@@ -45,7 +45,7 @@
     var missing = active.filter(function (e) { return !rows.some(function (l) { return String(l.employeeId) === String(e.id); }); });
     var t = { gross: 0, insurance: 0, tax: 0, martyrs: 0, loan: 0, net: 0, absence: 0, other: 0, employer: 0, deduct: 0 };
     rows.forEach(function (l) {
-      var g = num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus));
+      var g = lineGross(l);
       t.gross += g;
       t.insurance += num(l.employeeInsurance || l.insurance);
       t.tax += num(l.tax);
@@ -76,7 +76,7 @@
           '<td class="money">' + esc(money(l.basic)) + "</td>" +
           '<td class="money">' + esc(money(l.allowances)) + "</td>" +
           '<td class="money">' + esc(money(l.overtime)) + "</td>" +
-          '<td class="money strong">' + esc(money(num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus)))) + "</td>" +
+          '<td class="money strong">' + esc(money(lineGross(l))) + "</td>" +
           '<td class="money">' + esc(money(ded)) + "</td>" +
           '<td class="money">' + esc(money(l.employeeInsurance || l.insurance)) + "</td>" +
           '<td class="money">' + esc(money(l.tax)) + "</td>" +
@@ -92,7 +92,7 @@
       return '<div class="mobile-card" data-act="pay-edit" data-id="' + esc(l.id) + '">' +
         '<div class="mc-top"><span class="mc-name truncate">' + esc(l.employeeName || (e ? e.name : "—")) + "</span>" +
           '<span class="badge ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[l.status] || l.status) + "</span></div>" +
-        '<div class="mc-meta"><span>الصافي ' + esc(money(l.net)) + "</span><span>إجمالي " + esc(money(l.gross)) + "</span></div>" +
+        '<div class="mc-meta"><span>الصافي ' + esc(money(l.net)) + "</span><span>إجمالي " + esc(money(lineGross(l))) + "</span></div>" +
         '<div class="file-actions"><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">كشف الراتب</button></div></div>';
     }).join("") + "</div>";
 
@@ -406,6 +406,12 @@
       .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
   };
 
+  /* الإجمالي مش مخزّن في كل سطر مسير — بنحسبه من بنود السطر بدل ما نعرض/نطبع خانة فاضية */
+  function lineGross(l) {
+    l = l || {};
+    return num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus));
+  }
+
   /* ---------- كشف الراتب المفصّل ---------- */
   A["print-payslip"] = function (id) {
     var l = arr("payroll").filter(function (x) { return String(x.id) === String(id); })[0];
@@ -442,7 +448,7 @@
       ["البدلات", function (l) { return l.allowances; }, "num"],
       ["إضافي", function (l) { return l.overtime; }, "num"],
       ["مكافأة", function (l) { return l.bonus; }, "num"],
-      ["إجمالي", function (l) { return l.gross; }, "num"],
+      ["إجمالي", function (l) { return lineGross(l); }, "num"],
       ["غياب", function (l) { return l.absenceDeduction; }, "num"],
       ["تأخير", function (l) { return l.lateDeduction; }, "num"],
       ["تأمينات", function (l) { return l.employeeInsurance || l.insurance; }, "num"],
@@ -536,7 +542,7 @@
       { label: "سلفة", amount: num(l.loanDeduction) },
       { label: "خصومات أخرى", amount: num(l.otherDeductions) }
     ];
-    var gross = slip ? num(slip.gross) : num(l.gross);
+    var gross = slip ? (num(slip.gross) || lineGross(l)) : lineGross(l);
     var ded = slip ? num(slip.totalDeductions) : (num(l.absenceDeduction) + num(l.lateDeduction) + num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.otherDeductions));
     var net = slip ? num(slip.net) : num(l.net);
     var emp = (slip && slip.employee) || {};

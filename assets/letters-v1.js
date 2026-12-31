@@ -86,14 +86,26 @@
       '<td class="lt-sig-cell lt-stamp"><div class="lt-sig-title">' + esc(s.stampTitle || "ختم الشركة") + "</div></td>" +
       "</tr></tbody></table>";
   }
+  /* الأرقام القانونية: مبنطبعش رقم مش مؤكد. الفاضي بيتكتب «غير مسجل»،
+     والرقم اللي شكله تجريبي (123456 / 000 / 1122334) بيتعامل زي الفاضي —
+     ورقة بتروح لمصلحة التأمينات برقم مخترع أسوأ من ورقة ناقصة. */
+  function legalNo(v, placeholder) {
+    var t = String(v || "").trim();
+    if (!t) return placeholder || "غير مسجل";
+    if (/^(\d)\1{2,}$/.test(t)) return "غير مسجل";
+    if (/^\d{1,3}-\d{1,3}-\d{1,3}$/.test(t)) return "غير مسجل";
+    if (/^(12345\d*|112233\d*|1234567\d*|0000\d*)$/.test(t)) return "غير مسجل";
+    return t;
+  }
   function footer() {
     var cr = setting("company.commercialRegister");
     var tax = setting("company.taxId");
     var ins = setting("company.insuranceNo");
+    var crTxt = legalNo(cr, "");
     return '<footer class="lt-foot">' +
-      '<span>السجل التجاري: ' + dotted(cr, 18) + "</span>" +
-      '<span>الرقم التأميني للمنشأة: ' + (ins ? esc(ins) : "تحت الإنشاء " + new Array(14).join(".")) + "</span>" +
-      (tax ? "<span>الرقم الضريبي: " + esc(tax) + "</span>" : "") +
+      "<span>السجل التجاري: " + (crTxt ? esc(crTxt) : dotted("", 18)) + "</span>" +
+      '<span>الرقم التأميني للمنشأة: ' + (legalNo(ins, "") ? esc(legalNo(ins, "")) : "غير مسجل") + "</span>" +
+      "<span>الرقم الضريبي: " + esc(legalNo(tax, "")) + "</span>" +
       "</footer>";
   }
 
