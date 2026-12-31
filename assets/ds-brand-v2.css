@@ -63,3 +63,7 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   background: #1f2937; color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 6px;
   white-space: nowrap; z-index: 200; pointer-events: none;
 }
+
+/* الوضع المطوي: العمود بيتقلّص فعلاً والمحتوى بياخد العرض كله */
+.shell.side-collapsed { grid-template-columns: 64px 1fr; }
+@media (max-width: 900px) { .shell.side-collapsed { grid-template-columns: 1fr; } }

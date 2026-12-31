@@ -1440,6 +1440,15 @@
       var grp = ev.target.closest("[data-navgrp]");
       if (grp) {
         var gid = grp.getAttribute("data-navgrp");
+        /* في الوضع المطوي الأيقونة بتودّي على أول قسم في المجموعة،
+           لأن عناصر المجموعة نفسها مخفية ومفيش حاجة تتفتح */
+        var shellEl = document.querySelector(".shell");
+        var collapsed = shellEl && shellEl.classList.contains("side-collapsed") && window.innerWidth >= 900;
+        if (collapsed) {
+          var gdef = NAV.filter(function (x) { return x.id === gid; })[0];
+          var firstAllowed = gdef && gdef.items ? gdef.items.filter(function (it) { return navAllowed(gid); })[0] : null;
+          if (firstAllowed) { setView(firstAllowed[0]); return; }
+        }
         var wasOpen = navGroupOpen(gid);
         S.navOpen = S.navOpen || {};
         /* اقفل/افتح: لو كانت مفتوحة تتقفل، ولو مقفولة تتفتح وتقفل الباقي */
