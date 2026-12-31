@@ -395,10 +395,12 @@
       ok: true, schemaVersion: 9, employees: employees, departments: depts, attendance: attendance,
       shifts: shifts, permissions: permissions, missions: missions, documents: documents,
       penalties: [
-        { id: "pen_demo_1", employeeId: "emp_demo_6", employeeName: people[5][0], reason: "تأخير متكرر بدون إذن", amount: 0,
-          action: "إنذار مكتوب", issuedAt: month + "-11", issuedBy: "المالك", createdAt: month + "-11" },
-        { id: "pen_demo_2", employeeId: "emp_demo_8", employeeName: people[7][0], reason: "مخالفة تعليمات السلامة", amount: 150,
-          action: "خصم", issuedAt: prev + "-22", issuedBy: "المالك", createdAt: prev + "-22" }
+        { id: "pen_demo_1", employeeId: "emp_demo_6", employeeName: people[5][0], type: "warning", status: "approved",
+          reason: "تأخير متكرر بدون إذن", amount: 0, action: "إنذار مكتوب",
+          effectiveDate: month + "-11", issuedAt: month + "-11", issuedBy: "المالك", createdAt: month + "-11" },
+        { id: "pen_demo_2", employeeId: "emp_demo_8", employeeName: people[7][0], type: "deduction", status: "applied",
+          reason: "مخالفة تعليمات السلامة", amount: 150, action: "خصم",
+          effectiveDate: prev + "-22", issuedAt: prev + "-22", issuedBy: "المالك", createdAt: prev + "-22" }
       ],
       grievances: [
         { id: "grv_demo_1", employeeId: "emp_demo_2", employeeName: people[1][0], subject: "تأخير بدل الانتقال",
