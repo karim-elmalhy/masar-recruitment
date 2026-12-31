@@ -2,9 +2,8 @@
    مسار — شاشات الموديولات (دفعة 1)
    • تفاصيل الرواتب   (بيانات Payroll الحقيقية + كشف الراتب)
    • الهيكل التنظيمي   (الإدارات والمناصب من Departments + Employees)
-   • التأهيل           (المرشحين اللي وصلوا لمرحلة التعيين)
    • الخدمة الذاتية    (مدخل بوابة الموظف والمدير)
-   • العهد والأصول     (محتاجة جداول في الباك-إند — مفيش بيانات وهمية)
+   (التأهيل والعهد والأصول بقوا شاشات حقيقية في dash-hr-v10.js)
    ============================================================ */
 (function () {
   "use strict";
@@ -36,17 +35,6 @@
   function depts() { return arr("departments"); }
   function activeEmps() { return employees().filter(function (e) { return String(e.status) !== "ended"; }); }
   function num0(v) { var n = num(v); return isNaN(n) ? 0 : n; }
-
-  function notYet(title, why, items) {
-    return {
-      title: title,
-      crumb: "لسه مش مبنية",
-      html: '<div class="card"><div class="card-head"><h2>' + esc(title) + '</h2><span class="badge warn">محتاجة جداول في الباك-إند</span></div>' +
-        '<p>' + esc(why) + "</p>" +
-        '<ul style="line-height:2;margin-top:8px">' + (items || []).map(function (i) { return "<li>" + esc(i) + "</li>"; }).join("") + "</ul>" +
-        '<p class="small muted" style="margin-top:12px">مفيش بيانات وهمية هنا عن قصد: الشاشة بتظهر لما يكون ليها تخزين حقيقي في الشيت.</p></div>'
-    };
-  }
 
   /* ============================================================
      1) تفاصيل الرواتب — كل مكوّن في سطر، والفرق عن الشهر اللي فات
@@ -220,51 +208,6 @@
   };
 
   /* ============================================================
-     3) التأهيل — اللي وصلوا لمرحلة التعيين
-     ============================================================ */
-  VIEWS.onboarding = function () {
-    var hired = (S.candidates || []).filter(function (c) {
-      return c.stage === "hired" || c.onboardingStatus;
-    });
-    var rows = hired.map(function (c) {
-      var st = String(c.onboardingStatus || "not_started");
-      var label = st === "done" ? "خلص التأهيل" : st === "in_progress" ? "جاري التأهيل" : "لسه مبدأش";
-      var cls = st === "done" ? "ok" : st === "in_progress" ? "warn" : "";
-      return "<tr><td><b>" + esc(c.name) + "</b></td><td>" + esc(c.jobTitle || "") + "</td>" +
-        "<td>" + esc(c.hireDate || c.updatedAt ? fmtDate(c.hireDate || c.updatedAt) : "—") + "</td>" +
-        '<td><span class="badge ' + cls + '">' + esc(label) + "</span></td>" +
-        '<td class="nowrap">' +
-          '<button class="btn small" data-act="onb-start" data-id="' + esc(c.id) + '">ابدأ</button> ' +
-          '<button class="btn small primary" data-act="onb-done" data-id="' + esc(c.id) + '">تم التأهيل</button>' +
-        "</td></tr>";
-    }).join("");
-
-    return {
-      title: "التأهيل",
-      crumb: hired.length + " داخلين الشركة",
-      html: '<div class="card"><div class="card-head"><h2>استقبال الجدد</h2>' +
-        '<span class="small muted">المرشح بيتحوّل هنا أول ما يوصل مرحلة «تم التعيين» في التوظيف</span></div>' +
-        (hired.length
-          ? '<div class="table-wrap"><table class="data"><thead><tr><th>الاسم</th><th>الوظيفة</th><th>تاريخ التعيين</th><th>حالة التأهيل</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
-          : '<div class="empty"><strong>مفيش حد في التأهيل لسه</strong>لما تعيّن مرشح من «التوظيف» هيظهر هنا تلقائيًا، وتقدر تتابع خطوات استقباله.</div>') +
-        '<p class="small muted" style="margin-top:12px">خطوات التأهيل التفصيلية (توقيع العقد، استلام الجهاز، التعريف بالإدارات) محتاجة جدول مستقل في الباك-إند — دلوقتي الشاشة بتتابع الحالة على ملف المرشح نفسه.</p></div>'
-    };
-  };
-
-  function onbSet(id, status) {
-    var c = (S.candidates || []).filter(function (x) { return String(x.id) === String(id); })[0];
-    if (!c) return;
-    var next = JSON.parse(JSON.stringify(c));
-    next.onboardingStatus = status;
-    D.saveCandidate(next, "تأهيل: " + (status === "done" ? "تم" : "بدأ")).then(function () {
-      D.toast(status === "done" ? "تم التأهيل" : "بدأ التأهيل");
-      D.render();
-    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
-  }
-  A["onb-start"] = function (id) { onbSet(id, "in_progress"); };
-  A["onb-done"] = function (id) { onbSet(id, "done"); };
-
-  /* ============================================================
      4) الخدمة الذاتية — مدخل بوابة الموظف والمدير
      ============================================================ */
   VIEWS.self_service = function () {
@@ -285,18 +228,6 @@
         }).join("") + "</div>" +
         '<p class="small muted" style="margin-top:16px">الصفحات دي مستقلة عن لوحة HR: الموظف بيدخلها بكوده، ومش شايف أي حاجة عن غيره.</p>'
     };
-  };
-
-  /* ============================================================
-     5) العهد والأصول — محتاجة جداول
-     ============================================================ */
-  VIEWS.assets = function () {
-    return notYet("العهد والأصول",
-      "تسليم واسترداد العهد (لابتوب، موبايل، كارت دخول) محتاج جدول Custody في الشيت وربطه بملف الموظف.",
-      ["سجل كل عهدة: النوع، الرقم التسلسلي، تاريخ التسليم",
-        "إقرار استلام بتوقيع الموظف",
-        "تنبيه قبل انتهاء العهدة أو عند ترك الخدمة",
-        "استرداد تلقائي في إجراء نهاية الخدمة"]);
   };
 
   /* ---------- تصدير Excel حقيقي (xlsx) — SheetJS، عناوين عربية وأرقام صح ---------- */

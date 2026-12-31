@@ -116,7 +116,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
-    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, saveTraining_: saveTraining_, enrollTraining_: enrollTraining_, setEnrollmentStatus_: setEnrollmentStatus_, saveCustody_: saveCustody_, returnCustody_: returnCustody_, saveOnboardingTask_: saveOnboardingTask_, onboardingData_: onboardingData_, mySpace_: mySpace_, orgTree_: orgTree_, runPayroll_: runPayroll_,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, saveTraining_: saveTraining_, enrollTraining_: enrollTraining_, setEnrollmentStatus_: setEnrollmentStatus_, saveCustody_: saveCustody_, returnCustody_: returnCustody_, saveOnboardingTask_: saveOnboardingTask_, onboardingData_: onboardingData_, mySpace_: mySpace_, orgTree_: orgTree_, ACTION_GROUP: ACTION_GROUP, ROLE_GROUPS: ROLE_GROUPS, saveCv_: saveCv_, login_: login_, runPayroll_: runPayroll_,' +
     ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -572,6 +572,75 @@ function load(env) {
     var d = T.hrDataAll_();
     return d.schemaVersion === 10;
   })(), String(T.hrDataAll_().schemaVersion));
+})();
+
+/* ---- 12) مجموعات الصلاحيات الأدق + سجل الدخول + حدود الـ CV ---- */
+(function testGroupsAuditCv() {
+  console.log('\n[12] مجموعات الصلاحيات وسجل الدخول وحدود الـ CV');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var us = ss.insertSheet('Users');
+  us.appendRow(T.SHEETS.Users);
+  function addUser(u) { us.appendRow(T.SHEETS.Users.map(function (c) { return u[c] === undefined ? '' : u[c]; })); }
+  addUser({ id: 'usr_1', name: 'هدى', email: 'hoda@masar.example', role: 'hr_manager', active: 'true', employeeId: 'emp_9' });
+  addUser({ id: 'usr_2', name: 'منى', email: 'mona@masar.example', role: 'payroll_officer', active: 'true', employeeId: 'emp_8' });
+  addUser({ id: 'usr_3', name: 'هدى+', email: 'hoda2@masar.example', role: 'hr_manager', active: 'true', employeeId: 'emp_7', grants: 'employees.archive, audit.read' });
+  env.PropertiesService.getScriptProperties().setProperty('ADMIN_PIN', '12345678');
+
+  function can(tok, action) { try { T.requireAction_({ token: tok }, action); return true; } catch (e) { return false; } }
+  var hr = T.makeToken_('usr_1', 'hr_manager');
+  var hrPlus = T.makeToken_('usr_3', 'hr_manager');
+  var pay = T.makeToken_('usr_2', 'payroll_officer');
+
+  ok('HR بيضيف موظف', can(hr, 'saveEmployee'));
+  ok('HR ممنوع من الأرشفة افتراضيًا', !can(hr, 'archiveEmployee'));
+  ok('HR ممنوع من حذف موظف', !can(hr, 'deleteEmployee'));
+  ok('HR ممنوع من اعتماد الرواتب', !can(hr, 'approvePayroll'));
+  ok('HR ممنوع من ملف البنك', !can(hr, 'bankFile'));
+  ok('HR ممنوع من المستخدمين', !can(hr, 'saveUser'));
+  ok('HR ممنوع من مسح السجل', !can(hr, 'auditPurge'));
+  ok('HR ممنوع من قراءة السجل افتراضيًا', !can(hr, 'auditList'));
+  ok('بالمنح بيقرا السجل', can(hrPlus, 'auditList'));
+
+  ok('بالمنح الصريح HR بيأرشف', can(hrPlus, 'archiveEmployee'));
+  ok('والمجموعة الزيادة مش بتفتح الرواتب', !can(hrPlus, 'approvePayroll'));
+  ok('مسؤول الرواتب بيعمل مسير', can(pay, 'runPayroll') && can(pay, 'bankFile'));
+  ok('مسؤول الرواتب ممنوع من الموظفين', !can(pay, 'saveEmployee'));
+
+  ok('hrData بيرجّع صلاحيات الجلسة', (function () {
+    var d = T.hrData_(T.requireAction_({ token: hr }, 'hrData'));
+    return Object.prototype.toString.call(d.permissions) === '[object Array]' && d.permissions.indexOf('employees.write') >= 0;
+  })());
+  ok('المالك صلاحياته *', (function () {
+    var d = T.hrData_(T.requireAction_({ pin: '12345678' }, 'hrData'));
+    return d.permissions && d.permissions[0] === '*';
+  })());
+
+  /* حدود الـ CV */
+  ok('CV من نوع غلط مرفوض', (function () {
+    try { T.saveCv_({ name: 'cv.txt', base64: 'AAA' }, 'x'); return false; }
+    catch (e) { return String(e.message).indexOf('PDF أو Word') >= 0; }
+  })());
+  ok('CV أكبر من 5 ميجا مرفوض', (function () {
+    var big = { length: 6 * 1024 * 1024 };
+    var origDecode = env.Utilities.base64Decode;
+    env.Utilities.base64Decode = function () { return big; };
+    try { T.saveCv_({ name: 'cv.pdf', base64: 'AAA' }, 'x'); return false; }
+    catch (e) { return String(e.message).indexOf('5 ميجا') >= 0; }
+    finally { env.Utilities.base64Decode = origDecode; }
+  })());
+  ok('امتداد ونوع مش متطابقين مرفوض', (function () {
+    try { T.saveCv_({ name: 'cv.pdf', mimeType: 'image/png', base64: 'AAA' }, 'x'); return false; }
+    catch (e) { return String(e.message).indexOf('يطابق') >= 0; }
+  })());
+
+  /* سجل محاولات الدخول */
+  var res = T.login_('hoda@masar.example', 'wrong-pass');
+  ok('الدخول بكلمة سر غلط بيرجع خطأ', res.ok === false);
+  var log = T.readAll_('AuditLog').filter(function (r) { return String(r.action).indexOf('login') === 0; });
+  ok('المحاولة الفاشلة اتسجلت في السجل', log.length >= 1 && log[0].action === 'login_failed', JSON.stringify(log.slice(0, 1)));
+  ok('السجل فيه مصدر الدخول', log[0].source === 'login', String(log[0].source));
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

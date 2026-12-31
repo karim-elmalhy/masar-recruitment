@@ -87,7 +87,7 @@ var SHEETS = {
   Objectives: ['id','employeeId','employeeName','title','description','measure','target','weight','progress',
     'dueDate','status','createdAt','updatedAt'],
   Users: ['id','employeeId','name','email','phone','role','scope','authMethod','passHash','salt',
-    'active','lastLoginAt','createdAt','updatedAt'],
+    'active','lastLoginAt','createdAt','updatedAt','grants'],
   ServiceCatalog: ['code','name','category','description','approverRole','slaHours','fulfillmentSteps',
     'fields','audience','active','sortOrder'],
   CaseEvents: ['id','caseId','at','actorId','actorName','action','note','visibility'],
@@ -872,6 +872,9 @@ function orgTree_(body) {
 
 function hrData_(ctx) {
   var data = hrDataAll_();
+  /* الواجهة بتستخدم دي عشان تخفي الأزرار اللي هتفشل */
+  if (ctx && ctx.owner) data.permissions = ['*'];
+  else if (ctx && ctx.role) data.permissions = (ROLE_GROUPS[ctx.role] || []).concat(userGrants_(ctx.user));
   if (!ctx || !ctx.role || ctx.owner) return data;
   var allow = ROLE_DATA[ctx.role] || [];
   if (allow.indexOf('*') >= 0) return data;
@@ -1015,6 +1018,49 @@ var ROLE_DOMAINS = {
   manager: [],
   employee: []
 };
+/* ---- مجموعات الأكشنز: أدق من النطاق ----
+   كل أكشن ليه مجموعة (مثال employees.write)، والدور بياخد مجموعات،
+   والمستخدم ممكن يتأخدله مجموعة زيادة في عمود grants في جدول Users.
+   الافتراضي إن HR مايقدرش يؤرشف أو يلمس الرواتب أو الإعدادات إلا بمنح صريح. */
+var ACTION_GROUP = {};
+var GROUP_OVERRIDE = {
+  adminData: 'core.read', hrData: 'core.read', employeeDocuments: 'employees.read',
+  listUsers: 'users.read', saveUser: 'users.write',
+  auditList: 'audit.read', auditTrail: 'audit.read', auditSummary: 'audit.read', auditSettings: 'audit.read',
+  listNotifications: 'audit.read', sendNotification: 'audit.write', runExpiryNotices: 'audit.write',
+  auditPurge: 'audit.purge',
+  deleteEmployee: 'employees.archive', archiveEmployee: 'employees.archive', restoreEmployee: 'employees.archive',
+  approvePayroll: 'payroll.approve', runPayroll: 'payroll.run', bankFile: 'payroll.bank', payrollSettings: 'payroll.settings',
+  saveSetting: 'settings.write', saveSettings: 'settings.write', expiryAlerts: 'settings.read',
+  leavePolicy: 'leaves.read', lettersData: 'letters.read', cyclesData: 'performance.read'
+};
+Object.keys(ACTION_DOMAIN).forEach(function (a) {
+  ACTION_GROUP[a] = GROUP_OVERRIDE[a] || (ACTION_DOMAIN[a] + '.write');
+});
+
+var ROLE_GROUPS = {
+  hr_admin: ['*'],
+  hr_manager: ['core.read', 'recruitment.write', 'employees.read', 'employees.write', 'departments.write',
+    'attendance.write', 'leaves.write', 'leaves.read', 'documents.write', 'requests.write',
+    'performance.write', 'performance.read', 'letters.write', 'letters.read',
+    'relations.write', 'training.write', 'assets.write', 'onboarding.write'],
+  payroll_officer: ['core.read', 'employees.read', 'payroll.write', 'payroll.run', 'payroll.bank',
+    'letters.read'],
+  recruiter: ['core.read', 'recruitment.write', 'employees.read'],
+  manager: [], employee: []
+};
+
+/* grants المستخدم: نص مفصول بفواصل أو JSON array */
+function userGrants_(user) {
+  var raw = user && user.grants;
+  if (!raw) return [];
+  if (Object.prototype.toString.call(raw) === '[object Array]') return raw.map(String);
+  var txt = String(raw).trim();
+  if (!txt) return [];
+  if (txt.charAt(0) === '[') { try { return JSON.parse(txt).map(String); } catch (e) { return []; } }
+  return txt.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+}
+
 /* استثناءات فردية: أكشن معيّن يتضاف لدور من غير ما يفتح النطاق كله */
 var ROLE_EXTRA_ACTIONS = {
   payroll_officer: ['lettersData', 'issueLetter'],
@@ -1096,10 +1142,11 @@ function requireAction_(body, action) {
   }
   var ctx = parseToken_(body && body.token || '');
   if (!ctx) throw new Error('الجلسة انتهت. سجّل دخول تاني.');
-  var allowed = ROLE_DOMAINS[ctx.role] || [];
+  var group = ACTION_GROUP[action] || domain;
+  var allowed = (ROLE_GROUPS[ctx.role] || []).concat(userGrants_(ctx.user));
   var extra = ROLE_EXTRA_ACTIONS[ctx.role] || [];
-  if (allowed.indexOf('*') < 0 && allowed.indexOf(domain) < 0 && extra.indexOf(action) < 0) {
-    throw new Error('مالكش صلاحية للعملية دي (' + (ROLE_LABEL_AR[ctx.role] || ctx.role) + ' — ' + domain + ').');
+  if (allowed.indexOf('*') < 0 && allowed.indexOf(group) < 0 && allowed.indexOf(domain) < 0 && extra.indexOf(action) < 0) {
+    throw new Error('مالكش صلاحية للعملية دي (' + (ROLE_LABEL_AR[ctx.role] || ctx.role) + ' — ' + group + ').');
   }
   setAuditActor_({ id: ctx.user.id, name: ctx.user.name || ctx.user.email || '', role: ctx.role });
   return ctx;
@@ -1156,7 +1203,10 @@ function login_(identity, password) {
   var user = readAll_('Users').filter(function (u) {
     return (String(u.email || '').toLowerCase() === key) || (phoneKey_(u.phone) && phoneKey_(u.phone) === phoneKey_(key));
   })[0];
-  if (!user) return { ok: false, error: 'بيانات الدخول غير صحيحة' };
+  if (!user) {
+    logAuthEvent_('login_failed', key, 'مستخدم غير موجود');
+    return { ok: false, error: 'بيانات الدخول غير صحيحة' };
+  }
   if (String(user.active) === 'false' || user.active === false) return { ok: false, error: 'الحساب موقوف. كلّم HR' };
   var ok = hashPass_(password, user.salt) === user.passHash;
   if (!ok) {
@@ -1171,10 +1221,24 @@ function login_(identity, password) {
       }
     }
   }
-  if (!ok) return { ok: false, error: 'بيانات الدخول غير صحيحة' };
+  if (!ok) {
+    logAuthEvent_('login_failed', key, 'كلمة سر غلط');
+    return { ok: false, error: 'بيانات الدخول غير صحيحة' };
+  }
   user.lastLoginAt = new Date().toISOString();
   updateRow_('Users', user);
+  logAuthEvent_('login_ok', key, 'دخول ناجح');
   return { ok: true, token: makeToken_(user.id, user.role), user: publicUser_(user) };
+}
+
+/* سجل محاولات الدخول: بيتكتب في AuditLog بنفس آلية auditHook_ */
+function logAuthEvent_(action, identity, note) {
+  try {
+    setAuditActor_({ id: 'auth', name: String(identity || '').slice(0, 80), role: 'auth' });
+    auditHook_('Users', action, null, { id: loginKey_(identity), key: loginKey_(identity) },
+      { source: 'login', note: String(note || '') });
+  } catch (e) { /* السجل مايوقفش الدخول */ }
+  finally { setAuditActor_(null); }
 }
 
 function saveUser_(u) {

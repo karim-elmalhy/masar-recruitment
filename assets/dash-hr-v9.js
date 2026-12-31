@@ -61,16 +61,7 @@
       "بيانات الموظفين مش متاحة: <b>" + esc(S.hrError) + "</b><br>" +
       "ركّب نسخة <b>apps-script/Code.gs</b> المحدّثة مرة واحدة (الإعدادات ← Apps Script ← الصق الملف ← Deploy ← New version). بيانات التوظيف القديمة زي ما هي.</div>";
   }
-  function stageTwo(name, items) {
-    return {
-      title: name,
-      crumb: "المرحلة الثانية",
-      html: '<div class="card"><div class="card-head"><h2>' + esc(name) + '</h2><span class="badge warn">المرحلة الثانية</span></div>' +
-        '<p class="small muted">الوحدة دي متصممة ومخطط لها، لكن لسه محتاجة جداول وتخزين في الباك-إند. مش هتلاقي فيها بيانات وهمية — هتتفعّل لما المرحلة الثانية تتركب.</p>' +
-        '<ul class="small" style="line-height:2;margin-top:10px">' + items.map(function (i) { return "<li>" + esc(i) + "</li>"; }).join("") + "</ul>" +
-        "</div>"
-    };
-  }
+
 
   /* ---------------- نظرة عامة ---------------- */
   VIEWS.hr_overview = function () {
@@ -1619,7 +1610,7 @@
             capRow("payroll", "الرواتب") + capRow("performance", "التقييم والأداء") + capRow("requests", "الطلبات والشكاوى") +
             "<tr><td>التوظيف</td><td><span class=\"badge ok\">شغال</span></td></tr>" +
           "</tbody></table>" +
-          '<p class="small muted" style="margin-top:10px">الوحدات اللي مكتوب عليها «المرحلة الثانية» محتاجة جداولها في الباك-إند، وهتتفعّل بعد تركيب نسخة Code.gs الجديدة مرة واحدة.</p>' +
+          '<p class="small muted" style="margin-top:10px">الوحدات كلها بقت شغالة على جداول الباك-إند: الجزاءات، التظلمات، التدريب، العهد، ومهام التأهيل.</p>' +
         "</div></div>"
     };
   };
@@ -2457,26 +2448,27 @@
     };
   };
 
-  /* صفحات الموديولات اللي لسه محتاجة جداول في الباك-إند */
-  VIEWS.penalties = function () {
-    return stageTwo("الجزاءات", ["أنواع الجزاءات وسياسة كل نوع (تنبيه، خصم، إيقاف)", "ربط الجزاء بدورة الرواتب كخصم",
-      "سجل الجزاءات على ملف الموظف", "إشعار الموظف بالجزاء وسبب التوقيع"]);
-  };
-  VIEWS.grievances = function () {
-    return stageTwo("التظلمات", ["تقديم تظلم على جزاء أو تقييم", "مسار مراجعة مستقل عن اللي أصدر القرار",
-      "مدة الرد وسياسة التصعيد", "أثر التظلم على الجزاء أو التقييم"]);
-  };
-  VIEWS.loans = function () {
-    return stageTwo("السلف", ["طلب سلفة وحد أقصى للسلفة", "عدد الأقساط والخصم الشهري", "رصيد السلفة على ملف الموظف",
-      "خصم تلقائي في دورة الرواتب"]);
-  };
-  VIEWS.training = function () {
-    return stageTwo("التدريب", ["برامج تدريبية بمددها وتكلفتها", "ترشيح موظفين للبرنامج", "حضور التدريب وشهاداته",
-      "ربط التدريب بفجوات التقييم"]);
-  };
+  /* مصفوفة التدريب: عرض بسيط من بيانات الترشيحات (الجدول بقى موجود في الباك-إند) */
   VIEWS.training_matrix = function () {
-    return stageTwo("مصفوفة التدريب", ["المهارات المطلوبة لكل وظيفة", "مستوى كل موظف في كل مهارة",
-      "الفجوة بين المطلوب والموجود", "خطة تدريب مبنية على الفجوات"]);
+    var trs = S.hr.trainings || [];
+    var ens = S.hr.trainingEnrollments || [];
+    var emps = (S.hr.employees || []).filter(function (e) { return String(e.status) !== "ended"; });
+    var rows = emps.map(function (e) {
+      var mine = ens.filter(function (x) { return String(x.employeeId) === String(e.id); });
+      var done = mine.filter(function (x) { return x.status === "completed"; }).length;
+      var titles = mine.map(function (x) {
+        var t = trs.filter(function (y) { return String(y.id) === String(x.trainingId); })[0] || {};
+        return (t.title || "—") + (x.status === "completed" ? " ✓" : "");
+      }).join("، ");
+      return "<tr><td>" + esc(e.name) + "</td><td>" + mine.length + "</td><td>" + done +
+        "</td><td>" + esc(titles || "—") + "</td></tr>";
+    }).join("");
+    return {
+      title: "مصفوفة التدريب", crumb: "التدريب",
+      html: hrGuard() + '<div class="card"><div class="card-head"><h3>تدريب الفريق</h3></div>' +
+        (emps.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>مرشّح لـ</th><th>أتم</th><th>البرامج</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+          : '<p class="small muted">مفيش موظفين على رأس العمل.</p>') + "</div>"
+    };
   };
 
   window.HRViews = VIEWS;
