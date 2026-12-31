@@ -301,14 +301,42 @@
 
   function viewReviews(d) {
     var list = (d.reviews || []).slice().sort(function (a, b) { return String(b.period).localeCompare(String(a.period)); });
+    function ackRow(r) {
+      if (r.status !== "final") return "";
+      if (r.acknowledgedAt) return badge("إنت أقررت بالتقييم", "ok");
+      return '<button class="btn small primary" type="button" data-ack="' + esc(r.id) + '">إقرار بالتقييم</button>';
+    }
     return '<div class="me-card"><h2>تقييمي</h2>' +
+      '<p class="small muted">التقييم الذاتي بتعمله في الأول، بعدين المدير بيقيّم، وفي الآخر بتقر إنك شفت التقييم النهائي.</p>' +
       (list.length ? list.map(function (r) {
         var self = r.selfToken ? (r.selfSubmittedAt ? badge("تقييمك الذاتي اتسلّم", "ok")
           : '<a class="btn small primary" href="self-review.html?t=' + encodeURIComponent(r.selfToken) + '">املا التقييم الذاتي</a>') : "";
-        return '<div class="me-row"><div><b>' + esc(r.period || "") + "</b><div class=\"small muted\">" +
-          (r.total ? "الدرجة " + esc(r.total) + " من 5 · " + esc(r.rating || "") : "لسه تحت المراجعة") + "</div></div>" +
-          (self || "") + "</div>";
+        var selfLine = r.selfTotal ? " · تقييمك الذاتي " + esc(r.selfTotal) : "";
+        return '<div class="me-row"><div><b>' + esc(r.period || "") + "</b>" +
+          '<div class="small muted">' +
+          (r.total ? "درجة المدير " + esc(r.total) + " من 5 · " + esc(r.rating || "") + selfLine
+            : (r.selfSubmittedAt ? "تقييمك اتسلّم — مستني تقييم المدير" : "لسه تحت المراجعة")) +
+          "</div>" +
+          (r.managerNote ? '<div class="small muted">ملاحظة المدير: ' + esc(r.managerNote) + "</div>" : "") +
+          (r.acknowledgedAt ? '<div class="small muted">أقررت في ' + esc(fmtDate(r.acknowledgedAt)) + "</div>" : "") +
+          "</div>" + (self || "") + ackRow(r) + "</div>";
       }).join("") : '<div class="me-empty">مفيش تقييمات لسه.</div>') + "</div>";
+  }
+
+  function acknowledge(reviewId, btn) {
+    var comment = window.prompt("تحب تضيف تعليق؟ (اختياري)", "");
+    if (comment === null) return;
+    btn.disabled = true;
+    api({ action: "ackReview", token: S.token, id: reviewId, comment: comment || "" }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || "تعذّر الإقرار");
+      api({ action: "meData", token: S.token }).then(function (d) {
+        S.data = d;
+        render();
+      }).catch(function () { render(); });
+    }).catch(function (e) {
+      btn.disabled = false;
+      window.alert(e.message || "تعذّر الإقرار");
+    });
   }
 
   function viewProfile(d) {
@@ -341,6 +369,9 @@
     if (cf) cf.addEventListener("submit", function (ev) { ev.preventDefault(); submitCase(); });
     Array.prototype.forEach.call(document.querySelectorAll("[data-slip]"), function (b) {
       b.addEventListener("click", function () { printSlip(b.getAttribute("data-slip")); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-ack]"), function (b) {
+      b.addEventListener("click", function () { acknowledge(b.getAttribute("data-ack"), b); });
     });
   }
 
