@@ -3657,8 +3657,11 @@ function computePayrollLine_(input) {
   var bonus = numOr0_(line.bonus);
   var ins;
   if (useItems) {
-    /* التأمينات على البنود الخاضعة للتأمينات بس، مش على الأساسي */
-    var insBase = capInsuranceBase_(itemTotals.insurableBase);
+    /* التأمينات على البنود الخاضعة للتأمينات بس، مش على الأساسي.
+       وفي شهر الخروج بتتحسب على الأجر الجزئي — مش على الشهر الكامل. */
+    var rawInsBase = itemTotals.insurableBase;
+    if (isPartial) rawInsBase = Math.round(rawInsBase * Math.max(0, Math.min(1, prorataWorkedDays / prorataFullDays)) * 100) / 100;
+    var insBase = capInsuranceBase_(rawInsBase);
     ins = {
       base: insBase,
       employee: Math.round(insBase * payrollNum_('payroll.insurance.employeeRate', 11)) / 100,

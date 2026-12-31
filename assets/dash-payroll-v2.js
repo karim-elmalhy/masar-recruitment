@@ -78,9 +78,10 @@
           '<td class="money">' + esc(money(l.allowances)) + "</td>" +
           '<td class="money">' + esc(money(l.overtime)) + "</td>" +
           '<td class="money strong">' + esc(money(lineGross(l))) + "</td>" +
-          '<td class="money">' + esc(money(ded)) + "</td>" +
-          '<td class="money">' + esc(money(l.employeeInsurance || l.insurance)) + "</td>" +
-          '<td class="money">' + esc(money(l.tax)) + "</td>" +
+          /* الخصومات زرار: أي محاسب بيجمع العمود بالقلم لازم يشوف البنود اللي جواه */
+          '<td class="money"><button class="btn small ghost" type="button" data-act="pay-deduct" data-id="' + esc(l.id) + '">' + esc(money0(ded)) + "</button></td>" +
+          '<td class="money">' + esc(money0(l.employeeInsurance || l.insurance)) + "</td>" +
+          '<td class="money">' + esc(money0(l.tax)) + "</td>" +
           '<td class="money strong">' + esc(money(l.net)) + "</td>" +
           '<td class="money">' + esc(money(num(l.costToCompany) || (num(l.gross) + (num(l.employerInsurance) || Math.round((num(l.insuranceBase) || num(l.basic)) * 18.75 / 100))))) + "</td>" +
           '<td><span class="pill ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[l.status] || l.status || "مسودة") + "</span></td>" +
@@ -245,6 +246,12 @@
 
   /* شرائح التأخير: المعادلة بتتقيّم في الباك إند، والشاشة بتعرضها زي ما هي */
   /* شرائح التأخير مش جزء من hrData — ليها إجراء خاص (lateBrackets) */
+  /* صفر في عمود فلوس بيتكتب 0.00 — الفراغ والشرطة بيخلوا المحاسب يشك في العمود */
+  function money0(v) {
+    var n = num(v);
+    return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + " ج.م";
+  }
+
   /* سطر شهر خروج: الموظف اللي آخر يوم عمله في الشهر ده */
   function isExit(l) { return String(l && l.partial) === "1" || String(l && l.partial) === "true"; }
 
@@ -448,6 +455,33 @@
   }
 
   /* ---------- كشف الراتب المفصّل ---------- */
+  /* بنود الخصم لسطر واحد — مجموعها لازم يساوي عمود «الخصومات» بالهللة */
+  A["pay-deduct"] = function (id) {
+    var l = arr("payroll").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!l) return;
+    var parts = [
+      ["غياب", num(l.absenceDeduction), num(l.absentDays) ? D.pl(num(l.absentDays), "يوم") + " غياب" : ""],
+      ["تأخير", num(l.lateDeduction), num(l.lateMinutes) ? num(l.lateMinutes) + " دقيقة" : ""],
+      ["تأمينات (حصة العامل)", num(l.employeeInsurance || l.insurance), num(l.insuranceBase) ? "على أجر تأميني " + money0(num(l.insuranceBase)) : ""],
+      ["ضريبة دخل", num(l.tax), ""],
+      ["صندوق الشهداء", num(l.martyrsFund), ""],
+      ["سلفة", num(l.loanDeduction), ""],
+      ["خصومات أخرى (جزاءات)", num(l.otherDeductions), ""]
+    ];
+    var total = parts.reduce(function (a, x) { return a + x[1]; }, 0);
+    D.modal("<h2>بنود الخصم — " + esc(l.employeeName || "") + "</h2>" +
+      '<p class="small muted">' + esc(monthLabel(l.month)) + "</p>" +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>البند</th><th class="money">المبلغ</th></tr></thead><tbody>' +
+        parts.map(function (x) {
+          return "<tr><td>" + esc(x[0]) + (x[2] ? '<div class="cell-sub">' + esc(x[2]) + "</div>" : "") +
+            '</td><td class="money">' + esc(money0(x[1])) + "</td></tr>";
+        }).join("") +
+        '<tr><td><b>الإجمالي</b></td><td class="money"><b>' + esc(money0(total)) + "</b></td></tr>" +
+      "</tbody></table></div>" +
+      '<div class="stack" style="gap:8px;margin-top:10px"><button class="btn" data-act="print-payslip" data-id="' + esc(l.id) + '">كشف الراتب كامل</button>' +
+      '<button class="btn" data-act="close-modal">إغلاق</button></div>');
+  };
+
   A["print-payslip"] = function (id) {
     var l = arr("payroll").filter(function (x) { return String(x.id) === String(id); })[0];
     if (!l) return;
@@ -616,6 +650,11 @@
       "<table><thead><tr><th colspan='2'>الاستقطاعات</th></tr></thead><tbody>" + rows(deductions) +
         "<tr class='strong'><td>إجمالي الاستقطاعات</td><td>" + esc(amt(ded)) + "</td></tr></tbody></table>" +
       "<div class='net'><span>الصافي المستحق</span><span>" + esc(amt(net)) + "</span></div>" +
+      /* شهر خروج: الكشف لازم يقول إن ده مرتب جزئي، وإلا يبان كأنه خصم كبير */
+      ((String(l.partial) === "1" || String(l.partial) === "true")
+        ? "<p style='font-size: 12px;color:#8a5a00;margin-top:8px'>شهر خروج — مرتب جزئي على " + esc(D.pl(num(l.workedDays), "يوم عمل")) +
+          " من " + esc(num(l.workDays) || 26) + ". الباقي (مكافأة نهاية الخدمة وبدل الإجازات) في كشف التسوية.</p>"
+        : "") +
       (slip && num(slip.employerInsurance) ? "<p style='font-size: 12px;color:#6b7c79;margin-top:8px'>حصة صاحب العمل في التأمينات (مش من الراتب): " + esc(money(slip.employerInsurance)) + "</p>" : "") +
       "<div class='sign'><div>توقيع الموظف</div><div>الموارد البشرية</div></div>" +
       "<div class='foot'><span>صادر في " + esc(D.fmtDate(today())) + "</span><span>" + esc(brand) + "</span></div>" +
