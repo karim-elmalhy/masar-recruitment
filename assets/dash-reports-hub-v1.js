@@ -65,7 +65,7 @@
 
   function tile(label, value, note) {
     return '<div class="card kpi-tile" style="margin:0"><div class="small muted">' + esc(label) + "</div>" +
-      '<div style="font-size:22px;font-weight:800;margin-top:4px">' + esc(value) + "</div>" +
+      '<div style="font-size:22px;font-weight:800;margin-top:4px;white-space:nowrap;overflow-wrap:normal">' + esc(value) + "</div>" +
       (note ? '<div class="small muted" style="margin-top:2px">' + esc(note) + "</div>" : "") + "</div>";
   }
 
