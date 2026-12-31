@@ -1929,6 +1929,7 @@
         fld("company.insuranceNo", "الرقم التأميني للمنشأة", "") +
         fld("company.logoUrl", "رابط اللوجو (Drive أو رابط مباشر)", "https://…") +
         fld("company.legalLine", "سطر إضافي تحت الاسم", "") +
+        fld("payroll.currency", "عملة المسير", "EGP") +
       "</div>" +
       '<div class="field" style="margin-top:10px"><label for="co_logo_file">أو ارفع اللوجو (PNG/JPG لحد 2 ميجا)</label>' +
         '<input class="input" id="co_logo_file" type="file" accept="image/png,image/jpeg" data-act="upload-logo-file"></div>' +

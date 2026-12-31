@@ -55,6 +55,21 @@
     var v = (S.hr || {})[k];
     return Object.prototype.toString.call(v) === "[object Array]" ? v : [];
   }
+  /* مواقع البصمة مش جزء من hrData — ليها إجراء خاص (punchLocations) */
+  function punchLocs() {
+    if (!S.punchLocs) S.punchLocs = { list: null, busy: false };
+    var st2 = S.punchLocs;
+    if (!st2.list && !st2.busy) {
+      st2.busy = true;
+      api({ action: "punchLocations" }).then(function (r) {
+        st2.list = (r && r.locations) || [];
+        st2.busy = false;
+        D.render();
+      }).catch(function () { st2.list = []; st2.busy = false; D.render(); });
+    }
+    return st2.list || [];
+  }
+  function punchList() { return S.punchLocs && S.punchLocs.list ? S.punchLocs.list : []; }
 
   var COMPANY_FIELDS = [
     ["company.name", "اسم الشركة القانوني", "text", true],
@@ -176,7 +191,7 @@
   }
 
   function stepPunch() {
-    var locs = arr("punchLocations");
+    var locs = punchLocs();
     var rows = locs.map(function (l) {
       return { text: "<b>" + esc(l.name || "") + '</b> <span class="muted" dir="ltr">' + esc(l.lat) + ", " + esc(l.lng) + " · " + esc(l.radiusMeters || "") + "m</span>",
         badge: '<span class="badge ok">محفوظ</span>' };
@@ -203,7 +218,8 @@
     if (!arr("leaveTypes").length) out.push({ step: 2, text: "مفيش أنواع إجازات" });
     if (!arr("leaveGroups").length) out.push({ step: 2, text: "مفيش مجموعة إجازات" });
     if (!arr("lateBrackets").length) out.push({ step: 3, text: "مفيش شرائح تأخير — الخصم هيفضل صفر" });
-    if (!arr("punchLocations").length) out.push({ step: 4, text: "مفيش مواقع بصمة — الحضور من الموبايل مش هيشتغل" });
+    if (S.punchLocs && S.punchLocs.list && !S.punchLocs.list.length) out.push({ step: 4, text: "مفيش مواقع بصمة — الحضور من الموبايل مش هيشتغل" });
+    else if (!S.punchLocs || !S.punchLocs.list) punchLocs();
     if (!arr("employees").length) out.push({ step: -1, text: "مفيش موظفين — أضف أول موظف من شاشة الموظفين بعد ما تخلص" });
     return out;
   }
@@ -258,7 +274,8 @@
     var s = st();
     s.saved = msg;
     s.error = "";
-    return D.loadHr().then(function () { D.render(); });
+    S.punchLocs = null;
+    return D.loadHr().then(function () { return punchLocs(); }).then(function () { D.render(); });
   }
   function failed(e) {
     var s = st();
@@ -359,6 +376,73 @@
       .catch(failed);
   };
 
+  /* ---------- إدارة مواقع البصمة بعد المعالج ----------
+     المعالج هو الباب الأول، لكن الـHR محتاج يضيف/يعدّل موقع بعد كده.
+     الإجراءين موجودين (savePunchLocation / deletePunchLocation) — شاشة بس. */
+  VIEWS.punch_locations = function () {
+    var locs = punchLocs();
+    var rows = locs.map(function (l) {
+      return '<div class="result-line" style="border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap;gap:8px">' +
+        "<b>" + esc(l.name || "") + "</b>" +
+        '<span class="muted" dir="ltr">' + esc(l.lat) + ", " + esc(l.lng) + " · " + esc(l.radiusMeters || "") + "م</span>" +
+        '<span class="spacer"></span>' +
+        '<button class="btn small" data-act="pl-edit" data-id="' + esc(l.id) + '">تعديل</button>' +
+        '<button class="btn small danger" data-act="pl-del" data-id="' + esc(l.id) + '">حذف</button>' +
+        "</div>";
+    }).join("");
+    return {
+      title: "مواقع البصمة", crumb: D.pl(locs.length, "موقع"),
+      html: '<div class="page-head"><div>' +
+        '<p class="small muted">الأماكن اللي الموظف يقدر يسجّل حضوره منها من الموبايل. أي موقع بره النطاق بيرفض البصمة.</p></div>' +
+        '<div class="file-actions"><button class="btn primary" data-act="pl-edit">موقع جديد</button></div></div>' +
+        (locs.length ? '<div class="card">' + rows + "</div>"
+          : (window.MasarSetupHint ? window.MasarSetupHint("مفيش مواقع بصمة لسه", 4) : '<div class="empty"><strong>مفيش مواقع</strong></div>'))
+    };
+  };
+
+  A["pl-edit"] = function (id) {
+    var l = punchList().filter(function (x) { return String(x.id) === String(id); })[0] || {};
+    D.modal("<h2>" + (l.id ? "تعديل موقع" : "موقع بصمة جديد") + "</h2>" +
+      '<input type="hidden" id="plId" value="' + esc(l.id || "") + '">' +
+      '<div class="field"><label for="plName">اسم الموقع *</label><input class="input" id="plName" value="' + esc(l.name || "") + '"></div>' +
+      '<div class="grid two">' +
+        '<div class="field"><label for="plLat">خط العرض *</label><input class="input" id="plLat" dir="ltr" value="' + esc(l.lat === undefined ? "" : l.lat) + '"></div>' +
+        '<div class="field"><label for="plLng">خط الطول *</label><input class="input" id="plLng" dir="ltr" value="' + esc(l.lng === undefined ? "" : l.lng) + '"></div>' +
+        '<div class="field"><label for="plRadius">نصف القطر (متر)</label><input class="input" id="plRadius" type="number" min="50" value="' + esc(l.radiusMeters || 150) + '"></div>' +
+      "</div>" +
+      '<div class="error-box" id="plError" role="alert" hidden></div>' +
+      '<div class="modal-foot"><button class="btn" data-act="close-modal">إلغاء</button>' +
+      '<button class="btn primary" data-act="pl-save">حفظ</button></div>');
+  };
+
+  A["pl-save"] = function () {
+    var el = document.getElementById("plError");
+    function bad(m) { if (el) { el.hidden = false; el.textContent = m; } }
+    var name = String(fieldVal("plName") || "").trim();
+    var lat = Number(fieldVal("plLat")), lng = Number(fieldVal("plLng"));
+    if (!name) { bad("اكتب اسم الموقع."); return; }
+    if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) { bad("الإحداثيات مطلوبة."); return; }
+    var payload = { name: name, lat: lat, lng: lng, radiusMeters: num(fieldVal("plRadius")) || 150 };
+    var id = fieldVal("plId");
+    if (id) payload.id = id;
+    api({ action: "savePunchLocation", location: payload })
+      .then(function () { D.closeModal(); return afterSave(id ? "اتعدّل الموقع." : "اتضاف الموقع."); })
+      .catch(function (e) { bad((e && e.message) || "ماحصلش حفظ."); });
+  };
+
+  A["pl-del"] = function (id) {
+    var l = punchList().filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!l) return;
+    D.modal("<h2>حذف موقع</h2><p>هيتشال موقع <b>" + esc(l.name || "") + "</b> — البصمة من المكان ده مش هتتقبل بعده.</p>" +
+      '<div class="modal-foot"><button class="btn" data-act="close-modal">رجوع</button>' +
+      '<button class="btn danger" data-act="pl-del-ok" data-id="' + esc(id) + '">احذف</button></div>');
+  };
+  A["pl-del-ok"] = function (id) {
+    api({ action: "deletePunchLocation", id: id })
+      .then(function () { D.closeModal(); return afterSave("اتحذف الموقع."); })
+      .catch(function (e) { D.toast((e && e.message) || "ماحصلش حذف", true); });
+  };
+
   /* أي شاشة فاضية تقدر تنادي الخطوة اللي بتملّيها — الباب واحد مش رسالة عامة */
   A["setup-goto"] = function (id) {
     var s2 = st();
@@ -375,4 +459,5 @@
   };
 
   if (D.addNav) D.addNav("settings", [["setup", "أول تشغيل"]]);
+  if (D.addNav) D.addNav("att", [["punch_locations", "مواقع البصمة"]]);
 })();
