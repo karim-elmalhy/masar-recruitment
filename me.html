@@ -37,6 +37,8 @@
   .me-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   .me-kpi { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
   .me-kpi .n { font-size: 22px; font-weight: 800; color: #0b5e52; }
+  /* قيمة نصية (تاريخ) في نفس ارتفاع الكروت: سطر واحد وخط أصغر بدل ما تتقطّع */
+  .me-kpi .n-date { font-size: 15px; white-space: nowrap; }
   .me-kpi .l { font-size: 12.5px; font-weight: 700; }
   .me-kpi .h { font-size: 12px; color: var(--muted); }
   .me-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
@@ -173,7 +175,7 @@
         esc(phrase(openReq, { one: "طلب مفتوح", two: "طلبان مفتوحان", few: "طلبات مفتوحة", many: "طلبًا مفتوحًا" })) +
         '</div><div class="h">مع HR</div></div>' +
       '<div class="me-kpi"><div class="n">' + (lastPay ? money(lastPay.net) : "—") + '</div><div class="l">آخر صافي راتب</div><div class="h">' + (lastPay ? esc(monthLabel(lastPay.month)) : "لسه مفيش") + '</div></div>' +
-      '<div class="me-kpi"><div class="n">' + (e.hireDate ? fmtDate(e.hireDate) : "—") + '</div><div class="l">تاريخ التعيين</div><div class="h">' + esc(e.jobTitle || "") + '</div></div>' +
+      '<div class="me-kpi"><div class="n n-date">' + (e.hireDate ? esc(fmtDate(e.hireDate)) : "—") + '</div><div class="l">تاريخ التعيين</div><div class="h">' + esc(e.jobTitle || "") + '</div></div>' +
       "</div>" +
       noticesCard() +
       (pendingSelf.length ? '<div class="me-card"><h2>محتاج منك خطوة</h2>' + pendingSelf.map(function (r) {
@@ -307,6 +309,12 @@
             '<option value="maternity">وضع</option><option value="paternity">أبوة</option><option value="unpaid">بدون أجر</option>' +
             "</select></div>";
         }
+        if (FIELD_TYPE[f] === "date") {
+          /* تاريخ بصيغة يوم/شهر/سنة — نوع date في المتصفح بيعرض شهر/يوم/سنة (أمريكي) */
+          return '<div class="field" style="margin-top:10px"><label for="' + id + '">' + esc(label) + "</label>" +
+            '<input class="input" id="' + id + '" inputmode="numeric" dir="ltr" placeholder="يوم/شهر/سنة" data-date="1">' +
+            '<div class="small muted" id="' + id + '_echo" style="margin-top:4px"></div></div>';
+        }
         return '<div class="field" style="margin-top:10px"><label for="' + id + '">' + esc(label) + "</label>" +
           '<input class="input" id="' + id + '" type="' + (FIELD_TYPE[f] || "text") + '"></div>';
       }).join("") +
@@ -316,14 +324,50 @@
       "</form></div>";
   }
 
+  /* يوم/شهر/سنة → YYYY-MM-DD (وبيقبل YYYY-MM-DD كمان) */
+  function parseArabicDate(v) {
+    var t = String(v || "").trim().replace(/[\s.\-]/g, "/");
+    var m;
+    if ((m = t.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/))) return m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]);
+    if ((m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return m[3] + "-" + pad2(m[2]) + "-" + pad2(m[1]);
+    return "";
+  }
+  function pad2(n) { n = String(n); return n.length < 2 ? "0" + n : n; }
+  function textContentSet(el, v) { el.textContent = v; }
+
+  function bindDateInputs() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-date]"), function (inp) {
+      inp.addEventListener("input", function () {
+        var iso = parseArabicDate(inp.value);
+        var echo = document.getElementById(inp.id + "_echo");
+        if (!echo) return;
+        echo.textContent = iso ? "= " + fmtDate(iso) : (inp.value.trim() ? "الصيغة: يوم/شهر/سنة" : "");
+        echo.style.color = iso || !inp.value.trim() ? "" : "#b42318";
+      });
+    });
+  }
+
   function submitCase() {
     var sv = S.service;
     if (!sv || S.busy) return;
     var fields = {};
+    var badDate = "";
     (sv.fields || []).forEach(function (f) {
       var el = document.getElementById("cf_" + f);
-      if (el && el.value.trim()) fields[f] = el.value.trim();
+      if (!el || !el.value.trim()) return;
+      if (el.getAttribute("data-date")) {
+        var iso = parseArabicDate(el.value);
+        if (!iso) { badDate = f; return; }
+        fields[f] = iso;
+        return;
+      }
+      fields[f] = el.value.trim();
     });
+    if (badDate) {
+      var de = document.getElementById("caseError");
+      if (de) { de.hidden = false; textContentSet(de, "التاريخ لازم يكون بصيغة يوم/شهر/سنة — مثال 01/12/2026"); }
+      return;
+    }
     var note = (document.getElementById("cf_note") || {}).value || "";
     if (note.trim()) fields.note = note.trim();
     if (!Object.keys(fields).length) {
@@ -787,6 +831,7 @@
     if (back) back.addEventListener("click", function () { S.service = null; render(); });
     var cf = document.getElementById("caseForm");
     if (cf) cf.addEventListener("submit", function (ev) { ev.preventDefault(); submitCase(); });
+    bindDateInputs();
     Array.prototype.forEach.call(document.querySelectorAll("[data-slip-toggle]"), function (b) {
       b.addEventListener("click", function () {
         var id = b.getAttribute("data-slip-toggle");

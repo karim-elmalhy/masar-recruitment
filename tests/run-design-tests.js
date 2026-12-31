@@ -1,6 +1,6 @@
 /* اختبارات نظام التصميم — node tests/run-design-tests.js */
 'use strict';
-var fs = require('fs'), path = require('path');
+var fs = require('fs'), path = require('path'), vm = require('vm');
 var pass = 0, fail = 0;
 function ok(label, cond, extra) {
   if (cond) { pass++; console.log('  PASS  ' + label); }
@@ -47,6 +47,42 @@ ok('مفيش font-size أصغر من ' + FLOOR + 'px في أي ملف', bad.leng
 
 var doc = fs.readFileSync(path.join(ROOT, 'DESIGN.md'), 'utf8');
 ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.test(doc));
+
+/* ---- العدد مع الاسم: القاعدة كلها مغطاة، ومفيش رقم عريان جنب اسم جمع ---- */
+(function testArabicCounts() {
+  console.log('\n[العدد مع الاسم]');
+  var src = fs.readFileSync(path.join(ROOT, 'assets', 'count-ar-v1.js'), 'utf8');
+  var sandbox = { window: {} };
+  vm.runInNewContext(src, sandbox);
+  var C = sandbox.window.MasarCount;
+  var p = C.phrase;
+  var day = { one: 'يوم واحد معتمد', two: 'يومان معتمدان', few: 'أيام معتمدة', many: 'يومًا معتمدًا', zero: 'يوم معتمد' };
+  ok('صفر → مفرد: «0 يوم معتمد»', p(0, day) === '0 يوم معتمد', p(0, day));
+  ok('واحد → مفرد: «يوم واحد معتمد»', p(1, day) === 'يوم واحد معتمد', p(1, day));
+  ok('اتنين → مثنى بدون رقم', p(2, day) === 'يومان معتمدان', p(2, day));
+  ok('5 → جمع: «5 أيام معتمدة»', p(5, day) === '5 أيام معتمدة', p(5, day));
+  ok('21 → مفرد منصوب: «21 يومًا معتمدًا»', p(21, day) === '21 يومًا معتمدًا', p(21, day));
+  ok('100 وفوق → مفرد: «100 يوم معتمد»', p(100, day) === '100 يوم معتمد', p(100, day));
+  ok('pl(2,"يوم") مثنى بدون رقم', C.pl(2, 'يوم') === 'يومان', C.pl(2, 'يوم'));
+  ok('pl(5,"يوم") جمع', C.pl(5, 'يوم') === '5 أيام', C.pl(5, 'يوم'));
+
+  /* سكان الملفات: ممنوع رقم عريان جنب اسم جمع */
+  var pages = ['me.html'].map(function (f) { return path.join(ROOT, f); });
+  var bare = [];
+  pages.forEach(function (f) {
+    var text = fs.readFileSync(f, 'utf8');
+    var re = /<\/bdi>\s*(يوم|أيام|طلب|طلبات|قسائم|مستندات|ساعات)\b/g;
+    var m;
+    while ((m = re.exec(text))) {
+      bare.push(path.basename(f) + ' → ' + m[0]);
+    }
+    var re2 = /\+\s*"( يوم| أيام| طلب| طلبات)"/g;
+    while ((m = re2.exec(text))) {
+      bare.push(path.basename(f) + ' → ' + m[0]);
+    }
+  });
+  ok('مفيش رقم عريان جنب اسم جمع في البوابة', bare.length === 0, bare.slice(0, 5).join(' | '));
+})();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);

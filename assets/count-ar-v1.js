@@ -58,7 +58,8 @@
     if (n === 2) return f.two || ("2 " + (f.few || ""));
     if (n >= 3 && n <= 10) return n + " " + (f.few || "");
     if (n >= 11 && n <= 99) return n + " " + (f.many || f.few || "");
-    return n + " " + (f.few || "");
+    /* 100 وفوق: مفرد مجرور — «100 يوم معتمد» */
+    return n + " " + (f.hundreds || f.zero || f.few || "");
   }
 
   window.MasarCount = { pl: pl, phrase: phrase, forms: FORMS };
