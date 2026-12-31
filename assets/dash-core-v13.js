@@ -1471,6 +1471,16 @@
         '<button class="btn small danger" data-act="close-modal">إغلاق</button></div>');
     });
 
+    /* عناصر <select> بتنفّذ إجراءها على change مش على click */
+    document.addEventListener("change", function (ev) {
+      var el = ev.target.closest ? ev.target.closest("select[data-act]") : null;
+      if (!el) return;
+      var nm = el.getAttribute("data-act");
+      if (window.DashActions && window.DashActions[nm]) {
+        window.DashActions[nm](el.getAttribute("data-id") || "", el, ev);
+      }
+    });
+
     document.addEventListener("click", function (ev) {
       var grp = ev.target.closest("[data-navgrp]");
       if (grp) {
