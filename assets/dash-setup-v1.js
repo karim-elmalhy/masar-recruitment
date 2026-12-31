@@ -55,6 +55,11 @@
     var v = (S.hr || {})[k];
     return Object.prototype.toString.call(v) === "[object Array]" ? v : [];
   }
+  /* شرائح التأخير مش جزء من hrData — بنقراها من إجراء lateBrackets
+     (نفس القارئ اللي شاشة الرواتب بتستخدمه) */
+  function lateBr() {
+    return window.MasarLateBrackets ? window.MasarLateBrackets() : [];
+  }
   /* مواقع البصمة مش جزء من hrData — ليها إجراء خاص (punchLocations) */
   function punchLocs() {
     if (!S.punchLocs) S.punchLocs = { list: null, busy: false };
@@ -168,7 +173,7 @@
   }
 
   function stepPayroll() {
-    var brackets = arr("lateBrackets");
+    var brackets = lateBr();
     var currency = setting("payroll.currency") || "EGP";
     var rows = brackets.map(function (b) {
       return { text: "<b>" + esc(b.fromMinute || 0) + " – " + esc(b.toMinute || "∞") + " دقيقة</b> " +
@@ -217,7 +222,7 @@
     if (!arr("departments").length) out.push({ step: 1, text: "مفيش إدارات — الموظف مش هيتوزّع على حاجة" });
     if (!arr("leaveTypes").length) out.push({ step: 2, text: "مفيش أنواع إجازات" });
     if (!arr("leaveGroups").length) out.push({ step: 2, text: "مفيش مجموعة إجازات" });
-    if (!arr("lateBrackets").length) out.push({ step: 3, text: "مفيش شرائح تأخير — الخصم هيفضل صفر" });
+    if (!lateBr().length) out.push({ step: 3, text: "مفيش شرائح تأخير — الخصم هيفضل صفر" });
     if (S.punchLocs && S.punchLocs.list && !S.punchLocs.list.length) out.push({ step: 4, text: "مفيش مواقع بصمة — الحضور من الموبايل مش هيشتغل" });
     else if (!S.punchLocs || !S.punchLocs.list) punchLocs();
     if (!arr("employees").length) out.push({ step: -1, text: "مفيش موظفين — أضف أول موظف من شاشة الموظفين بعد ما تخلص" });

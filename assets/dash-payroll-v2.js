@@ -227,7 +227,22 @@
   }
 
   /* شرائح التأخير: المعادلة بتتقيّم في الباك إند، والشاشة بتعرضها زي ما هي */
-  function lateBracketRows() { return arr("lateBrackets"); }
+  /* شرائح التأخير مش جزء من hrData — ليها إجراء خاص (lateBrackets) */
+  function lateBracketRows() {
+    if (!S.lateBr) S.lateBr = { list: null, busy: false };
+    var st2 = S.lateBr;
+    if (!st2.list && !st2.busy) {
+      st2.busy = true;
+      D.api({ action: "lateBrackets", pin: S.pin }).then(function (r) {
+        st2.list = (r && r.brackets) || [];
+        st2.busy = false;
+        D.render();
+      }).catch(function () { st2.list = []; st2.busy = false; D.render(); });
+    }
+    return st2.list || [];
+  }
+  /* نفس القارئ متاح للمعالج (خطوة الرواتب) عشان مفيش نسختين من الحقيقة */
+  window.MasarLateBrackets = lateBracketRows;
   function lateBracketsCard() {
     var rows = lateBracketRows();
     var body = rows.length
