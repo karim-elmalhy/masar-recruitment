@@ -394,7 +394,44 @@
     return {
       ok: true, schemaVersion: 9, employees: employees, departments: depts, attendance: attendance,
       shifts: shifts, permissions: permissions, missions: missions, documents: documents,
-      penalties: [], grievances: [], trainings: [], trainingEnrollments: [], custody: [], onboardingTasks: [],
+      penalties: [
+        { id: "pen_demo_1", employeeId: "emp_demo_6", employeeName: people[5][0], reason: "تأخير متكرر بدون إذن", amount: 0,
+          action: "إنذار مكتوب", issuedAt: month + "-11", issuedBy: "المالك", createdAt: month + "-11" },
+        { id: "pen_demo_2", employeeId: "emp_demo_8", employeeName: people[7][0], reason: "مخالفة تعليمات السلامة", amount: 150,
+          action: "خصم", issuedAt: prev + "-22", issuedBy: "المالك", createdAt: prev + "-22" }
+      ],
+      grievances: [
+        { id: "grv_demo_1", employeeId: "emp_demo_2", employeeName: people[1][0], subject: "تأخير بدل الانتقال",
+          details: "بدل الانتقال اتأخر شهرين.", status: "open", createdAt: month + "-12" },
+        { id: "grv_demo_2", employeeId: "emp_demo_7", employeeName: people[6][0], subject: "توزيع الورديات",
+          details: "الوردية المسائية اتغيرت بدون إخطار.", status: "accepted", decision: "تمت التسوية مع المدير المباشر",
+          decidedBy: "HR", createdAt: prev + "-18" }
+      ],
+      trainings: [
+        { id: "trn_demo_1", title: "أساسيات السلامة والصحة المهنية", provider: "معهد السلامة", mode: "حضوري",
+          startDate: month + "-05", endDate: month + "-07", hours: 18, cost: 4500, status: "running" },
+        { id: "trn_demo_2", title: "Excel للمحاسبة", provider: "أكاديمية أونلاين", mode: "online",
+          startDate: prev + "-10", endDate: prev + "-20", hours: 12, cost: 1800, status: "done" }
+      ],
+      trainingEnrollments: [
+        { id: "enr_demo_1", trainingId: "trn_demo_1", employeeId: "emp_demo_4", employeeName: people[3][0], status: "attended" },
+        { id: "enr_demo_2", trainingId: "trn_demo_1", employeeId: "emp_demo_7", employeeName: people[6][0], status: "enrolled" },
+        { id: "enr_demo_3", trainingId: "trn_demo_2", employeeId: "emp_demo_2", employeeName: people[1][0], status: "completed", score: 88 }
+      ],
+      custody: [
+        { id: "cus_demo_1", employeeId: "emp_demo_1", employeeName: people[0][0], itemType: "laptop", itemName: "لابتوب Dell 5540",
+          serial: "DL-5540-88121", value: 28000, handedAt: "2024-03-01", status: "handed" },
+        { id: "cus_demo_2", employeeId: "emp_demo_5", employeeName: people[4][0], itemType: "phone", itemName: "موبايل سامسونج A54",
+          serial: "SM-A54-77120", value: 12000, handedAt: "2025-01-15", status: "handed" },
+        { id: "cus_demo_3", employeeId: "emp_demo_3", employeeName: people[2][0], itemType: "keys", itemName: "مفاتيح مكتب التشغيل",
+          serial: "", value: 0, handedAt: "2024-01-08", returnedAt: "2025-06-30", status: "returned" }
+      ],
+      onboardingTasks: [
+        { id: "onb_demo_1", employeeId: "emp_demo_8", employeeName: people[7][0], task: "توقيع العقد وتسليم صورة البطاقة", owner: "HR", dueDate: month + "-02", done: true },
+        { id: "onb_demo_2", employeeId: "emp_demo_8", employeeName: people[7][0], task: "فتح ملف التأمينات", owner: "HR", dueDate: month + "-06", done: false },
+        { id: "onb_demo_3", employeeId: "emp_demo_8", employeeName: people[7][0], task: "تسليم اللابتوب والإيميل", owner: "IT", dueDate: month + "-04", done: false },
+        { id: "onb_demo_4", employeeId: "emp_demo_6", employeeName: people[5][0], task: "تدريب على نظام المبيعات", owner: "المدير المباشر", dueDate: prev + "-20", done: false }
+      ],
       leaves: leaves, payroll: payroll, reviews: reviews, requests: requests, objectives: [],
       leaveTypes: [{ code: "annual", name: "سنوية" }, { code: "sick", name: "مرضية" }],
       leaveBalances: (employees || []).map(function (e, i) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, entitled: 21, used: [3, 5, 2, 7, 4, 6, 1, 3][i % 8], carry: 0 }; }),

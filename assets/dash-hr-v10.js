@@ -156,13 +156,39 @@
             '<td><button class="btn small" data-act="enroll-status" data-id="' + esc(e.id) + '">تحديث</button></td></tr>';
         }).join("") + "</tbody></table></div>"
       : '<p class="small muted">مفيش ترشيحات لسه.</p>';
+    var trCards = trs.map(function (t) {
+      var n2 = ens.filter(function (e) { return String(e.trainingId) === String(t.id); }).length;
+      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(t.title || "—") + '</div><span class="spacer"></span>' +
+        '<span class="badge">' + esc(T_STATUS[t.status] || t.status || "—") + "</span></div>" +
+        '<div class="cell-sub">' + esc(t.provider || "بدون جهة") + (t.startDate ? " · " + esc(t.startDate) + (t.endDate ? " → " + esc(t.endDate) : "") : "") + "</div>" +
+        '<div class="mc-meta"><span>' + (num(t.hours) ? num(t.hours) + " ساعة" : "—") + "</span>" +
+          "<span>" + (num(t.cost) ? num(t.cost).toLocaleString("ar-EG") + " جنيه" : "بدون تكلفة") + "</span>" +
+          "<span>" + D.pl(n2, "مرشح") + "</span></div>" +
+        '<div class="approval-actions">' +
+          '<button class="btn small" data-act="training-edit" data-id="' + esc(t.id) + '">تعديل</button>' +
+          '<button class="btn small primary" data-act="enroll-new" data-id="' + esc(t.id) + '">ترشيح</button>' +
+        "</div></div>";
+    }).join("");
+    var enCards = ens.map(function (e) {
+      var t = trs.filter(function (x) { return String(x.id) === String(e.trainingId); })[0] || {};
+      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(e.employeeName || "—") + '</div><span class="spacer"></span>' +
+        '<span class="badge">' + esc(E_STATUS[e.status] || e.status || "—") + "</span></div>" +
+        '<div class="cell-sub">' + esc(t.title || "—") + "</div>" +
+        '<div class="mc-meta"><span>' + (e.score === undefined || e.score === "" ? "بدون درجة" : "الدرجة " + esc(e.score)) + "</span></div>" +
+        '<div class="approval-actions"><button class="btn small" data-act="enroll-status" data-id="' + esc(e.id) + '">تحديث الحضور والدرجة</button></div>' +
+        "</div>";
+    }).join("");
     return {
-      title: "التدريب", crumb: "التدريب",
-      html: '<div class="page-head"><div><h1>البرامج التدريبية</h1>' +
+      title: "التدريب", crumb: "البرامج والترشيحات",
+      html: '<div class="page-head"><div>' +
         '<p class="small muted">البرنامج + ترشيح الموظفين + حضورهم ودرجاتهم وشهاداتهم.</p></div>' +
         '<div class="file-actions"><button class="btn primary" data-act="training-edit">برنامج جديد</button></div></div>' +
-        '<div class="card"><h3>البرامج</h3>' + trTable + "</div>" +
-        '<div class="card" style="margin-top:14px"><h3>الترشيحات</h3>' + enTable + "</div>"
+        '<p class="approval-count">' + D.pl(trs.length, "برنامج") + " · " + D.pl(ens.length, "ترشيح") + "</p>" +
+        '<div class="mobile-cards">' + (trCards || '<p class="small muted">مفيش برامج تدريبية. أضف برنامج من الزرار فوق.</p>') + "</div>" +
+        '<div class="card desk-only"><h3>البرامج</h3>' + trTable + "</div>" +
+        '<h3 style="margin:16px 0 8px">الترشيحات</h3>' +
+        '<div class="mobile-cards">' + (enCards || '<p class="small muted">مفيش ترشيحات لسه.</p>') + "</div>" +
+        '<div class="card desk-only" style="margin-top:14px"><h3>الترشيحات</h3>' + enTable + "</div>"
     };
   };
   A["training-edit"] = function (id) {
