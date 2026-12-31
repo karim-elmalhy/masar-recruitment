@@ -615,6 +615,7 @@
             '<button class="btn small" type="button" data-act="emp-goto" data-id="leave_requests" data-emp="' + esc(e.id) + '">الإجازات</button>' +
           "</div>" +
           '<div class="file-actions">' +
+            '<button class="btn small" data-act="print-emp-file" data-id="' + esc(e.id) + '">طباعة الملف</button>' +
             '<button class="btn small" data-act="forms-for-emp" data-emp="' + esc(e.id) + '">نموذج</button>' +
             '<button class="btn small" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
             (canDo("employees.archive")
@@ -626,6 +627,113 @@
         tabsBar +
         '<div class="file-layout"><div class="file-col">' + (contentByTab[tab] || summary) + "</div></div>"
     };
+  };
+
+  /* ---------- طباعة ملف الموظف: ورقة واحدة فيها كل الأقسام ---------- */
+  A["print-emp-file"] = function (id) {
+    var e = empById(id || S.sel);
+    if (!e) { D.toast("الموظف مش موجود", true); return; }
+    var brand = (window.MASAR_CONFIG && MASAR_CONFIG.companyName) ? String(MASAR_CONFIG.companyName).split(/\s*[–-]\s*/)[0] : "مسار";
+    var setting = function (key) {
+      var row = (S.hr.settings || []).filter(function (x) { return String(x.key) === key; })[0];
+      return row ? String(row.value || "") : "";
+    };
+    var legal = setting("company.name") || brand;
+    var brandEn = setting("company.brandName") || setting("company.nameEn") || "";
+    function byEmp(k) {
+      return (S.hr[k] || []).filter(function (r) { return String(r.employeeId) === String(e.id); });
+    }
+    function tbl(headers, rows) {
+      if (!rows.length) return "<p class='empty'>مفيش بيانات مسجلة.</p>";
+      return "<table><thead><tr>" + headers.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") +
+        "</tr></thead><tbody>" + rows.map(function (r) {
+          return "<tr>" + r.map(function (c) { return "<td>" + esc(c === undefined || c === null || c === "" ? "—" : String(c)) + "</td>"; }).join("") + "</tr>";
+        }).join("") + "</tbody></table>";
+    }
+    var leaves = byEmp("leaves");
+    var docs = byEmp("documents");
+    var custs = byEmp("custody");
+    var pens = byEmp("penalties");
+    var revs = byEmp("reviews");
+    var reqs = byEmp("requests");
+    var bals = byEmp("leaveBalances");
+    var PT = { warning: "إنذار", deduction: "خصم", suspension: "وقف عن العمل", termination: "إنهاء خدمة" };
+
+    var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
+      "<title>ملف موظف — " + esc(e.name || "") + "</title><style>" +
+      "@page{size:A4;margin:14mm}" +
+      "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff;font-size:12.5px}" +
+      ".sheet{max-width:760px;margin:0 auto}" +
+      ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:10px;margin-bottom:14px}" +
+      ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}" +
+      ".brand{display:flex;align-items:center;gap:10px}.brand b{font-size:16px}.brand span{display:block;font-size:11px;color:#6b7c79}" +
+      ".who{margin:6px 0 14px}.who h1{font-size:20px;margin:0 0 2px}.who .sub{color:#41524f;font-size:12px}" +
+      "h2{font-size:13.5px;color:#0b5e52;border-bottom:1px solid #dbe7e4;padding-bottom:4px;margin:13px 0 7px}" +
+      "table{width:100%;border-collapse:collapse;margin-bottom:6px}" +
+      "th{background:#f1f7f5;text-align:right;padding:6px 8px;border:1px solid #dbe7e4;font-size:11.5px}" +
+      "td{padding:5px 8px;border:1px solid #dbe7e4;font-size:12px}" +
+      ".kv{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}" +
+      ".kv div{display:flex;justify-content:space-between;border-bottom:1px dotted #d8e3e0;padding:3px 0}" +
+      ".empty{color:#6b7c79;font-size:11.5px;margin:2px 0 8px}" +
+      ".sign{margin-top:20px;display:flex;justify-content:space-between;font-size:11.5px;color:#41524f;page-break-inside:avoid}" +
+      ".sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
+      ".foot{margin-top:10px;border-top:1px solid #dbe7e4;padding-top:6px;font-size:10.5px;color:#6b7c79;display:flex;justify-content:space-between;page-break-before:avoid}" +
+      "</style></head><body><div class='sheet'>" +
+      "<div class='head'><div class='brand'><div class='mark'>م</div><div><b>" + esc(legal) + "</b><span>" +
+        esc(brandEn || "مسار") + "</span></div></div><div style='font-size:13px;font-weight:800;color:#0b5e52'>ملف موظف</div></div>" +
+      "<div class='who'><h1>" + esc(e.name || "—") + "</h1><div class='sub'>" +
+        [e.jobTitle, deptName(e.department), e.code].filter(Boolean).map(esc).join(" · ") + "</div></div>" +
+      "<h2>البيانات الأساسية</h2><div class='kv'>" +
+        [["الكود", e.code], ["الرقم القومي", e.nationalId], ["المسمى", e.jobTitle], ["الإدارة", deptName(e.department)],
+         ["الدرجة", e.grade], ["الموبايل", e.phone], ["الإيميل", e.email],
+         ["تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : ""], ["نوع العقد", e.contractType],
+         ["نهاية العقد", e.contractEnd ? D.fmtDate(e.contractEnd) : ""],
+         ["الراتب الأساسي", e.basicSalary ? money(e.basicSalary) : ""], ["البدلات", e.allowances ? money(e.allowances) : ""],
+         ["الرقم التأميني", e.insuranceNo], ["الحالة", e.status === "ended" ? "منتهي" : "على رأس العمل"]]
+        .map(function (kv) { return "<div><span>" + esc(kv[0]) + "</span><b>" + esc(kv[1] || "—") + "</b></div>"; }).join("") +
+      "</div>" +
+      "<h2>الإجازات والأرصدة</h2>" +
+      tbl(["النوع", "من", "إلى", "أيام", "الحالة"], leaves.map(function (l) {
+        return [LEAVE_TYPE[l.type] || l.type, D.fmtDate(l.fromDate), D.fmtDate(l.toDate), leaveDays(l),
+          l.status === "approved" ? "معتمدة" : l.status === "rejected" ? "مرفوضة" : "معلقة"];
+      })) +
+      tbl(["الرصيد", "السنة", "المستحق", "المستخدم", "المتبقي"], bals.map(function (b) {
+        return [b.type || b.leaveType || "سنوية", b.year || "", num(b.entitled || b.total), num(b.used),
+          num(b.remaining === undefined ? (num(b.entitled || b.total) - num(b.used)) : b.remaining)];
+      })) +
+      "<h2>المستندات</h2>" +
+      tbl(["المستند", "الرقم", "صدر", "ينتهي"], docs.map(function (d) {
+        return [d.title, d.number, d.issuedAt ? D.fmtDate(d.issuedAt) : "", d.expiresAt ? D.fmtDate(String(d.expiresAt).slice(0, 10)) : ""];
+      })) +
+      "<h2>العهد</h2>" +
+      tbl(["العهدة", "السيريال", "القيمة", "تسليم", "استرداد", "الحالة"], custs.map(function (c) {
+        return [c.itemName, c.serial, c.value ? money(c.value) : "", c.handedAt, c.returnedAt,
+          c.status === "returned" ? "مستردة" : c.status === "lost" ? "مفقودة" : "مُسلّمة"];
+      })) +
+      "<h2>الجزاءات</h2>" +
+      tbl(["النوع", "السبب", "القيمة", "السريان", "الحالة"], pens.map(function (p) {
+        return [PT[p.type] || p.type, p.reason, p.amount ? money(p.amount) : "", p.effectiveDate, p.status];
+      })) +
+      "<h2>التقييمات</h2>" +
+      tbl(["الفترة", "الدرجة", "التقدير", "المقيّم", "الحالة"], revs.map(function (r) {
+        return [r.period || r.cycle, r.total, r.rating, r.reviewer, r.status];
+      })) +
+      "<h2>الطلبات</h2>" +
+      tbl(["الموضوع", "النوع", "الحالة", "التاريخ"], reqs.map(function (r) {
+        return [r.subject, r.type, r.status, String(r.createdAt || "").slice(0, 10)];
+      })) +
+      "<div class='sign'><div>توقيع الموظف</div><div>الموارد البشرية</div></div>" +
+      "<div class='foot'><span>" + esc(legal) + (brandEn ? " — " + esc(brandEn) : "") + "</span><span>طُبع في " +
+        esc(D.fmtDate(new Date().toISOString().slice(0, 10))) + "</span></div>" +
+      "</div></body></html>";
+
+    var w = window.open("", "_blank");
+    if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    w.focus();
+    setTimeout(function () { try { w.print(); } catch (err) {} }, 500);
   };
 
   A["emp-tab"] = function (id) { S.empTab = id || "data"; D.render(); };

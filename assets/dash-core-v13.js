@@ -1283,6 +1283,76 @@
     if ($("userAv")) $("userAv").textContent = idn.initial;
   }
 
+  /* ---------- على الموبايل: أي جدول بيتحوّل كروت تلقائيًا ----------
+     الجداول مخفية على الموبايل، فبدل ما كل شاشة تكرر نفس الكود، بنبني
+     كروت من نفس الخلايا (والأزرار بتتنقل زي ما هي، والحدث مفوّض). */
+  function tablesToCards(root) {
+    if (!root || !window.matchMedia || !window.matchMedia("(max-width: 600px)").matches) return;
+    var wraps = root.querySelectorAll(".table-wrap");
+    Array.prototype.forEach.call(wraps, function (wrap) {
+      if (wrap.getAttribute("data-carded") === "1") return;
+      var table = wrap.querySelector("table");
+      if (!table) return;
+      var heads = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) { return (th.textContent || "").trim(); });
+      var rows = table.querySelectorAll("tbody tr");
+      if (!rows.length) return;
+      var host = document.createElement("div");
+      host.className = "mobile-cards";
+      Array.prototype.forEach.call(rows, function (tr) {
+        var cells = Array.prototype.slice.call(tr.children);
+        if (!cells.length) return;
+        var last = cells[cells.length - 1];
+        var acts = last ? last.querySelectorAll("button, a.btn") : [];
+        var body = acts.length ? cells.slice(1, cells.length - 1) : cells.slice(1);
+        var card = document.createElement("div");
+        card.className = "mobile-card";
+        var top = document.createElement("div");
+        top.className = "mc-top";
+        var nm = document.createElement("div");
+        nm.className = "mc-name truncate";
+        nm.textContent = (cells[0] && cells[0].innerText.trim()) || "—";
+        var sp = document.createElement("span");
+        sp.className = "spacer";
+        top.appendChild(nm); top.appendChild(sp);
+        if (acts.length) {
+          var badgeCell = body.length > 1 ? body[body.length - 1] : null;
+          if (badgeCell && badgeCell.querySelector(".badge")) top.appendChild(badgeCell.querySelector(".badge").cloneNode(true));
+        }
+        card.appendChild(top);
+        var meta = document.createElement("div");
+        meta.className = "mc-meta";
+        meta.style.flexDirection = "column";
+        meta.style.alignItems = "flex-start";
+        meta.style.gap = "4px";
+        body.forEach(function (td, i) {
+          var val = (td.innerText || "").trim();
+          if (!val) return;
+          var label = heads[i + 1] || "";
+          var line = document.createElement("span");
+          line.textContent = (label ? label + ": " : "") + val;
+          meta.appendChild(line);
+        });
+        card.appendChild(meta);
+        if (acts.length) {
+          var row = document.createElement("div");
+          row.className = "approval-actions";
+          Array.prototype.forEach.call(acts, function (b) { row.appendChild(b.cloneNode(true)); });
+          card.appendChild(row);
+        }
+        var rowAct = tr.getAttribute("data-act");
+        if (rowAct) {
+          card.setAttribute("data-act", rowAct);
+          if (tr.getAttribute("data-id")) card.setAttribute("data-id", tr.getAttribute("data-id"));
+        }
+        host.appendChild(card);
+      });
+      if (host.children.length) {
+        wrap.parentNode.insertBefore(host, wrap.nextSibling);
+        wrap.setAttribute("data-carded", "1");
+      }
+    });
+  }
+
   function render() {
     /* مفتاح الدخول: PIN للمالك أو توكن مستخدم مسمّى — الاتنين بيفتحوا اللوحة */
     if (!S.pin && !S.token) { $("appView").hidden = true; $("loginView").hidden = false; return; }
@@ -1314,6 +1384,7 @@
     }
     $("content").innerHTML = focusBar + out.html;
     if (out.after) out.after();
+    tablesToCards($("content"));
     $("sideNote").textContent = DEMO ? "وضع تجريبي — بيانات وهمية" : "متصل بالباك-إند";
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
