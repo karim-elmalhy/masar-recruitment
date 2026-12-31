@@ -396,9 +396,18 @@
       skills: $("skills").value.trim(),
       cvUrl: $("cvUrl").value.trim(),
       cvFileName: "",
-      website: $("website").value
+      website: $("website").value,
+      consent: !!($("consent") && $("consent").checked),
+      consentVersion: "privacy-2026-01"
     };
 
+    /* الموافقة على إشعار الخصوصية شرط قبل الإرسال (ق 151/2020) */
+    if (!candidate.consent) {
+      var ce = $("err-consent");
+      if (ce) ce.textContent = "لازم توافق على إشعار الخصوصية قبل الإرسال.";
+      if ($("privacyNotice")) $("privacyNotice").scrollIntoView({ block: "center" });
+      return;
+    }
     var btn = $("submitBtn");
     state.busy = true;
     btn.disabled = true;

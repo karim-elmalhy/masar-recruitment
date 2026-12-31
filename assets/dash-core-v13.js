@@ -71,6 +71,12 @@
   }
   var dFmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", year: "numeric" });
   var tFmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" });
+  /* حجب البيانات الحساسة في العروض (الرقم القومي/الحساب البنكي/التأميني) */
+  function mask(v) {
+    var t = String(v === undefined || v === null ? '' : v).trim();
+    if (!t) return '—';
+    return t.length <= 4 ? '****' : '****' + t.slice(-4);
+  }
   function fmtDate(iso) {
     if (!iso) return "—";
     var d = new Date(iso);
@@ -2130,7 +2136,7 @@
   window.D = {
     cfg: cfg, DEMO: DEMO, S: S, STAGES: STAGES, STAGE_LABEL: STAGE_LABEL, REASONS: REASONS,
     SCORE_FIELDS: SCORE_FIELDS, VIEWS: VIEWS, NAV: NAV,
-    esc: esc, initials: initials, num: num, pl: pl, money: money, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
+    esc: esc, initials: initials, num: num, mask: mask, pl: pl, money: money, fmtDate: fmtDate, fmtDateTime: fmtDateTime,
     daysBetween: daysBetween, waNumber: waNumber, stageLabel: stageLabel, bucketOf: bucketOf,
     parseNotes: parseNotes, noteLine: noteLine, hasOffer: hasOffer, jobById: jobById, candById: candById,
     compat: compat, scoreOf: scoreOf, avgScore: avgScore, filled: filled,

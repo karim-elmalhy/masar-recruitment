@@ -54,7 +54,7 @@
  */
 var SHEETS = {
   Jobs: ['id','title','department','location','type','headcount','salaryMin','salaryMax','salaryNote','status','description','requirements','customQuestion','createdAt','updatedAt','priority','hiringManager','targetDate','approvalStatus','competencies'],
-  Candidates: ['id','jobId','jobTitle','name','phone','email','city','experienceYears','expectedSalary','currentSalary','source','education','graduationYear','militaryStatus','age','noticePeriod','availableStart','customAnswer','cvUrl','cvFileName','stage','contactAttempts','interviewAt','interviewer','scoreTechnical','scoreCommunication','scoreExperience','scoreCulture','evaluationNotes','offerSalary','offerSentAt','offerStatus','reason','notes','createdAt','updatedAt','skills','tags','screeningScore','screeningNotes','talentPool','scoreProblemSolving','scoreMotivation','recommendation','offerApprovalStatus','offerApprovedBy','onboardingStatus','onboardingChecklist','stageChangedAt','quality90','retained90'],
+  Candidates: ['id','jobId','jobTitle','name','phone','email','city','experienceYears','expectedSalary','currentSalary','source','education','graduationYear','militaryStatus','age','noticePeriod','availableStart','customAnswer','cvUrl','cvFileName','stage','contactAttempts','interviewAt','interviewer','scoreTechnical','scoreCommunication','scoreExperience','scoreCulture','evaluationNotes','offerSalary','offerSentAt','offerStatus','reason','notes','createdAt','updatedAt','skills','tags','screeningScore','screeningNotes','talentPool','scoreProblemSolving','scoreMotivation','recommendation','offerApprovalStatus','offerApprovedBy','onboardingStatus','onboardingChecklist','stageChangedAt','quality90','retained90','consentAt','consentVersion'],
   Logs: ['id','candidateId','candidateName','jobId','type','note','createdAt'],
   /* ===== وحدات نظام HR ===== */
   Departments: ['id','name','managerId','parentId','notes','createdAt'],
@@ -4807,6 +4807,9 @@ function publicJob_(j) {
 function apply_(candidate, cvFile) {
   // Honeypot: حقل مخفي لا يملؤه البشر؛ إن امتلأ نتظاهر بالنجاح ونرمي الطلب.
   if (candidate.website) return { ok: true, id: uid_() };
+  /* موافقة صريحة على إشعار الخصوصية — ق. حماية البيانات 151/2020 */
+  var consented = candidate.consent === true || String(candidate.consent) === 'true' || String(candidate.consent) === 'on';
+  if (!consented) throw new Error('لازم توافق على إشعار الخصوصية قبل إرسال الطلب');
   checkApplyRate_();
   validateApplication_(candidate);
   var jobs = readAll_('Jobs');
@@ -4849,7 +4852,9 @@ function apply_(candidate, cvFile) {
     skills: candidate.skills || '', tags: '', screeningScore: '', screeningNotes: '',
     talentPool: '', scoreProblemSolving: '', scoreMotivation: '', recommendation: '',
     offerApprovalStatus: '', offerApprovedBy: '', onboardingStatus: '',
-    onboardingChecklist: '', stageChangedAt: now
+    onboardingChecklist: '', stageChangedAt: now,
+    /* الموافقة على إشعار الخصوصية بتتسجل بتاريخها ونسختها — إثبات الامتثال */
+    consentAt: now, consentVersion: String(candidate.consentVersion || 'privacy-2026-01')
   };
   appendRow_('Candidates', row);
   addLog_(row, 'application', 'تم استلام طلب التقديم' + (cvFileName ? ' مع ملف CV: ' + cvFileName : ''));

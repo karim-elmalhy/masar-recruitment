@@ -427,7 +427,7 @@
         kv("الراتب الأساسي", money(e.basicSalary)) + kv("البدلات", money(e.allowances)) +
       "</div>" +
       '<details class="extra-data"><summary>بيانات إضافية — الكود، الرقم القومي، التأمينات، الاتصال</summary>' +
-        '<div class="kv">' + kv("الكود", e.code) + kv("الرقم القومي", e.nationalId) + kv("التأمينات", e.insuranceNo) +
+        '<div class="kv">' + kv("الكود", e.code) + kv("الرقم القومي", D.mask(e.nationalId)) + kv("التأمينات", D.mask(e.insuranceNo)) +
         kv("الموبايل", e.phone) + kv("الإيميل", e.email) + kv("العنوان", e.address) + "</div>" +
       "</details></div>" +
       '<div class="card"><div class="card-head"><h3>إجازات السنة</h3></div>' +
@@ -752,7 +752,7 @@
       "<div class='who'><h1>" + esc(e.name || "—") + "</h1><div class='sub'>" +
         [e.jobTitle, deptName(e.department), e.code].filter(Boolean).map(esc).join(" · ") + "</div></div>" +
       "<h2>البيانات الأساسية</h2><div class='kv'>" +
-        [["الكود", e.code], ["الرقم القومي", e.nationalId], ["المسمى", e.jobTitle], ["الإدارة", deptName(e.department)],
+        [["الكود", e.code], ["الرقم القومي", D.mask(e.nationalId)], ["المسمى", e.jobTitle], ["الإدارة", deptName(e.department)],
          ["الدرجة", e.grade], ["الموبايل", e.phone], ["الإيميل", e.email],
          ["تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : ""], ["نوع العقد", e.contractType],
          ["نهاية العقد", e.contractEnd ? D.fmtDate(e.contractEnd) : ""],

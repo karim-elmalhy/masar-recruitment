@@ -41,10 +41,21 @@
         <input class="input" id="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
       </div>
       <div class="error-box" id="loginError" role="alert" hidden></div>
+      <div class="error-box" id="expiredBox" role="status" hidden>انتهت الجلسة لعدم النشاط لمدة 30 دقيقة. ادخل تاني.</div>
       <button class="btn primary" id="loginBtn" type="submit" style="width:100%;min-height:46px;margin-top:6px">دخول</button>
     </form>
 
     <button class="btn" id="demoBtn" type="button" style="width:100%;margin-top:4px" hidden>دخول بالبيانات التجريبية</button>
+    <script>
+      try {
+        var expired = new URLSearchParams(location.search).get("expired");
+        try { expired = expired || sessionStorage.getItem("masar.expired"); sessionStorage.removeItem("masar.expired"); } catch (e2) {}
+        if (expired) {
+          var eb = document.getElementById("expiredBox");
+          if (eb) eb.hidden = false;
+        }
+      } catch (e) {}
+    </script>
     <p class="login-alt">فريق HR ولسه الحساب مش متظبط؟ <a href="dashboard.html">دخول برقم الـPIN</a></p>
     <p class="login-alt">بتقدم على وظيفة؟ <a href="careers.html">افتح صفحة الوظائف</a></p>
   </div>
