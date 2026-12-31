@@ -145,9 +145,27 @@
       }
       return Promise.resolve({ ok: true });
     }
-    if (a === "createCase") return Promise.resolve({ ok: true, caseNo: "REQ-DEMO-01" });
+    if (a === "createCase") {
+      var c = (payload && payload.fields) || {};
+      if (!c.subject && !(payload && payload.subject)) {
+        return Promise.resolve({ ok: false, error: "اكتب موضوع الطلب الأول." });
+      }
+      return Promise.resolve({ ok: true, caseNo: "REQ-DEMO-01" });
+    }
+    if (a === "saveLeave") {
+      var lv0 = (payload && payload.leave) || {};
+      if (!lv0.fromDate || !lv0.toDate) return Promise.resolve({ ok: false, error: "اختار تاريخ البداية والنهاية." });
+      if (String(lv0.toDate) < String(lv0.fromDate)) return Promise.resolve({ ok: false, error: "تاريخ النهاية قبل البداية." });
+      return Promise.resolve({ ok: true, leave: lv0 });
+    }
+    if (a === "submitSelfReview") {
+      if (!payload || !payload.token) return Promise.resolve({ ok: false, error: "الرابط غير صحيح." });
+      return Promise.resolve({ ok: true, total: 4 });
+    }
     if (a === "ackReview") return Promise.resolve({ ok: true });
-    return Promise.resolve({ ok: true });
+    /* أي إجراء تاني مش مدعوم في الوضع التجريبي بيرجع خطأ صريح،
+       مش نجاح وهمي — عشان مايخفيش عيب في الشاشة */
+    return Promise.resolve({ ok: false, error: "الإجراء ده مش متاح في الوضع التجريبي: " + a });
   }
 
   /* الطلبات اللي اتقرر فيها تفضل مقررة بعد إعادة التحميل (وضع تجريبي) */
