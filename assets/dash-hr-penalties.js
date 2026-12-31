@@ -35,7 +35,7 @@
     } catch (e) { return ""; }
   }
 
-  function money(v) { return (num(v) || 0).toLocaleString("ar-EG"); }
+  function money(v) { return D.money(num(v) || 0); }
 
   VIEWS.penalties = function () {
     var rows = penalties();

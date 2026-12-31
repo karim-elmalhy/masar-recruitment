@@ -146,5 +146,20 @@ ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.
   ok('كل صف موبايل فيه شارة الحالة ومفيش شرطة سايبة', missing.length === 0, missing.slice(0, 6).join(' | '));
 })();
 
+/* ---- الفلوس بصيغة واحدة: مفيش تنسيق أرقام محلي في أي ملف ---- */
+(function testOneMoneyFormatter() {
+  console.log('\n[الفلوس بصيغة واحدة]');
+  var offenders = [];
+  files.forEach(function (f) {
+    var rel = path.relative(ROOT, f).split(path.sep).join('/');
+    if (!/\.js$/.test(rel) || !/^assets\//.test(rel)) return;
+    var src = fs.readFileSync(f, 'utf8');
+    if (/toLocaleString\(\s*["']ar-EG["']\s*\)/.test(src)) offenders.push(rel);
+  });
+  ok('مفيش toLocaleString("ar-EG") في الشاشات — الفلوس من D.money', offenders.length === 0, offenders.join(' | '));
+  var core = fs.readFileSync(path.join(ROOT, 'assets', 'dash-core-v13.js'), 'utf8');
+  ok('D.money موجود وبيبني على Intl.NumberFormat', /function money\(v\)/.test(core) && /Intl\.NumberFormat/.test(core));
+})();
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);

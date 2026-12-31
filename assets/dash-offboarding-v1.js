@@ -42,7 +42,7 @@
     });
     if (loans.length) {
       var total = loans.reduce(function (a, l) { return a + (num(l.remaining) || num(l.amount) || 0); }, 0);
-      out.push({ key: "loans", text: D.pl(loans.length, "سلفة") + " لسه مفتوحة بقيمة " + total.toLocaleString("ar-EG") + " جنيه" });
+      out.push({ key: "loans", text: D.pl(loans.length, "سلفة") + " لسه مفتوحة بقيمة " + D.money(total) });
     }
     var open = byEmp(arr("requests"), e.id).filter(function (r) {
       return String(r.status) === "open" || String(r.status) === "in_progress";
