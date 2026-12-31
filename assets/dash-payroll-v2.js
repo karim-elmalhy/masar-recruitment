@@ -71,7 +71,8 @@
         var e = empById(l.employeeId);
         var ded = (num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.absenceDeduction) + num(l.lateDeduction) + num(l.otherDeductions));
         return '<tr data-act="pay-edit" data-id="' + esc(l.id) + '">' +
-          '<td><div class="cell-name">' + esc(l.employeeName || (e ? e.name : "—")) + "</div>" +
+          '<td><div class="cell-name">' + esc(l.employeeName || (e ? e.name : "—")) +
+            (isExit(l) ? ' <span class="badge warn">شهر خروج</span>' : "") + "</div>" +
             '<div class="cell-sub">' + esc(e ? (e.jobTitle || e.code || "") : "") + "</div></td>" +
           '<td class="money">' + esc(money(l.basic)) + "</td>" +
           '<td class="money">' + esc(money(l.allowances)) + "</td>" +
@@ -87,10 +88,26 @@
       }).join("") + "</tbody></table></div>"
       : '<div class="empty"><strong>مفيش سطور رواتب لـ' + esc(monthLabel(m)) + "</strong>اضغط «تشغيل رواتب الشهر» وهيتولّد سطر لكل موظف نشط.</div>";
 
+    /* شهر خروج: الموظف اللي آخر يوم عمله في الشهر ده — السطر معناه مختلف،
+       ولازم المحاسب يشوفه قبل ما يفتكره غلط ويمسحه */
+    var exits = rows.filter(isExit);
+    var exitNote = exits.length
+      ? '<div class="notice" style="margin-top:10px">خرج في ' + esc(monthLabel(m)) + ": " +
+          exits.map(function (l) {
+            var e2 = empById(l.employeeId) || {};
+            var endD = String(e2.endDate || "").slice(0, 10);
+            return '<b>' + esc(l.employeeName || e2.name || "") + "</b>" +
+              (endD ? " — آخر يوم عمل " + esc(D.fmtDate(endD)) : "") +
+              (num(l.workedDays) ? " · اشتغل " + esc(D.pl(num(l.workedDays), "يوم")) : "");
+          }).join(" · ") +
+          ". السطر مرتب جزئي، والتسوية (مكافأة + إجازات − سلف) بتتحسب من ملف الموظف." +
+        "</div>"
+      : "";
     var cards = '<div class="mobile-cards">' + rows.map(function (l) {
       var e = empById(l.employeeId);
       return '<div class="mobile-card" data-act="pay-edit" data-id="' + esc(l.id) + '">' +
-        '<div class="mc-top"><span class="mc-name truncate">' + esc(l.employeeName || (e ? e.name : "—")) + "</span>" +
+        '<div class="mc-top"><span class="mc-name truncate">' + esc(l.employeeName || (e ? e.name : "—")) +
+          (isExit(l) ? ' <span class="badge warn">شهر خروج</span>' : "") + "</span>" +
           '<span class="badge ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[l.status] || l.status) + "</span></div>" +
         '<div class="mc-meta"><span>الصافي ' + esc(money(l.net)) + "</span><span>إجمالي " + esc(money(lineGross(l))) + "</span></div>" +
         '<div class="file-actions"><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">كشف الراتب</button></div></div>';
@@ -137,7 +154,7 @@
     else if (tab === "settings") body = paySettingsView();
     else body = '<div class="card"><div class="card-head"><h2>سطور الشهر</h2><span class="spacer"></span>' +
       '<button class="btn small" data-act="pay-csv">تصدير Excel</button>' +
-      '<button class="btn small" data-act="pay-register">كشف الرواتب للطباعة</button></div>' + table + cards + "</div>";
+      '<button class="btn small" data-act="pay-register">كشف الرواتب للطباعة</button></div>' + table + exitNote + cards + "</div>";
 
     return {
       title: "الرواتب",
@@ -228,6 +245,9 @@
 
   /* شرائح التأخير: المعادلة بتتقيّم في الباك إند، والشاشة بتعرضها زي ما هي */
   /* شرائح التأخير مش جزء من hrData — ليها إجراء خاص (lateBrackets) */
+  /* سطر شهر خروج: الموظف اللي آخر يوم عمله في الشهر ده */
+  function isExit(l) { return String(l && l.partial) === "1" || String(l && l.partial) === "true"; }
+
   function lateBracketRows() {
     if (!S.lateBr) S.lateBr = { list: null, busy: false };
     var st2 = S.lateBr;
