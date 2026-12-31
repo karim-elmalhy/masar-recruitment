@@ -475,7 +475,9 @@
           "</div>" +
           '<div class="file-actions">' +
             '<button class="btn small" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
-            '<button class="btn small danger" data-act="delete-employee" data-id="' + esc(e.id) + '">حذف</button>' +
+            (e.status === "ended"
+              ? '<button class="btn small primary" data-act="restore-employee" data-id="' + esc(e.id) + '">استرجاع الملف</button>'
+              : '<button class="btn small danger" data-act="delete-employee" data-id="' + esc(e.id) + '">أرشفة</button>') +
           "</div></div>" +
         '<div class="file-layout"><div class="file-col">' + summary + objCard + "</div>" +
           '<div class="file-col side-2">' + attCard + "</div>" +
@@ -1643,13 +1645,23 @@
 
   A["new-employee"] = function () { employeeModal(null); };
   A["edit-employee"] = function (id) { employeeModal(empById(id)); };
+  /* أرشفة ناعمة: السطر بيفضل في الشيت، والحالة بتبقى ended، والرجوع ممكن */
   A["delete-employee"] = function (id) {
     var e = empById(id);
-    if (!e || !window.confirm("تحذف ملف «" + e.name + "»؟")) return;
-    D.api({ action: "deleteEmployee", pin: S.pin, id: id }).then(function () {
-      D.toast("اتحذف الملف");
+    if (!e || !window.confirm("تأرشف ملف «" + e.name + "»؟ البيانات هتفضل في الشيت وتقدر ترجّعه في أي وقت.")) return;
+    D.api({ action: "archiveEmployee", pin: S.pin, id: e.id }).then(function () {
+      D.toast("اتأرشف الملف — تقدر ترجّعه من فلتر «منتهي»");
       S.sel = null; D.setView("employees"); return D.loadHr().then(function () { D.render(); });
-    }).catch(function (err) { D.toast(err.message || "تعذّر الحذف", true); });
+    }).catch(function (err) { D.toast(err.message || "تعذّرت الأرشفة", true); });
+  };
+
+  A["restore-employee"] = function (id) {
+    var e = empById(id);
+    if (!e) return;
+    D.api({ action: "restoreEmployee", pin: S.pin, id: e.id }).then(function () {
+      D.toast("رجع الملف للحالة النشطة");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (err) { D.toast(err.message || "تعذّر الاسترجاع", true); });
   };
 
   A["new-dept"] = function () {

@@ -470,11 +470,15 @@
           resolve({ ok: true, record: target });
           return;
         }
-        if (p.action === "deleteEmployee") {
+        if (p.action === "deleteEmployee" || p.action === "archiveEmployee" || p.action === "restoreEmployee") {
           var hd = demoHrLoad();
-          hd.employees = (hd.employees || []).filter(function (x) { return x.id !== p.id; });
+          var want = p.action === "restoreEmployee" ? "active" : "ended";
+          var found = null;
+          (hd.employees || []).forEach(function (x) {
+            if (String(x.id) === String(p.id) || String(x.code) === String(p.id)) { x.status = want; found = x; }
+          });
           demoHrSave(hd);
-          resolve({ ok: true });
+          resolve({ ok: true, employee: found });
           return;
         }
         if (p.action === "adminData") {

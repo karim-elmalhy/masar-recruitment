@@ -109,6 +109,18 @@ function doGet() {
   return json_({ ok: true, service: 'Masar Recruitment API', hint: 'POST JSON with an action field.' });
 }
 
+/* أرشفة/استرجاع موظف: بيغيّر الحالة بس، السطر بيفضل في الشيت */
+function archiveEmployee_(id, status) {
+  if (!id) throw new Error('الموظف مطلوب');
+  var rec = findRow_('Employees', id);
+  if (!rec) throw new Error('الموظف مش موجود');
+  rec.status = status === 'active' ? 'active' : 'ended';
+  rec.archivedAt = status === 'active' ? '' : new Date().toISOString();
+  updateRow_('Employees', rec);
+  cacheClear_();
+  return rec;
+}
+
 function doPost(e) {
   cacheClear_();
   var lock = LockService.getScriptLock();
@@ -129,7 +141,10 @@ function doPost(e) {
       /* ===== نظام HR ===== */
       case 'hrData':          requirePin_(body.pin); return json_(hrData_());
       case 'saveEmployee':    requirePin_(body.pin); return json_({ ok: true, employee: saveEmployee_(body.employee || {}) });
-      case 'deleteEmployee':  requirePin_(body.pin); if (!deleteRow_('Employees', body.id)) throw new Error('الموظف غير موجود'); return json_({ ok: true });
+      /* حذف ناعم: بنأرشف بدل ما نمسح السطر — البيانات تفضل والرجوع ممكن */
+      case 'deleteEmployee':  requirePin_(body.pin); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
+      case 'archiveEmployee': requirePin_(body.pin); return json_({ ok: true, employee: archiveEmployee_(body.id, 'archived') });
+      case 'restoreEmployee': requirePin_(body.pin); return json_({ ok: true, employee: archiveEmployee_(body.id, 'active') });
       case 'saveDepartment':  requirePin_(body.pin); return json_({ ok: true, department: saveDepartment_(body.department || {}) });
       case 'deleteDepartment':requirePin_(body.pin); if (!deleteRow_('Departments', body.id)) throw new Error('الإدارة غير موجودة'); return json_({ ok: true });
       case 'saveAttendance':  requirePin_(body.pin); return json_({ ok: true, record: saveAttendance_(body.record || {}) });
