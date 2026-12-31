@@ -2361,9 +2361,21 @@
   /* بنود المرتب: إضافة/تعديل بند — الأساسي واحد بس */
   A["salary-item-edit"] = function (empId, el) {
     var itemId = el && el.getAttribute ? el.getAttribute("data-item") : "";
-    var item = (S.hr.salaryItems || []).filter(function (x) { return String(x.id) === String(itemId || ""); })[0] || {};
+    /* بنود المرتب مش في hrData — بنقراها من كاش إجراء salaryItems، وإلا
+       «تعديل بند» كان بيفتح فاضي ويمسح قيم البند */
+    var items = salaryItemsFor(empId) || [];
+    var item = items.filter(function (x) { return String(x.id) === String(itemId || ""); })[0] || {};
+    /* لو الكاش لسه فاضي، نجيب البنود الأول وبعدها نفتح النافذة بالقيم */
+    if (itemId && !item.id) {
+      D.api({ action: "salaryItems", pin: S.pin, employeeId: empId }).then(function (r) {
+        S.salItems = S.salItems || {};
+        S.salItems[empId] = (r && r.items) || [];
+        A["salary-item-edit"](empId, el);
+      }).catch(function (err) { D.toast((err && err.message) || "تعذّر تحميل البنود", true); });
+      return;
+    }
     var KINDS = { basic: "أساسي", housing: "بدل سكن", transport: "بدل انتقال", mobile: "بدل موبايل", variable: "متغير", other: "بند آخر" };
-    var hasBasic = (S.hr.salaryItems || []).some(function (x) {
+    var hasBasic = items.some(function (x) {
       return String(x.employeeId) === String(empId) && x.kind === "basic" && String(x.active) !== "0" && String(x.id) !== String(item.id || "");
     });
     D.modal("<h2>" + (item.id ? "تعديل بند" : "بند مرتب جديد") + "</h2>" +
