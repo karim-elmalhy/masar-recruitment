@@ -589,13 +589,21 @@
         : emptyRow("مفيش مهام تأهيل على الموظف ده.")) + "</div>";
 
     var balRows = (S.hr.leaveBalances || []).filter(function (b) { return String(b.employeeId) === String(e.id); });
+    var balUnseeded = balRows.some(function (b) { return b.unseeded; });
     var balCard = '<div class="card"><div class="card-head"><h3>أرصدة الإجازات</h3></div>' +
       (balRows.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>السنة</th><th>الرصيد</th><th>المستخدم</th><th>المتبقي</th></tr></thead><tbody>' +
         balRows.map(function (b) {
+          if (b.unseeded) {
+            return "<tr><td>" + esc(b.type || b.leaveType || "—") + "</td><td>" + esc(b.year || "—") +
+              '</td><td><span class="badge warn">مش مرحّل</span></td><td>' + esc(num(b.used)) +
+              '</td><td><span class="small muted">مستحق السنة لسه ما اتحطّش كحركة</span></td></tr>';
+          }
           return "<tr><td>" + esc(b.type || b.leaveType || "—") + "</td><td>" + esc(b.year || "—") + "</td><td>" + esc(num(b.entitled || b.total)) +
             "</td><td>" + esc(num(b.used)) + "</td><td><b>" + esc(num(b.remaining === undefined ? (num(b.entitled || b.total) - num(b.used)) : b.remaining)) + "</b></td></tr>";
         }).join("") + "</tbody></table></div>"
-        : emptyRow("مفيش أرصدة مسجلة — الأرصدة بتتولد من سياسة الإجازات.")) + "</div>";
+        : emptyRow("مفيش أرصدة مسجلة — الأرصدة بتتولد من سياسة الإجازات.")) +
+      (balUnseeded ? '<p class="small muted" style="margin-top:8px">الصفوف اللي مكتوب عليها «مش مرحّل» محسوبة من الحركات بس: الخصم اتسجّل، واستحقاق السنة لسه ما اتحوّلش لحركة — الرصيد الحقيقي بيظهر بعد الترحيل.</p>' : "") +
+      "</div>";
 
     /* ---------- بنود المرتب: نفس البنود اللي المسير بيقراها ---------- */
     var SALARY_KIND_LABEL = { basic: "أساسي", housing: "بدل سكن", transport: "بدل انتقال", mobile: "بدل موبايل", variable: "متغير", other: "بند آخر" };

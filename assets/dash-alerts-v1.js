@@ -63,6 +63,8 @@
     });
 
     arr("leaveBalances").forEach(function (b) {
+      /* رصيد من حركات من غير استحقاق مرحّل مش رقم حقيقي — مش بنطلع عليه تنبيه */
+      if (b.unseeded) return;
       var left = num(b.remaining === undefined ? (num(b.entitled || b.total) - num(b.used)) : b.remaining);
       var emp = active().filter(function (e) { return String(e.id) === String(b.employeeId); })[0];
       if (!emp) return;
