@@ -161,7 +161,7 @@
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(t.title || "—") + '</div><span class="spacer"></span>' +
         '<span class="badge">' + esc(T_STATUS[t.status] || t.status || "—") + "</span></div>" +
         '<div class="cell-sub">' + esc(t.provider || "بدون جهة") + (t.startDate ? " · " + esc(t.startDate) + (t.endDate ? " → " + esc(t.endDate) : "") : "") + "</div>" +
-        '<div class="mc-meta"><span>' + (num(t.hours) ? num(t.hours) + " ساعة" : "—") + "</span>" +
+        '<div class="mc-meta"><span>' + (num(t.hours) ? D.pl(num(t.hours), "ساعة") : "—") + "</span>" +
           "<span>" + (num(t.cost) ? num(t.cost).toLocaleString("ar-EG") + " جنيه" : "بدون تكلفة") + "</span>" +
           "<span>" + D.pl(n2, "مرشح") + "</span></div>" +
         '<div class="approval-actions">' +
