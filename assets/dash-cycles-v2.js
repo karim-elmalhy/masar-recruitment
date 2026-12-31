@@ -14,6 +14,22 @@
     scoreInitiative: "المبادرة", scoreDiscipline: "الالتزام"
   };
   var CYCLE_STATUS = { draft: "مسودة", open: "مفتوحة", closed: "مقفولة" };
+  /* مقياس التقدير: الدرجة من 5 → تقدير مفهوم للمدير والموظف */
+  function ratingLabel(v) {
+    var x = num(v);
+    if (!x && x !== 0) return "—";
+    if (x >= 4.5) return "ممتاز";
+    if (x >= 3.5) return "جيد جدًا";
+    if (x >= 2.5) return "جيد";
+    if (x >= 1.5) return "مقبول";
+    return "ضعيف";
+  }
+  function ratingBadge(v) {
+    var t = ratingLabel(v);
+    if (t === "—") return "—";
+    var tone = /ممتاز|جيد جدًا/.test(t) ? "ok" : /جيد/.test(t) ? "" : "warn";
+    return '<span class="badge ' + tone + '">' + esc(t) + "</span>";
+  }
 
   function hr() { return S.hr || {}; }
   function arr(k) { var v = hr()[k]; return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
@@ -77,7 +93,7 @@
           return "<tr><td>" + esc(r.employeeName || (e ? e.name : "—")) + "</td>" +
             "<td>" + (r.selfSubmittedAt ? '<span class="badge ok">' + esc(r.selfTotal || "—") + "</span>"
               : '<span class="badge">لسه</span>') + "</td>" +
-            "<td>" + (r.managerSubmittedAt || r.status === "final" ? '<b>' + esc(r.total || "—") + "</b> / 5" : "—") + "</td>" +
+            "<td>" + (r.managerSubmittedAt || r.status === "final" ? '<b>' + esc(r.total || "—") + "</b> / 5 " + ratingBadge(r.total) : "—") + "</td>" +
             "<td>" + st + "</td>" +
             "<td>" + (r.acknowledgedAt ? '<span class="badge ok">أقر</span>' : '<span class="badge">—</span>') + "</td>" +
             '<td class="nowrap"><button class="btn small primary" data-act="manager-review" data-id="' + esc(r.id) + '">تقييم المدير</button> ' +
@@ -85,8 +101,23 @@
         }).join("") + "</tbody></table></div>"
         : '<div class="empty"><strong>مفيش تقييمات في الدورة دي</strong>اضغط «فتح الدورة» عشان تتولّد لكل الموظفين.</div>';
 
+      var scored = rows.filter(function (r) { return r.managerSubmittedAt || r.status === "final" || num(r.total) > 0; });
+      var compare = scored.length ? '<div class="card" style="margin-top:14px"><div class="card-head"><h2>مقارنة الدورة</h2><span class="spacer"></span>' +
+          '<button class="btn small" data-act="cycles-print">طباعة</button>' +
+          '<button class="btn small" data-act="cycles-export">تصدير CSV</button></div>' +
+          '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th>' +
+            SCORE_KEYS.map(function (k) { return "<th>" + esc(SCORE_LABELS[k]) + "</th>"; }).join("") +
+            "<th>المتوسط</th><th>التقدير</th><th>ملاحظة المدير</th></tr></thead><tbody>" +
+          scored.map(function (r) {
+            return "<tr><td>" + esc(r.employeeName || "—") + "</td>" +
+              SCORE_KEYS.map(function (k) { return "<td>" + esc(r[k] === undefined || r[k] === "" ? "—" : r[k]) + "</td>"; }).join("") +
+              "<td><b>" + esc(r.total || "—") + "</b></td><td>" + ratingBadge(r.total) + "</td>" +
+              '<td class="small">' + esc(r.managerNote || "—") + "</td></tr>";
+          }).join("") + "</tbody></table></div>" +
+          '<p class="small muted">المقياس من 5 لكل بند: 4.5+ ممتاز · 3.5+ جيد جدًا · 2.5+ جيد · 1.5+ مقبول · أقل ضعيف. المشاركون في الدورة: ' + rows.length + " موظف.</p></div>"
+        : "";
       body = '<div class="card"><div class="card-head"><h2>' + esc(cur.name) + '</h2><span class="spacer"></span>' +
-          (cur.status === "open" ? '<button class="btn small primary" data-act="open-cycle" data-id="' + esc(cur.id) + '">فتح الدورة / توليد التقييمات</button>' : "") +
+          (cur.status !== "closed" ? '<button class="btn small primary" data-act="open-cycle" data-id="' + esc(cur.id) + '">' + (cur.status === "open" ? "توليد التقييمات الناقصة" : "فتح الدورة / توليد التقييمات") + "</button>" : "") +
           '<button class="btn small" data-act="edit-cycle" data-id="' + esc(cur.id) + '">تعديل التواريخ</button>' +
           (cur.status === "open" ? '<button class="btn small danger" data-act="close-cycle" data-id="' + esc(cur.id) + '">إقفال الدورة</button>' : "") +
           "</div>" +
@@ -101,7 +132,7 @@
           '<span class="badge ' + (cur.status === "open" ? "ok" : cur.status === "closed" ? "" : "warn") + '">' + esc(CYCLE_STATUS[cur.status] || cur.status) + "</span>" +
           '<span class="badge">ذاتي: ' + esc(cur.selfFrom || "—") + " → " + esc(cur.selfTo || "—") + "</span>" +
           '<span class="badge">مدير: ' + esc(cur.managerFrom || "—") + " → " + esc(cur.managerTo || "—") + "</span></div>" +
-        table + "</div>";
+        table + "</div>" + compare;
     }
 
     return {
@@ -207,6 +238,24 @@
     if (!el) return;
     el.select();
     try { document.execCommand("copy"); D.toast("اتنسخ الرابط"); } catch (e) { D.toast("انسخه بإيدك", true); }
+  };
+
+  A["cycles-print"] = function () { window.print(); };
+  A["cycles-export"] = function () {
+    var cur = cycles().filter(function (c) { return String(c.id) === String(S.cycleId); })[0] || cycles()[0];
+    if (!cur) { D.toast("مفيش دورة مختارة", true); return; }
+    var rows = reviewsOf(cur.id).filter(function (r) { return r.managerSubmittedAt || r.status === "final" || num(r.total) > 0; });
+    var head = ["الموظف"].concat(SCORE_KEYS.map(function (k) { return SCORE_LABELS[k]; })).concat(["المتوسط", "التقدير", "ملاحظة المدير"]);
+    var lines = [head];
+    rows.forEach(function (r) {
+      lines.push([r.employeeName || ""].concat(SCORE_KEYS.map(function (k) { return r[k] === undefined ? "" : r[k]; }))
+        .concat([r.total || "", ratingLabel(r.total), r.managerNote || ""]));
+    });
+    var csv = lines.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "cycle-" + (cur.name || "review") + ".csv"; a.click();
+    D.toast("اتصدّرت مقارنة الدورة");
   };
 
   (function registerNav() {

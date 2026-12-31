@@ -839,9 +839,21 @@
             hw.reviews = (hw.reviews || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true }); return;
           case "submitManagerReview": {
-            if (!need(p.reviewId || (p.review && p.review.id), "مفيش تقييم محدد.")) return;
-            var rid = p.reviewId || (p.review && p.review.id);
-            hw.reviews = (hw.reviews || []).map(function (x) { if (String(x.id) === String(rid)) { x.managerSubmitted = true; x.status = "manager_done"; } return x; });
+            var rid = p.id || p.reviewId || (p.review && p.review.id);
+            if (!need(rid, "مفيش تقييم محدد.")) return;
+            var sc = p.scores || {};
+            var keys = ["scoreWork", "scoreQuality", "scoreTeamwork", "scoreInitiative", "scoreDiscipline"];
+            var sum = 0, n = 0;
+            keys.forEach(function (k) { if (sc[k] !== undefined && sc[k] !== "" && !isNaN(Number(sc[k]))) { sum += Number(sc[k]); n++; } });
+            hw.reviews = (hw.reviews || []).map(function (x) {
+              if (String(x.id) !== String(rid)) return x;
+              keys.forEach(function (k) { if (sc[k] !== undefined && sc[k] !== "") x[k] = Number(sc[k]); });
+              x.managerNote = p.note || "";
+              x.total = n ? Math.round((sum / n) * 100) / 100 : 0;
+              x.managerSubmittedAt = nowISO();
+              x.status = "final";
+              return x;
+            });
             demoHrSave(hw); resolve({ ok: true }); return;
           }
           case "saveReviewCycle": {
@@ -850,10 +862,23 @@
             upsert(hw.reviewCycles = hw.reviewCycles || [], cy, "cyc_"); demoHrSave(hw);
             resolve({ ok: true, cycle: cy }); return;
           }
-          case "openCycle":
+          case "openCycle": {
+            if (!need(p.id, "مفيش دورة محددة.")) return;
+            hw.reviewCycles = (hw.reviewCycles || []).map(function (x) { if (String(x.id) === String(p.id)) x.status = "open"; return x; });
+            hw.reviews = hw.reviews || [];
+            var made = 0, skipped = 0;
+            (hw.employees || []).filter(function (e) { return String(e.status || "active") === "active"; }).forEach(function (e) {
+              var exists = hw.reviews.filter(function (r) { return String(r.cycleId) === String(p.id) && String(r.employeeId) === String(e.id); })[0];
+              if (exists) { skipped++; return; }
+              hw.reviews.push({ id: "rev_" + p.id + "_" + e.id, cycleId: p.id, employeeId: e.id, employeeName: e.name,
+                status: "open", selfToken: "self_" + e.id, createdAt: nowISO() });
+              made++;
+            });
+            demoHrSave(hw); resolve({ ok: true, created: made, skipped: skipped }); return;
+          }
           case "closeCycle": {
             if (!need(p.id, "مفيش دورة محددة.")) return;
-            hw.reviewCycles = (hw.reviewCycles || []).map(function (x) { if (String(x.id) === String(p.id)) x.status = p.action === "openCycle" ? "open" : "closed"; return x; });
+            hw.reviewCycles = (hw.reviewCycles || []).map(function (x) { if (String(x.id) === String(p.id)) x.status = "closed"; return x; });
             demoHrSave(hw); resolve({ ok: true }); return;
           }
           case "saveApprovalStep": {
