@@ -1449,9 +1449,15 @@ function saveEmployee_(employee) {
   } else {
     var current = findRow_('Employees', rec.id);
     if (!current) throw new Error('الموظف غير موجود');
+    var oldGroupCode = String(current.leaveGroupCode || '');
     rec = merge_(current, employee);
     rec.updatedAt = new Date().toISOString();
     updateRow_('Employees', rec);
+    /* تغيير المجموعة وسط السنة بيقسّم الاستحقاق */
+    if (String(rec.leaveGroupCode || '') !== oldGroupCode) {
+      var split = splitLeaveGroupAccrual_(rec, oldGroupCode, rec.leaveGroupCode, employee.groupChangeDate || rec.groupChangeDate || '');
+      if (split.created) warns.push('اتسجل استحقاق جزئي لـ' + split.created + ' نوع بعد تغيير المجموعة');
+    }
   }
   return { employee: rec, warnings: warns };
 }
@@ -2270,6 +2276,48 @@ function ensureLeaveMovement_(leave) {
   appendRow_('LeaveMovements', rec);
   cacheClear_();
   return rec;
+}
+
+/* تغيير مجموعة الإجازات وسط السنة: الأنواع الجديدة بتاخد الجزء اللي فات من السنة،
+   والأنواع القديمة اللي اتشالت مابيتضافلهاش حاجة (اللي استحق قبل كده بيفضل) */
+function groupSwitchAccrualDays_(daysPerYear, monthsElapsed) {
+  var m = Math.max(0, Math.min(12, Number(monthsElapsed) || 0));
+  return Math.round((numOr0_(daysPerYear) / 12 * m) * 100) / 100;
+}
+
+function splitLeaveGroupAccrual_(emp, oldCode, newCode, changeDate) {
+  if (String(oldCode || '') === String(newCode || '')) return { created: 0 };
+  var when = String(changeDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  var year = when.slice(0, 4);
+  var changeMonth = Number(when.slice(5, 7));
+  var monthsElapsed = changeMonth - 1;
+  var oldGroup = leaveGroupRows_().filter(function (g) { return String(g.code) === String(oldCode); })[0];
+  var newGroup = leaveGroupRows_().filter(function (g) { return String(g.code) === String(newCode); })[0];
+  if (!newGroup) return { created: 0 };
+  var oldCodes = oldGroup ? String(oldGroup.typeCodes || '').split(',').map(function (x) { return String(x).trim(); }) : [];
+  var newCodes = String(newGroup.typeCodes || '').split(',').map(function (x) { return String(x).trim(); }).filter(Boolean);
+  var made = 0;
+  newCodes.forEach(function (code) {
+    if (oldCodes.indexOf(code) >= 0) return;
+    var type = leaveTypeOf_(code);
+    if (!type) return;
+    var days = groupSwitchAccrualDays_(type.daysPerYear, monthsElapsed);
+    if (!days) return;
+    var refId = 'gswitch:' + year + ':' + code;
+    var exists = readAll_('LeaveMovements').some(function (m) {
+      return String(m.employeeId) === String(emp.id) && String(m.refId) === refId;
+    });
+    if (exists) return;
+    appendRow_('LeaveMovements', {
+      id: uid_(), employeeId: emp.id, employeeName: emp.name, year: year, typeCode: code,
+      kind: 'accrual', days: days, effectiveDate: when,
+      note: 'استحقاق جزئي بعد تغيير المجموعة (' + monthsElapsed + ' شهر)', refId: refId,
+      createdAt: new Date().toISOString()
+    });
+    made++;
+  });
+  if (made) cacheClear_();
+  return { created: made, monthsElapsed: monthsElapsed };
 }
 
 /* الاستحقاق الشهري: 1/12 من استحقاق النوع كل شهر، مرة واحدة لكل شهر */

@@ -81,7 +81,7 @@ function load(env) {
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
     ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
     ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
-    ' phonePunchCheck_: phonePunchCheck_ };';
+    ' phonePunchCheck_: phonePunchCheck_, groupSwitchAccrualDays_: groupSwitchAccrualDays_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -378,6 +378,20 @@ function load(env) {
   var first = T.phonePunchCheck_({ phonePunchAllowed: 'true' }, loc, { distanceMeters: 10, deviceId: 'devA' });
   ok('أول بصمة بتربط الجهاز', first.ok && first.bindDevice === true);
   ok('النطاق الافتراضي 150 لو مش متحدد', T.phonePunchCheck_({ phonePunchAllowed: 'true' }, { active: 'true' }, { distanceMeters: 140, deviceId: 'x' }).ok);
+})();
+
+/* ---- تغيير المجموعة وسط السنة ---- */
+(function testGroupSwitch() {
+  console.log('\n[تغيير مجموعة الإجازات]');
+  var env = makeEnv();
+  var T = load(env);
+  ok('نص السنة = نصف الاستحقاق', T.groupSwitchAccrualDays_(24, 6) === 12);
+  ok('3 شهور من 21 = 5.25', T.groupSwitchAccrualDays_(21, 3) === 5.25);
+  ok('من أول السنة = صفر', T.groupSwitchAccrualDays_(21, 0) === 0);
+  ok('السنة كاملة = الاستحقاق', T.groupSwitchAccrualDays_(21, 12) === 21);
+  ok('أكتر من 12 شهر بيتقص لـ12', T.groupSwitchAccrualDays_(21, 15) === 21);
+  ok('استحقاق صفر = صفر', T.groupSwitchAccrualDays_(0, 6) === 0);
+  ok('شهر واحد من 30 = 2.5', T.groupSwitchAccrualDays_(30, 1) === 2.5);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

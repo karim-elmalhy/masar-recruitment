@@ -545,8 +545,35 @@
           if (emDup) softWarn.push("الإيميل ده مسجل للموظف " + emDup.name);
           if (emp.id) {
             var found = false;
+            var prevEmp = (hr.employees || []).filter(function (x) { return String(x.id) === String(emp.id); })[0] || {};
+            var oldGroupCode = String(prevEmp.leaveGroupCode || "");
             hr.employees = (hr.employees || []).map(function (x) { if (x.id === emp.id) { found = true; emp.updatedAt = nowISO(); return emp; } return x; });
             if (!found) hr.employees.push(emp);
+            /* تغيير المجموعة وسط السنة: الأنواع الجديدة بتاخد جزء السنة اللي فات */
+            if (String(emp.leaveGroupCode || "") !== oldGroupCode) {
+              var newGrp = (hr.leaveGroups || []).filter(function (g) { return String(g.code) === String(emp.leaveGroupCode); })[0];
+              var oldGrp = (hr.leaveGroups || []).filter(function (g) { return String(g.code) === oldGroupCode; })[0];
+              if (newGrp) {
+                var oldCodes = String(oldGrp ? oldGrp.typeCodes : "").split(",").map(function (x) { return String(x).trim(); });
+                var nowD = new Date();
+                var monthsElapsed = nowD.getMonth();
+                String(newGrp.typeCodes || "").split(",").map(function (x) { return String(x).trim(); }).filter(Boolean).forEach(function (code) {
+                  if (oldCodes.indexOf(code) >= 0) return;
+                  var ty = (hr.leaveTypes || []).filter(function (t) { return String(t.code) === code; })[0];
+                  if (!ty) return;
+                  var days = Math.round((Number(ty.daysPerYear) || 0) / 12 * monthsElapsed * 100) / 100;
+                  if (!days) return;
+                  var ref = "gswitch:" + nowD.getFullYear() + ":" + code;
+                  var dupG = (hr.leaveMovements || []).some(function (m) { return String(m.employeeId) === String(emp.id) && String(m.refId) === ref; });
+                  if (dupG) return;
+                  upsert(hr.leaveMovements = hr.leaveMovements || [], {
+                    employeeId: emp.id, year: String(nowD.getFullYear()), typeCode: code, kind: "accrual", days: days,
+                    effectiveDate: nowD.toISOString().slice(0, 10), note: "استحقاق جزئي بعد تغيير المجموعة", refId: ref
+                  }, "lm_");
+                  softWarn.push("اتسجل استحقاق جزئي لبند " + code);
+                });
+              }
+            }
           } else {
             emp.id = "emp_" + Date.now().toString(36) + Math.floor(Math.random() * 1000);
             emp.code = emp.code || "MSR-" + String((hr.employees || []).length + 1).padStart(3, "0");
