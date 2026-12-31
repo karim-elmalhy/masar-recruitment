@@ -529,3 +529,9 @@ table.data tr.sel { background: var(--lime-soft); }
 .kpi .num, .kpi .kpi-value { font-family: var(--mono) !important; font-size: var(--fs-20) !important; font-weight: 700 !important; line-height: 1.25 !important; color: var(--ink) !important; }
 .kpi .lbl, .kpi .kpi-label { font-size: var(--fs-11) !important; color: var(--muted) !important; font-weight: 600 !important; margin-top: 2px !important; }
 .kpi .hint, .kpi .h { font-size: var(--fs-10) !important; color: var(--muted) !important; margin-top: 4px !important; }
+
+/* شعار الصفحات (دخول/بوابة) بلون «ج» */
+.brand-mark, .login-mark, .side-mark, .topbar .brand-mark {
+  background: var(--lime) !important; color: var(--dark) !important;
+  border-radius: var(--r-sm); display: grid; place-items: center; font-weight: 700;
+}
