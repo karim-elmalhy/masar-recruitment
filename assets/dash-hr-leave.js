@@ -305,13 +305,18 @@
                 ? '<span class="badge ' + (annualBal.available < 0 ? "bad" : annualBal.available === 0 ? "warn" : "ok") + '">سنوي ' + num(annualBal.available) + "</span>"
                 : (counted ? '<span class="badge ok">إجمالي ' + num(total) + "</span>" : '<span class="badge">—</span>');
               return '<div class="mc-meta">' + head +
-                (counted > 1 ? '<span class="cell-sub">إجمالي كل الأنواع ' + num(total) + "</span>" : "") +
                 mine.map(function (t) {
                   var b = byKey[e.id + "|" + t.code] || localBalance(e.id, t.code, balYear());
-                  var cls = !b ? "" : b.available < 0 ? "bad" : b.available === 0 ? "warn" : "ok";
+                  var val = b ? Number(b.available) : null;
+                  /* الصفر مش إنذار: لون محايد، والأحمر للنقص بس */
+                  var cls = val === null ? "" : val < 0 ? "bad" : val === 0 ? "" : "ok";
                   return '<button class="btn small" data-act="open-balance" data-id="' + esc(e.id) + '" data-type="' + esc(t.code) + '">' +
                     esc(t.name) + ' <span class="badge ' + cls + '">' + (b ? b.available : "—") + "</span></button>";
-                }).join("") + "</div>";
+                }).join("") + "</div>" +
+                '<div class="mc-actions">' +
+                  '<button class="btn small" data-act="open-balance" data-id="' + esc(e.id) + '">كشف الرصيد</button>' +
+                  '<button class="btn small primary" data-act="open-balance" data-id="' + esc(e.id) + '" data-focus="mvDays">تسوية</button>' +
+                "</div>";
             })() + "</div>";
         }).join("") + "</div>"
           : '<div class="empty"><strong>مفيش بيانات كفاية</strong>لازم موظفين وأنواع إجازات.</div>') +
@@ -412,6 +417,11 @@
     var sel = document.getElementById("balType");
     if (sel) sel.addEventListener("change", function () { loadStatement(id, sel.value); });
     loadStatement(id, code);
+    var focusId = el && el.getAttribute ? el.getAttribute("data-focus") : "";
+    if (focusId) {
+      var f = document.getElementById(focusId);
+      if (f) f.focus();
+    }
   };
 
   A["add-leave-movement"] = function (empId) {

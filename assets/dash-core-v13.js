@@ -1726,7 +1726,7 @@
     var hasRows = t && t.querySelectorAll("tbody tr").length > 0;
     if (!hasRows) return;
     if (content.querySelector("[data-act=\"export-menu\"]")) return;
-    var host = content.querySelector(".file-actions") || content.querySelector(".page-head");
+    var host = content.querySelector(".file-actions") || content.querySelector(".page-head") || content.querySelector(".card-head");
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn small";
