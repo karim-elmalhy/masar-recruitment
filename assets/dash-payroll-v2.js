@@ -1,0 +1,385 @@
+/* ============================================================
+   مسار — المرحلة الخامسة: شاشات الرواتب بامتثال مصري
+   تشغيل الشهر، اعتماد، ملف بنك، كشف راتب مفصّل، سلف،
+   والأرقام القانونية كلها من Settings.
+   ============================================================ */
+(function () {
+  "use strict";
+  var D = window.D;
+  var S = D.S, esc = D.esc, num = D.num, money = D.money;
+  var VIEWS = D.VIEWS, A = window.DashActions;
+
+  var PAY_STATUS = { draft: "مسودة", approved: "معتمدة", paid: "مصروفة" };
+  var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+  function hr() { return S.hr || {}; }
+  function arr(k) { var v = hr()[k]; return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function month() { return String(S.payMonth || today().slice(0, 7)); }
+  function monthLabel(m) {
+    var s = String(m || "");
+    if (s.length < 7) return s;
+    return MONTHS[Number(s.slice(5, 7)) - 1] + " " + s.slice(0, 4);
+  }
+  function lines(m) { return arr("payroll").filter(function (l) { return String(l.month) === String(m); }); }
+  function emps() { return arr("employees").filter(function (e) { return String(e.status) === "active"; }); }
+  function empById(id) { return arr("employees").filter(function (e) { return String(e.id) === String(id); })[0] || null; }
+  function setting(key, fb) {
+    var r = arr("settings").filter(function (x) { return String(x.key) === key; })[0];
+    if (!r || r.value === "" || r.value === undefined || r.value === null) return fb;
+    return r.value;
+  }
+  function currency() { return String(setting("payroll.currency", "EGP")); }
+  function loans() { return arr("loans"); }
+  function activeLoans() { return loans().filter(function (l) { return String(l.status) !== "closed"; }); }
+
+  function reload() { return D.loadHr().then(function () { D.render(); }); }
+
+  /* ---------- الشاشة الرئيسية ---------- */
+  VIEWS.payroll = function () {
+    var m = month();
+    var rows = lines(m);
+    var active = emps();
+    var missing = active.filter(function (e) { return !rows.some(function (l) { return String(l.employeeId) === String(e.id); }); });
+    var t = { gross: 0, insurance: 0, tax: 0, martyrs: 0, loan: 0, net: 0, absence: 0 };
+    rows.forEach(function (l) {
+      t.gross += num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus));
+      t.insurance += num(l.employeeInsurance || l.insurance);
+      t.tax += num(l.tax);
+      t.martyrs += num(l.martyrsFund);
+      t.loan += num(l.loanDeduction);
+      t.absence += num(l.absenceDeduction);
+      t.net += num(l.net);
+    });
+    var status = rows.length && rows.every(function (l) { return l.status === "paid"; }) ? "paid"
+      : rows.length && rows.every(function (l) { return l.status === "approved" || l.status === "paid"; }) ? "approved" : "draft";
+
+    var table = rows.length ? '<div class="table-wrap"><table class="data"><thead><tr>' +
+      "<th>الموظف</th><th>أساسي</th><th>بدلات</th><th>إضافي</th><th>إجمالي</th><th>غياب</th>" +
+      "<th>تأمينات</th><th>ضريبة</th><th>شهداء</th><th>سلفة</th><th>خصم آخر</th><th>الصافي</th><th></th>" +
+      "</tr></thead><tbody>" +
+      rows.map(function (l) {
+        var e = empById(l.employeeId);
+        return '<tr data-act="pay-edit" data-id="' + esc(l.id) + '">' +
+          '<td><div class="truncate" style="font-weight:700">' + esc(l.employeeName || (e ? e.name : "—")) + "</div>" +
+            '<div class="cell-sub">' + esc(e ? (e.code || "") : "") + " · " + esc(PAY_STATUS[l.status] || l.status) + "</div></td>" +
+          "<td>" + esc(money(l.basic)) + "</td><td>" + esc(money(l.allowances)) + "</td><td>" + esc(money(l.overtime)) + "</td>" +
+          '<td style="font-weight:700">' + esc(money(num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus)))) + "</td>" +
+          "<td>" + esc(money(l.absenceDeduction)) + "</td><td>" + esc(money(l.employeeInsurance || l.insurance)) + "</td>" +
+          "<td>" + esc(money(l.tax)) + "</td><td>" + esc(money(l.martyrsFund)) + "</td><td>" + esc(money(l.loanDeduction)) + "</td>" +
+          "<td>" + esc(money(l.otherDeductions)) + "</td>" +
+          '<td style="font-weight:800">' + esc(money(l.net)) + "</td>" +
+          '<td class="nowrap"><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">كشف</button></td></tr>';
+      }).join("") + "</tbody></table></div>"
+      : '<div class="empty"><strong>مفيش سطور رواتب لـ' + esc(monthLabel(m)) + "</strong>اضغط «تشغيل رواتب الشهر» وهيتولّد سطر لكل موظف نشط.</div>";
+
+    var cards = '<div class="mobile-cards">' + rows.map(function (l) {
+      var e = empById(l.employeeId);
+      return '<div class="mobile-card" data-act="pay-edit" data-id="' + esc(l.id) + '">' +
+        '<div class="mc-top"><span class="mc-name truncate">' + esc(l.employeeName || (e ? e.name : "—")) + "</span>" +
+          '<span class="badge ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[l.status] || l.status) + "</span></div>" +
+        '<div class="mc-meta"><span>الصافي ' + esc(money(l.net)) + "</span><span>إجمالي " + esc(money(l.gross)) + "</span></div>" +
+        '<div class="file-actions"><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">كشف الراتب</button></div></div>';
+    }).join("") + "</div>";
+
+    var tab = S.payTab || "run";
+    var tabs = '<div class="file-actions" style="margin-bottom:12px">' +
+      [["run", "رواتب الشهر"], ["loans", "السلف"], ["settings", "الأرقام القانونية"]].map(function (x) {
+        return '<button class="btn small' + (tab === x[0] ? " primary" : "") + '" data-act="pay-tab" data-id="' + x[0] + '">' + x[1] + "</button>";
+      }).join("") + "</div>";
+
+    var head = '<div class="card"><div class="card-head"><h2>' + esc(monthLabel(m)) + '</h2><span class="spacer"></span>' +
+      '<input class="input" id="payMonth" type="month" value="' + esc(m) + '" style="max-width:170px" aria-label="شهر الرواتب">' +
+      '<button class="btn small primary" data-act="pay-run">تشغيل رواتب الشهر</button>' +
+      '<button class="btn small" data-act="pay-approve"' + (rows.length ? "" : " disabled") + '>اعتماد</button>' +
+      '<button class="btn small" data-act="pay-paid"' + (rows.length ? "" : " disabled") + '>تم الصرف</button>' +
+      '<button class="btn small" data-act="pay-bank"' + (rows.length ? "" : " disabled") + '>ملف البنك</button></div>' +
+      '<div class="result-line" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">' +
+        '<span class="badge">' + rows.length + " سطر</span>" +
+        '<span class="badge ' + (status === "paid" ? "ok" : status === "approved" ? "warn" : "") + '">' + esc(PAY_STATUS[status]) + "</span>" +
+        (missing.length ? '<span class="badge warn">' + missing.length + " موظف لسه ملوش سطر</span>" : "") +
+      "</div>" +
+      '<div class="grid kpis" style="margin-top:12px">' +
+        kpi("إجمالي المستحقات", money(t.gross), "") +
+        kpi("تأمينات (حصة العامل)", money(t.insurance), "subtle") +
+        kpi("ضريبة الدخل", money(t.tax), "subtle") +
+        kpi("صندوق الشهداء", money(t.martyrs), "subtle") +
+        kpi("سلف", money(t.loan), "subtle") +
+        kpi("الصافي للصرف", money(t.net), "ok") +
+      "</div>" +
+      '<p class="small muted" style="margin-top:10px">العملة: <bdi dir="ltr">' + esc(currency()) + '</bdi> · الحساب على السيرفر: تأمينات على الأجر التأميني المحصور، ضريبة بشرائح سنوية بعد الإعفاء، وخصم الغياب من أيام العمل.</p>' +
+      "</div>";
+
+    var body;
+    if (tab === "loans") body = loansView();
+    else if (tab === "settings") body = paySettingsView();
+    else body = '<div class="card"><div class="card-head"><h2>سطور الشهر</h2><span class="spacer"></span>' +
+      '<button class="btn small" data-act="pay-csv">تصدير CSV</button></div>' + table + cards + "</div>";
+
+    return {
+      title: "الرواتب",
+      crumb: "امتثال مصري: تأمينات · ضريبة شرائح · صندوق شهداء · سلف",
+      html: tabs + head + body,
+      after: function () {
+        var el = document.getElementById("payMonth");
+        if (el) el.addEventListener("change", function () { S.payMonth = el.value; D.render(); });
+      }
+    };
+  };
+
+  function kpi(label, value, tone) {
+    return '<div class="kpi' + (tone === "ok" ? " ok" : "") + '"><div class="kpi-label">' + esc(label) + "</div>" +
+      '<div class="kpi-value">' + esc(value) + "</div></div>";
+  }
+
+  /* ---------- السلف ---------- */
+  function loansView() {
+    var rows = loans();
+    var table = rows.length ? '<div class="table-wrap"><table class="data"><thead><tr>' +
+      "<th>الموظف</th><th>المبلغ</th><th>الأقساط</th><th>القسط الشهري</th><th>مسدد</th><th>المتبقي</th><th>من شهر</th><th>الحالة</th><th></th>" +
+      "</tr></thead><tbody>" + rows.map(function (l) {
+        var e = empById(l.employeeId);
+        return "<tr><td>" + esc(l.employeeName || (e ? e.name : "—")) + "</td>" +
+          "<td>" + esc(money(l.amount)) + "</td><td>" + num(l.installments) + "</td>" +
+          "<td>" + esc(money(l.monthlyDeduction)) + "</td><td>" + num(l.paidInstallments) + "</td>" +
+          "<td>" + esc(money(l.remaining)) + "</td><td>" + esc(l.startMonth || "—") + "</td>" +
+          '<td><span class="badge ' + (String(l.status) === "active" ? "warn" : "ok") + '">' + (String(l.status) === "active" ? "شغالة" : "خلصت") + "</span></td>" +
+          '<td><button class="btn small danger" data-act="del-loan" data-id="' + esc(l.id) + '">حذف</button></td></tr>';
+      }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش سلف مسجلة.</p>';
+    var cards = '<div class="mobile-cards">' + rows.map(function (l) {
+      return '<div class="mobile-card"><div class="mc-top"><span class="mc-name">' + esc(l.employeeName || "") + "</span>" +
+        '<span class="badge">' + esc(money(l.remaining)) + "</span></div>" +
+        '<div class="mc-meta"><span>' + esc(money(l.monthlyDeduction)) + "/شهر</span><span>" + num(l.paidInstallments) + "/" + num(l.installments) + "</span></div>" +
+        '<div class="file-actions"><button class="btn small danger" data-act="del-loan" data-id="' + esc(l.id) + '">حذف</button></div></div>';
+    }).join("") + "</div>";
+    return '<div class="card"><div class="card-head"><h2>السلف</h2><span class="spacer"></span>' +
+      '<button class="btn small primary" data-act="new-loan">سلفة جديدة</button></div>' +
+      '<p class="small muted">القسط بيتخصم تلقائيًا من راتب الشهر من تاريخ البداية، وبيتوقف لما الأقساط تخلص.</p>' + table + cards + "</div>";
+  }
+
+  A["new-loan"] = function () {
+    var opts = emps().map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name) + "</option>"; }).join("");
+    D.modal("<h2>سلفة جديدة</h2>" +
+      '<div class="field"><label for="lnEmp">الموظف</label><select class="select" id="lnEmp">' + opts + "</select></div>" +
+      '<div class="grid two" style="margin-top:10px">' +
+        '<div class="field"><label for="lnAmount">المبلغ</label><input class="input" id="lnAmount" type="number" min="1"></div>' +
+        '<div class="field"><label for="lnCount">عدد الأقساط</label><input class="input" id="lnCount" type="number" min="1" value="6"></div>' +
+        '<div class="field"><label for="lnStart">تبدأ من شهر</label><input class="input" id="lnStart" type="month" value="' + esc(month()) + '"></div>' +
+        '<div class="field"><label for="lnNote">ملاحظة</label><input class="input" id="lnNote"></div></div>' +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-loan">حفظ</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["save-loan"] = function () {
+    function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
+    if (!v("lnAmount")) { D.toast("اكتب مبلغ السلفة", true); return; }
+    D.api({ action: "saveLoan", pin: S.pin, loan: {
+      employeeId: v("lnEmp"), amount: v("lnAmount"), installments: v("lnCount"),
+      startMonth: v("lnStart"), note: v("lnNote")
+    } }).then(function () { D.closeModal(); D.toast("اتسجلت السلفة"); reload(); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["del-loan"] = function (id) {
+    if (!window.confirm("تحذف السلفة؟")) return;
+    D.api({ action: "deleteLoan", pin: S.pin, id: id }).then(function () { D.toast("اتحذفت"); reload(); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  /* ---------- الأرقام القانونية ---------- */
+  /* أرقام الرواتب بتتزرع في الشيت من الباك-إند أول مرة — بنطلبها لو مش موجودة */
+  function payrollSettingRows() {
+    var rows = arr("settings").filter(function (s) { return String(s.key).indexOf("payroll.") === 0; });
+    if (!rows.length && !S.paySetBusy) {
+      S.paySetBusy = true;
+      D.api({ action: "payrollSettings", pin: S.pin }).then(function (res) {
+        S.paySetBusy = false;
+        if (res && res.settings && res.settings.length) {
+          var others = arr("settings").filter(function (s) { return String(s.key).indexOf("payroll.") !== 0; });
+          S.hr.settings = others.concat(res.settings);
+          D.render();
+        }
+      }).catch(function () { S.paySetBusy = false; });
+    }
+    return rows;
+  }
+
+  function paySettingsView() {
+    var rows = payrollSettingRows();
+    return '<div class="card"><div class="card-head"><h2>الأرقام القانونية للرواتب</h2><span class="spacer"></span>' +
+      '<button class="btn small primary" data-act="save-pay-settings">حفظ التعديلات</button></div>' +
+      '<div class="notice" style="margin-bottom:12px"><b>محتاجة تأكيد محاسب.</b> التأمينات وشرائح الضريبة والأجر التأميني بيتغيروا بقرارات وزارية — راجعهم كل يناير.</div>' +
+      (rows.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الإعداد</th><th>القيمة</th><th>ملاحظة</th></tr></thead><tbody>' +
+        rows.map(function (s) {
+          return '<tr><td><div style="font-weight:700">' + esc(s.label || s.key) + '</div>' +
+            '<div class="cell-sub"><bdi dir="ltr">' + esc(s.key) + "</bdi></div></td>" +
+            '<td style="max-width:150px"><input class="input" data-setting="' + esc(s.key) + '" value="' + esc(s.value) + '"></td>' +
+            '<td class="small muted">' + esc(s.note || "") + "</td></tr>";
+        }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش إعدادات — شغّل الرواتب مرة عشان تتزرع.</p>') +
+      '<div class="mobile-cards">' + rows.map(function (s) {
+        return '<div class="mobile-card"><div class="mc-name">' + esc(s.label || s.key) + "</div>" +
+          '<input class="input" data-setting="' + esc(s.key) + '" value="' + esc(s.value) + '"></div>';
+      }).join("") + "</div>" +
+      "</div>";
+  }
+  A["save-pay-settings"] = function () {
+    var inputs = document.querySelectorAll("[data-setting]");
+    var list = [];
+    Array.prototype.forEach.call(inputs, function (el) { list.push({ key: el.getAttribute("data-setting"), value: el.value.trim() }); });
+    if (!list.length) { D.toast("مفيش تعديلات", true); return; }
+    D.api({ action: "saveSettings", pin: S.pin, settings: list }).then(function () {
+      D.toast("اتحفظت " + list.length + " قيمة"); reload();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  /* ---------- إجراءات الشهر ---------- */
+  A["pay-tab"] = function (id) { S.payTab = id; D.render(); };
+
+  A["pay-run"] = function () {
+    var m = month();
+    if (!window.confirm("تشغيل رواتب " + monthLabel(m) + " لكل الموظفين النشطين؟ السطور الموجودة مش هتتغير.")) return;
+    D.api({ action: "runPayroll", pin: S.pin, month: m }).then(function (res) {
+      D.toast("اتعمل " + (res.created || 0) + " سطر لـ" + monthLabel(m) + " (موجود قبل كده " + (res.skipped || 0) + ")");
+      reload();
+    }).catch(function (e) { D.toast(e.message || "تعذّر التشغيل", true); });
+  };
+
+  A["pay-approve"] = function () {
+    var m = month();
+    if (!window.confirm("اعتماد رواتب " + monthLabel(m) + "؟ بعد الاعتماد السطور مش هتتعدل.")) return;
+    D.api({ action: "approvePayroll", pin: S.pin, month: m, status: "approved" }).then(function () {
+      D.toast("اتعتمدت رواتب " + monthLabel(m)); reload();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الاعتماد", true); });
+  };
+  A["pay-paid"] = function () {
+    var m = month();
+    if (!window.confirm("تسجيل صرف رواتب " + monthLabel(m) + "؟")) return;
+    D.api({ action: "approvePayroll", pin: S.pin, month: m, status: "paid" }).then(function () {
+      D.toast("اتسجل الصرف"); reload();
+    }).catch(function (e) { D.toast(e.message || "تعذّر التسجيل", true); });
+  };
+
+  A["pay-bank"] = function () {
+    var m = month();
+    D.api({ action: "bankFile", pin: S.pin, month: m }).then(function (res) {
+      var blob = new Blob(["\uFEFF" + (res.content || "")], { type: "text/csv;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = res.filename || ("masar-payroll-" + m + ".csv");
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      D.toast("اتنزّل ملف البنك (" + (res.count || 0) + " تحويل)");
+    }).catch(function (e) { D.toast(e.message || "مفيش سطور معتمدة للشهر ده", true); });
+  };
+
+  /* ---------- تعديل سطر راتب ---------- */
+  A["pay-edit"] = function (id) {
+    var l = lines(month()).filter(function (x) { return String(x.id) === String(id); })[0]
+      || arr("payroll").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!l) return;
+    var e = empById(l.employeeId);
+    var locked = l.status === "approved" || l.status === "paid";
+    function f(label, key, val, ro) {
+      return '<div class="field"><label for="p_' + key + '">' + label + "</label>" +
+        '<input class="input" id="p_' + key + '" type="number" value="' + esc(val === undefined || val === null ? 0 : val) + '"' + (ro ? " disabled" : "") + "></div>";
+    }
+    D.modal("<h2>" + esc(l.employeeName || (e ? e.name : "")) + " — " + esc(monthLabel(l.month)) + "</h2>" +
+      (locked ? '<div class="hint-box" style="margin-bottom:10px">السطر معتمد/مصروف — مش بيتعدل. اعمل تسوية بدل التعديل.</div>' : "") +
+      '<div class="grid two">' + f("الأساسي", "basic", l.basic, locked) + f("البدلات", "allow", l.allowances, locked) +
+        f("أجر إضافي", "ot", l.overtime, locked) + f("مكافأة", "bonus", l.bonus, locked) +
+        f("خصومات أخرى", "other", l.otherDeductions, locked) + f("خصم سلفة", "loan", l.loanDeduction, locked) + "</div>" +
+      '<div class="hint-box" style="margin-top:10px">التأمينات والضريبة وصندوق الشهداء وخصم الغياب بيتحسبوا على السيرفر من الأرقام القانونية في الإعدادات.</div>' +
+      '<div class="modal-foot"><button class="btn" data-act="print-payslip" data-id="' + esc(l.id) + '">كشف الراتب</button>' +
+      (locked ? "" : '<button class="btn primary" data-act="save-pay-line" data-id="' + esc(l.id) + '">حفظ وإعادة حساب</button>') +
+      '<button class="btn" data-act="close-modal">إغلاق</button></div>');
+  };
+  A["save-pay-line"] = function (id) {
+    var l = arr("payroll").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!l) return;
+    function v(k, fb) { var el = document.getElementById("p_" + k); return el ? el.value.trim() : fb; }
+    D.api({ action: "savePayroll", pin: S.pin, line: {
+      id: l.id, month: l.month, employeeId: l.employeeId, employeeName: l.employeeName,
+      basic: v("basic", l.basic), allowances: v("allow", l.allowances),
+      overtime: v("ot", l.overtime), bonus: v("bonus", l.bonus),
+      otherDeductions: v("other", l.otherDeductions), loanDeduction: v("loan", l.loanDeduction),
+      absenceDeduction: l.absenceDeduction
+    } }).then(function () { D.closeModal(); D.toast("اتحسب السطر من جديد"); reload(); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  /* ---------- كشف الراتب المفصّل ---------- */
+  A["print-payslip"] = function (id) {
+    var l = arr("payroll").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!l) return;
+    var e = empById(l.employeeId);
+    D.api({ action: "payslip", month: l.month, employeeId: l.employeeId }).then(function (slip) {
+      openSlip(slip, l, e);
+    }).catch(function () {
+      /* لو الباك-إند لسه قديم، بنطبع من بيانات السطر نفسه */
+      openSlip(null, l, e);
+    });
+  };
+
+  function openSlip(slip, l, e) {
+    var brand = (window.MASAR_CONFIG && MASAR_CONFIG.companyName) ? String(MASAR_CONFIG.companyName).split(/\s*[–-]\s*/)[0] : "مسار";
+    var cur = slip && slip.currency ? slip.currency : currency();
+    var earnings = slip ? slip.earnings : [
+      { label: "الراتب الأساسي", amount: num(l.basic) },
+      { label: "بدلات", amount: num(l.allowances) },
+      { label: "أجر إضافي", amount: num(l.overtime) },
+      { label: "مكافأة", amount: num(l.bonus) }
+    ];
+    var deductions = slip ? slip.deductions : [
+      { label: "غياب", amount: num(l.absenceDeduction) },
+      { label: "تأمينات", amount: num(l.employeeInsurance || l.insurance) },
+      { label: "ضريبة دخل", amount: num(l.tax) },
+      { label: "صندوق الشهداء", amount: num(l.martyrsFund) },
+      { label: "سلفة", amount: num(l.loanDeduction) },
+      { label: "خصومات أخرى", amount: num(l.otherDeductions) }
+    ];
+    var gross = slip ? num(slip.gross) : num(l.gross);
+    var ded = slip ? num(slip.totalDeductions) : (num(l.absenceDeduction) + num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.otherDeductions));
+    var net = slip ? num(slip.net) : num(l.net);
+    var emp = (slip && slip.employee) || {};
+    function rows(list, boldLast) {
+      return list.filter(function (x) { return num(x.amount) !== 0 || boldLast; }).map(function (x) {
+        return "<tr><td>" + esc(x.label) + "</td><td>" + esc(money(x.amount)) + "</td></tr>";
+      }).join("");
+    }
+    var html = "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>" +
+      "<title>كشف راتب — " + esc(emp.name || l.employeeName || "") + " — " + esc(monthLabel(l.month)) + "</title>" +
+      "<style>@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff}" +
+      ".slip{max-width:720px;margin:0 auto}.head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:18px}" +
+      ".brand{display:flex;align-items:center;gap:10px}.mark{width:38px;height:38px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}" +
+      ".brand b{font-size:18px}.brand span{display:block;font-size:12px;color:#6b7c79}.title{font-size:15px;font-weight:800;color:#0b5e52}" +
+      ".meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:13px;margin-bottom:16px}" +
+      ".meta div{display:flex;justify-content:space-between;border-bottom:1px dotted #d8e3e0;padding:4px 0}" +
+      "table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px}th{background:#f1f7f5;text-align:right;padding:8px;border:1px solid #dbe7e4;font-size:12.5px}" +
+      "td{padding:8px;border:1px solid #dbe7e4}tr.strong td{font-weight:800;background:#f8fbfa}" +
+      ".net{display:flex;justify-content:space-between;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-size:16px;font-weight:800;margin-top:6px}" +
+      ".sign{margin-top:34px;display:flex;justify-content:space-between;font-size:12px;color:#41524f}.sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
+      ".foot{margin-top:22px;font-size:11.5px;color:#6b7c79;display:flex;justify-content:space-between;border-top:1px solid #dbe7e4;padding-top:10px}</style></head><body><div class='slip'>" +
+      "<div class='head'><div class='brand'><div class='mark'>م</div><div><b>" + esc(brand) + "</b><span>كشف راتب</span></div></div>" +
+      "<div class='title'>" + esc(monthLabel(l.month)) + "</div></div>" +
+      "<div class='meta'>" +
+        "<div><span>الموظف</span><b>" + esc(emp.name || l.employeeName || "—") + "</b></div>" +
+        "<div><span>الكود</span><b>" + esc(emp.code || (e ? e.code : "") || "—") + "</b></div>" +
+        "<div><span>المسمى</span><b>" + esc(emp.jobTitle || (e ? e.jobTitle : "") || "—") + "</b></div>" +
+        "<div><span>الإدارة</span><b>" + esc(emp.department || "—") + "</b></div>" +
+        "<div><span>رقم التأمين</span><b>" + esc(emp.insuranceNo || (e ? e.insuranceNo : "") || "—") + "</b></div>" +
+        "<div><span>العملة</span><b>" + esc(cur) + "</b></div>" +
+      "</div>" +
+      "<table><thead><tr><th colspan='2'>المستحقات</th></tr></thead><tbody>" + rows(earnings, false) +
+        "<tr class='strong'><td>إجمالي المستحقات</td><td>" + esc(money(gross)) + "</td></tr></tbody></table>" +
+      "<table><thead><tr><th colspan='2'>الاستقطاعات</th></tr></thead><tbody>" + rows(deductions, true) +
+        "<tr class='strong'><td>إجمالي الاستقطاعات</td><td>" + esc(money(ded)) + "</td></tr></tbody></table>" +
+      "<div class='net'><span>الصافي المستحق</span><span>" + esc(money(net)) + "</span></div>" +
+      (slip && num(slip.employerInsurance) ? "<p style='font-size:11.5px;color:#6b7c79;margin-top:8px'>حصة صاحب العمل في التأمينات (مش من الراتب): " + esc(money(slip.employerInsurance)) + "</p>" : "") +
+      "<div class='sign'><div>توقيع الموظف</div><div>الموارد البشرية</div></div>" +
+      "<div class='foot'><span>اتصدر في " + esc(D.fmtDate(today())) + "</span><span>" + esc(brand) + "</span></div>" +
+      "</div></body></html>";
+    var w = window.open("", "_blank");
+    if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
+    w.document.open(); w.document.write(html); w.document.close(); w.focus();
+    setTimeout(function () { try { w.print(); } catch (err) {} }, 500);
+  }
+
+  window.PayrollViews = VIEWS;
+})();
