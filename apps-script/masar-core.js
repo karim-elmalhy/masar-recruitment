@@ -34,10 +34,10 @@ var SHEETS = {
     'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt'],
   Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments',
     'remaining','startMonth','status','note','createdAt','updatedAt'],
-  Reviews: ['id','employeeId','employeeName','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
+  Reviews: ['id','employeeId','employeeName','cycleId','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
     'scoreInitiative','scoreDiscipline','total','rating','strengths','improvements','status','reviewer','createdAt','updatedAt',
     'selfToken','selfScoreWork','selfScoreQuality','selfScoreTeamwork','selfScoreInitiative','selfScoreDiscipline',
-    'selfTotal','selfNote','selfSubmittedAt'],
+    'selfTotal','selfNote','selfSubmittedAt','managerNote','managerSubmittedAt','acknowledgedAt','acknowledgedBy','employeeComment'],
   Objectives: ['id','employeeId','employeeName','title','description','measure','target','weight','progress',
     'dueDate','status','createdAt','updatedAt'],
   Users: ['id','employeeId','name','email','phone','role','scope','authMethod','passHash','salt',
@@ -58,7 +58,10 @@ var SHEETS = {
   /* ===== المرحلة السادسة: الخطابات ===== */
   LetterTemplates: ['id','code','name','subject','body','audience','language','active','sortOrder','note','createdAt'],
   Letters: ['id','serial','employeeId','employeeName','templateId','templateCode','subject','body',
-    'issuedAt','issuedBy','status','note','createdAt']
+    'issuedAt','issuedBy','status','note','createdAt'],
+  /* ===== المرحلة السابعة: دورات التقييم ===== */
+  ReviewCycles: ['id','name','year','type','startDate','endDate','selfFrom','selfTo','managerFrom','managerTo',
+    'status','note','openedAt','closedAt','createdAt']
 };
 
 var STAGE_LABELS = {
@@ -150,6 +153,13 @@ function doPost(e) {
       case 'deleteLetter':    requirePin_(body.pin); if (!deleteRow_('Letters', body.id)) throw new Error('الخطاب غير موجود'); cacheClear_(); return json_({ ok: true });
       case 'expiryAlerts':    requirePin_(body.pin); return json_(expiryAlerts_(body.days || 60));
       case 'myLetters':       return json_(myLetters_(body.token || ''));
+      /* ===== المرحلة السابعة: دورات التقييم والأهداف ===== */
+      case 'cyclesData':      requirePin_(body.pin); return json_(cyclesData_());
+      case 'saveReviewCycle': requirePin_(body.pin); return json_({ ok: true, cycle: saveReviewCycle_(body.cycle || {}) });
+      case 'openCycle':       requirePin_(body.pin); return json_(openReviewCycle_(body.id || ''));
+      case 'closeCycle':      requirePin_(body.pin); return json_({ ok: true, cycle: saveReviewCycle_(merge_({ id: body.id }, { status: 'closed', closedAt: new Date().toISOString() })) });
+      case 'submitManagerReview': requirePin_(body.pin); return json_({ ok: true, review: submitManagerReview_(body.id || '', body.scores || {}, body.note || '', body.reviewer || '') });
+      case 'ackReview':       return json_(acknowledgeReview_(body.token || '', body.id || '', body.comment || ''));
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
   } catch (err) {
@@ -329,11 +339,12 @@ function hrData_() {
     loans: readAll_('Loans'),
     letterTemplates: letterTemplateRows_(),
     letters: readAll_('Letters'),
+    reviewCycles: reviewCycleRows_(),
     settings: settingRows_(),
     jobs: readAll_('Jobs'),
     candidates: readAll_('Candidates'),
     logs: readAll_('Logs'),
-    capabilities: { letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
+    capabilities: { reviewCycles: true, letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
   };
 }
 
