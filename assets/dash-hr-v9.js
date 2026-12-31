@@ -180,8 +180,45 @@
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
-    }).sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || ""), "ar"); });
+    }).sort(function (a, b) { return cmpEmp(a, b); });
   }
+
+  /* ---------- فرز الأعمدة: مفتاح واحد + اتجاه، والعمود الظاهر بيوضح الاتجاه ---------- */
+  var EMP_SORTABLE = { name: "الموظف", jobTitle: "المسمى", department: "الإدارة", hireDate: "تاريخ التعيين", contractEnd: "نهاية العقد", status: "الحالة" };
+  function empSort() {
+    var s = S.empSort;
+    if (!s || !EMP_SORTABLE[s.key]) return { key: "name", dir: "asc" };
+    return s;
+  }
+  function cmpEmp(a, b) {
+    var s = empSort(), k = s.key, dir = s.dir === "desc" ? -1 : 1;
+    function val(e) {
+      if (k === "department") return deptName(e.department) || "";
+      if (k === "name" || k === "jobTitle") return String(e[k] || "");
+      return String(e[k] || "");
+    }
+    var av = val(a), bv = val(b), r;
+    if (k === "hireDate" || k === "contractEnd") r = av.localeCompare(bv);
+    else r = av.localeCompare(bv, "ar");
+    if (!r) r = String(a.name || "").localeCompare(String(b.name || ""), "ar");
+    return r * dir;
+  }
+  /* روابط الملف: كل واحد بيفتح الشاشة مفلترة على الموظف */
+  A["emp-goto"] = function (target, act, ev) {
+    var el = (ev && (ev.currentTarget || ev.target));
+    var emp = el && el.getAttribute ? el.getAttribute("data-emp") : "";
+    S.empFocus = emp || "";
+    D.setView(target);
+  };
+  A["emp-focus-clear"] = function () { S.empFocus = ""; D.render(); };
+
+  A["emp-sort"] = function (id) {
+    var s = empSort();
+    if (s.key === id) s.dir = s.dir === "asc" ? "desc" : "asc";
+    else s = { key: id, dir: "asc" };
+    S.empSort = s;
+    D.render();
+  };
 
   VIEWS.employees = function () {
     var list = empFiltered();
@@ -228,7 +265,14 @@
         "</div>" +
         (list.length
           ? '<div class="table-wrap" style="margin-top:14px"><table class="data"><thead><tr>' +
-              "<th>الموظف</th><th>المسمى</th><th>الإدارة</th><th>تاريخ التعيين</th><th>نهاية العقد</th><th>الحالة</th>" +
+              Object.keys(EMP_SORTABLE).map(function (k) {
+                var cur = empSort(), on = cur.key === k;
+                var aria = on ? (cur.dir === "asc" ? "ascending" : "descending") : "none";
+                var mark = on ? (cur.dir === "asc" ? " ▲" : " ▼") : "";
+                return '<th aria-sort="' + aria + '"><button type="button" class="th-sort' + (on ? " on" : "") +
+                  '" data-act="emp-sort" data-id="' + k + '" title="اضغط للفرز حسب ' + esc(EMP_SORTABLE[k]) + '">' +
+                  esc(EMP_SORTABLE[k]) + '<span aria-hidden="true">' + mark + "</span></button></th>";
+              }).join("") +
             "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
             '<div class="mobile-cards" style="margin-top:14px">' + cards + "</div>"
           : '<div class="empty" style="margin-top:14px"><strong>مفيش موظفين لسه</strong>ابدأ بإضافة أول ملف موظف.</div>'),
@@ -339,6 +383,13 @@
           "<div><h2>" + esc(e.name) + "</h2><div class=\"meta\">" +
             [e.jobTitle, deptName(e.department), e.code].filter(Boolean).map(esc).join(" · ") + "</div></div>" +
           '<span class="badge ' + (e.status === "active" ? "ok" : "warn") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span>" +
+          '<div class="file-actions" style="flex-wrap:wrap">' +
+            '<button class="btn small" type="button" data-act="emp-goto" data-id="attendance" data-emp="' + esc(e.id) + '">الحضور</button>' +
+            '<button class="btn small" type="button" data-act="emp-goto" data-id="payslips" data-emp="' + esc(e.id) + '">الرواتب</button>' +
+            '<button class="btn small" type="button" data-act="emp-goto" data-id="documents" data-emp="' + esc(e.id) + '">المستندات</button>' +
+            '<button class="btn small" type="button" data-act="emp-goto" data-id="requests" data-emp="' + esc(e.id) + '">الطلبات</button>' +
+            '<button class="btn small" type="button" data-act="emp-goto" data-id="leave_requests" data-emp="' + esc(e.id) + '">الإجازات</button>' +
+          "</div>" +
           '<div class="file-actions">' +
             '<button class="btn small" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
             '<button class="btn small danger" data-act="delete-employee" data-id="' + esc(e.id) + '">حذف</button>' +
@@ -402,6 +453,7 @@
   VIEWS.attendance = function () {
     var date = S.attDate || today();
     var emps = activeEmployees();
+    if (S.empFocus) emps = emps.filter(function (e) { return String(e.id) === String(S.empFocus); });
     var rows = emps.map(function (e) {
       var rec = attOf(e.id, date);
       var st = rec ? rec.status : "";
@@ -975,6 +1027,7 @@
       return String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
     });
     var list = filter === "all" ? all : all.filter(function (r) { return r.status === filter; });
+    if (S.empFocus) list = list.filter(function (r) { return String(r.employeeId) === String(S.empFocus); });
     var counts = {};
     Object.keys(REQ_STATUS).forEach(function (k) { counts[k] = all.filter(function (r) { return r.status === k; }).length; });
 
@@ -1590,6 +1643,7 @@
       return '<option value="' + esc(d.id) + '"' + (e.department === d.id ? " selected" : "") + ">" + esc(d.name) + "</option>";
     }).join("");
     D.modal("<h2>" + (emp ? "تعديل بيانات موظف" : "موظف جديد") + "</h2>" +
+      '<div class="form-summary" id="formSummary" role="alert" hidden></div>' +
       '<div class="grid two">' + f("الاسم *", "eName", "text", e.name) + f("الرقم القومي", "eNat", "text", e.nationalId) +
         f("الموبايل", "ePhone", "tel", e.phone) +
         f("الإيميل", "eEmail", "email", e.email) + f("المسمى الوظيفي", "eJob", "text", e.jobTitle) +
@@ -1614,9 +1668,57 @@
       '<div class="modal-foot"><button class="btn primary" data-act="save-employee"' + (emp ? ' data-id="' + esc(emp.id) + '"' : "") + ">حفظ</button>" +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
   }
+  /* ---------- تحقق الحقول: رسالة تحت الحقل + aria-invalid + تركيز على أول خطأ ---------- */
+  function clearFieldErrors() {
+    Array.prototype.forEach.call(document.querySelectorAll(".field-err"), function (n) { n.remove(); });
+    Array.prototype.forEach.call(document.querySelectorAll('[aria-invalid="true"]'), function (n) { n.removeAttribute("aria-invalid"); });
+    var sum = document.getElementById("formSummary");
+    if (sum) { sum.hidden = true; sum.textContent = ""; }
+  }
+  function fieldError(id, msg) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.setAttribute("aria-invalid", "true");
+    var box = document.createElement("div");
+    box.className = "field-err";
+    box.id = id + "-err";
+    box.textContent = msg;
+    var field = el.closest ? el.closest(".field") : null;
+    (field || el.parentNode).appendChild(box);
+    el.setAttribute("aria-describedby", box.id);
+  }
+  function formSummary(msgs) {
+    var host = document.getElementById("formSummary");
+    if (!host) return;
+    host.hidden = !msgs.length;
+    host.textContent = msgs.length ? "راجع " + msgs.length + " حقل: " + msgs.join(" · ") : "";
+  }
+
   A["save-employee"] = function (id) {
     function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
-    if (!v("eName")) { D.toast("اكتب اسم الموظف", true); return; }
+    clearFieldErrors();
+    var errs = [];
+    if (!v("eName")) { fieldError("eName", "الاسم مطلوب"); errs.push("الاسم"); }
+    var phone = v("ePhone");
+    if (phone && !/^[0-9+\s-]{8,17}$/.test(phone)) { fieldError("ePhone", "رقم موبايل غير صحيح (8 أرقام على الأقل)"); errs.push("الموبايل"); }
+    var mail = v("eEmail");
+    if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(mail)) { fieldError("eEmail", "بريد إلكتروني غير صحيح"); errs.push("الإيميل"); }
+    var nat = v("eNat");
+    if (nat && !/^[0-9]{14}$/.test(nat)) { fieldError("eNat", "الرقم القومي 14 رقم"); errs.push("الرقم القومي"); }
+    ["eSalary", "eAllow"].forEach(function (k) {
+      var val = v(k);
+      if (val !== "" && (isNaN(Number(val)) || Number(val) < 0)) {
+        fieldError(k, "لازم رقم صفر أو أكبر"); errs.push(k === "eSalary" ? "الراتب" : "البدلات");
+      }
+    });
+    var hire = v("eHire"), end = v("eCEnd");
+    if (hire && end && end < hire) { fieldError("eCEnd", "نهاية العقد قبل تاريخ التعيين"); errs.push("نهاية العقد"); }
+    if (errs.length) {
+      formSummary(errs);
+      var first = document.querySelector('[aria-invalid="true"]');
+      if (first) first.focus();
+      return;
+    }
     var emp = {
       name: v("eName"), nationalId: v("eNat"), phone: v("ePhone"), email: v("eEmail"), jobTitle: v("eJob"),
       department: v("eDept"), grade: v("eGrade"), hireDate: v("eHire"), contractType: v("eCType"),
@@ -2019,6 +2121,7 @@
   /* كل المستندات */
   VIEWS.documents = function () {
     var docs = (S.hr.documents || []).slice().sort(function (a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+    if (S.empFocus) docs = docs.filter(function (d) { return String(d.employeeId) === String(S.empFocus); });
     var soonLimit = new Date(new Date(today() + "T00:00:00").getTime() + 60 * 86400000).toISOString().slice(0, 10);
     var rows = docs.map(function (d) {
       var e = empById(d.employeeId);

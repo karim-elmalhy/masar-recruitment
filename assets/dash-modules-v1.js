@@ -54,6 +54,7 @@
   VIEWS.payslips = function () {
     var m = curMonth(), pm = prevMonth(m);
     var rows = arr("payroll").filter(function (l) { return String(l.month) === m; });
+    if (S.empFocus) rows = rows.filter(function (l) { return String(l.employeeId) === String(S.empFocus); });
     var prevRows = arr("payroll").filter(function (l) { return String(l.month) === pm; });
     var prevByEmp = {};
     prevRows.forEach(function (l) { prevByEmp[String(l.employeeId)] = num0(l.net); });
