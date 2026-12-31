@@ -1,0 +1,160 @@
+/* ============================================================
+   اختبارات الباك-إند من غير Google — بتشغّل apps-script/masar-backend.js
+   في Node ببيئة Apps Script وهمية (Properties, Cache, Utilities).
+   التشغيل:  node tests/run-backend-tests.js
+   بيطبع سطر لكل اختبار، وكود الخروج 1 لو أي اختبار فشل.
+   ============================================================ */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var vm = require('vm');
+var crypto = require('crypto');
+
+var FILE = path.join(__dirname, '..', 'apps-script', 'masar-backend.js');
+var pass = 0, fail = 0;
+function ok(label, cond, detail) {
+  if (cond) { pass++; console.log('  PASS  ' + label); }
+  else { fail++; console.log('  FAIL  ' + label + (detail ? '  →  ' + detail : '')); }
+}
+function throws(label, fn, match) {
+  try { fn(); fail++; console.log('  FAIL  ' + label + '  →  متوقع خطأ ومفيش خطأ'); }
+  catch (e) {
+    var m = String(e && e.message || e);
+    if (match && m.indexOf(match) < 0) { fail++; console.log('  FAIL  ' + label + '  →  رسالة غير متوقعة: ' + m); }
+    else { pass++; console.log('  PASS  ' + label + '  («' + m + '»)'); }
+  }
+}
+
+/* ---- بيئة Apps Script وهمية ---- */
+function makeEnv() {
+  var props = {}, cache = {};
+  var env = {
+    props: props, cache: cache, sleeps: 0,
+    PropertiesService: {
+      getScriptProperties: function () {
+        return {
+          getProperty: function (k) { return Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null; },
+          setProperty: function (k, v) { props[k] = String(v); },
+          deleteProperty: function (k) { delete props[k]; }
+        };
+      }
+    },
+    CacheService: {
+      getScriptCache: function () {
+        return {
+          get: function (k) { return Object.prototype.hasOwnProperty.call(cache, k) ? cache[k] : null; },
+          put: function (k, v) { cache[k] = String(v); }
+        };
+      }
+    },
+    Utilities: {
+      sleep: function () { env.sleeps++; },
+      getUuid: function () { return 'uuid-' + Math.random().toString(36).slice(2, 10); },
+      computeDigest: function (algo, txt) {
+        var h = crypto.createHash('sha256').update(String(txt)).digest();
+        return Array.prototype.map.call(h, function (b) { return b > 127 ? b - 256 : b; });
+      },
+      formatDate: function () { return '2026010112'; },
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { UTF_8: 'utf8' }
+    }
+  };
+  function magic() {
+    var f = function () { return magic(); };
+    return new Proxy(f, {
+      get: function (t, k) { if (k === Symbol.toPrimitive) return function () { return 0; }; if (k === 'toString') return function () { return ''; }; return magic(); },
+      apply: function () { return magic(); }
+    });
+  }
+  env.SpreadsheetApp = magic(); env.ContentService = magic(); env.LockService = magic();
+  env.DriveApp = magic(); env.Session = magic(); env.UrlFetchApp = magic();
+  return env;
+}
+
+function load(env) {
+  var src = fs.readFileSync(FILE, 'utf8') +
+    '\n;globalThis.__T = { requirePin_: requirePin_, pinLockLeftMs_: pinLockLeftMs_,' +
+    ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
+    ' payslipAllowed_: payslipAllowed_, PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES };';
+  var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
+  vm.runInContext(src, ctx);
+  return ctx.__T;
+}
+
+/* ---- 1) قفل كلمة مرور اللوحة ---- */
+(function testPinLock() {
+  console.log('\n[1] قفل كلمة مرور اللوحة بعد محاولات خاطئة');
+  var env = makeEnv();
+  var T = load(env);
+  var now = Date.now();
+  var fake = now;
+  Date.now = function () { return fake; };
+  env.props.ADMIN_PIN = '12345678';
+
+  ok('PIN أقل من 8 أحرف مرفوض', (function () {
+    env.props.ADMIN_PIN = '1234';
+    try { T.requirePin_('1234'); return false; } catch (e) { return String(e.message).indexOf('قصيرة') >= 0; }
+  })());
+  env.props.ADMIN_PIN = '12345678';
+  ok('PIN الصحيح بيدخل', (function () { try { T.requirePin_('12345678'); return true; } catch (e) { return false; } })());
+
+  for (var i = 1; i < T.PIN_MAX_TRIES; i++) {
+    throws('محاولة خاطئة ' + i + ' بتعدّ', function () { T.requirePin_('00000000'); }, 'باقي');
+  }
+  throws('المحاولة الخامسة بتقفل', function () { T.requirePin_('00000000'); }, 'اتقفل');
+  throws('PIN الصحيح مرفوض أثناء القفل', function () { T.requirePin_('12345678'); }, 'مقفول');
+  ok('مدة القفل ' + T.PIN_LOCK_MINUTES + ' دقيقة', Math.round(T.pinLockLeftMs_() / 60000) === T.PIN_LOCK_MINUTES,
+    'المقاس: ' + Math.round(T.pinLockLeftMs_() / 60000));
+  fake = now + (T.PIN_LOCK_MINUTES + 1) * 60000;
+  ok('بعد انتهاء القفل PIN الصحيح بيدخل', (function () { try { T.requirePin_('12345678'); return true; } catch (e) { return false; } })());
+  throws('العدّاد اتصفّر بعد النجاح', function () { T.requirePin_('00000000'); }, 'باقي ' + (T.PIN_MAX_TRIES - 1));
+  Date.now = function () { return now; };
+})();
+
+/* ---- 2) حد محاولات الدخول ---- */
+(function testLoginRate() {
+  console.log('\n[2] حد محاولات الدخول');
+  var env = makeEnv();
+  var T = load(env);
+  ok('بصمة الهوية مش بتكشف البريد', T.loginKey_('Someone@Masar.example').length === 16);
+  ok('البصمة واحدة مهما كان حالة الحروف', T.loginKey_('Someone@Masar.example') === T.loginKey_('someone@masar.example'));
+  var blocked = null;
+  for (var i = 1; i <= 12; i++) {
+    try { T.checkLoginRate_('someone@masar.example'); } catch (e) { blocked = i; break; }
+  }
+  ok('الحساب بيتقفل بعد 8 محاولات', blocked === 9, 'اتقفل عند ' + blocked);
+  ok('حساب تاني مش متأثر', (function () { try { T.checkLoginRate_('other@masar.example'); return true; } catch (e) { return false; } })());
+})();
+
+/* ---- 3) تشفير كلمات السر ---- */
+(function testHash() {
+  console.log('\n[3] تشفير كلمات السر');
+  var env = makeEnv();
+  var T = load(env);
+  var a = T.hashPass_('secret123', 'saltA');
+  ok('نفس الكلمة ونفس الملح = نفس الهاش', a === T.hashPass_('secret123', 'saltA'));
+  ok('ملح مختلف = هاش مختلف', a !== T.hashPass_('secret123', 'saltB'));
+  ok('الهاش 64 حرف hex', /^[0-9a-f]{64}$/.test(a), a);
+  ok('الهاش مش بيحتوي الكلمة نفسها', a.indexOf('secret123') < 0);
+})();
+
+/* ---- 4) مين يشوف كشف الراتب ---- */
+(function testPayslipAuth() {
+  console.log('\n[4] صلاحية كشف الراتب');
+  var T = load(makeEnv());
+  var empA = { id: 'emp_1', managerId: 'emp_9' };
+  var empB = { id: 'emp_2', managerId: 'emp_1' };
+  var hr = { role: 'hr_admin', user: { employeeId: 'emp_3' } };
+  var mgr = { role: 'manager', user: { employeeId: 'emp_1' } };
+  var other = { role: 'employee', user: { employeeId: 'emp_5' } };
+  ok('HR بيشوف أي كشف', T.payslipAllowed_(hr, empA));
+  ok('الموظف بيشوف كشفه', T.payslipAllowed_({ role: 'employee', user: { employeeId: 'emp_1' } }, empA));
+  ok('المدير بيشوف كشف اللي تحته', T.payslipAllowed_(mgr, empB));
+  ok('المدير مش بيشوف كشف نفسه كمدير لغيره', !T.payslipAllowed_(mgr, { id: 'emp_7', managerId: 'emp_9' }));
+  ok('موظف تاني مرفوض', !T.payslipAllowed_(other, empA));
+  ok('من غير جلسة مرفوض', !T.payslipAllowed_(null, empA));
+  ok('من غير موظف مرفوض', !T.payslipAllowed_(hr, null));
+})();
+
+console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
+process.exit(fail ? 1 : 0);

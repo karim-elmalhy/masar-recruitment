@@ -181,7 +181,14 @@ function doPost(e) {
       /* ===== المرحلة الخامسة: امتثال الرواتب ===== */
       case 'payrollSettings': requirePin_(body.pin); seedPayrollSettings_(); return json_({ ok: true, settings: settingRows_().filter(function (r) { return String(r.key).indexOf('payroll.') === 0; }), runs: payrollRuns_() });
       case 'runPayroll':      requirePin_(body.pin); return json_(runPayroll_(body.month || ''));
-      case 'payslip':         return json_(payslipFor_(body.month || '', body.employeeId || ''));
+      case 'payslip': {
+        /* كان مفتوح لأي حد: لازم جلسة + الكشف بتاعه هو أو بتاع فريقه */
+        var pctx = requireUser_(body.token || '');
+        var pemp = readAll_('Employees').filter(function (e) { return String(e.id) === String(body.employeeId || ''); })[0];
+        if (!pemp) throw new Error('الموظف غير موجود');
+        if (!payslipAllowed_(pctx, pemp)) throw new Error('مالكش صلاحية تشوف كشف الراتب ده');
+        return json_(payslipFor_(body.month || '', body.employeeId || ''));
+      }
       case 'bankFile':        requirePin_(body.pin); return json_(bankFileFor_(body.month || ''));
       case 'saveLoan':        requirePin_(body.pin); return json_({ ok: true, loan: saveLoan_(body.loan || {}) });
       case 'deleteLoan':      requirePin_(body.pin); if (!deleteRow_('Loans', body.id)) throw new Error('السلفة غير موجودة'); cacheClear_(); return json_({ ok: true });
@@ -222,7 +229,7 @@ function doPost(e) {
       case 'expiryAlerts':    requirePin_(body.pin); return json_(expiryAlerts_(body.days || 60));
       case 'myLetters':       return json_(myLetters_(body.token || ''));
       /* ===== المرحلة السابعة: دورات التقييم والأهداف ===== */
-      case 'requestDemo':     return json_(requestDemo_(body.demo || {}));
+      case 'requestDemo':     checkDemoRate_(); return json_(requestDemo_(body.demo || {}));
       case 'cyclesData':      requirePin_(body.pin); return json_(cyclesData_());
       case 'saveReviewCycle': requirePin_(body.pin); return json_({ ok: true, cycle: saveReviewCycle_(body.cycle || {}) });
       case 'openCycle':       requirePin_(body.pin); return json_(openReviewCycle_(body.id || ''));
@@ -579,8 +586,28 @@ function ensureAdminUser_() {
   return [u];
 }
 
+/* حد لمحاولات الدخول: 8 محاولات لكل حساب في ربع ساعة، و300 محاولة للساعة
+   على مستوى الموقع كله. المفتاح عبارة عن بصمة مختصرة للهوية، مش البريد نفسه. */
+function loginKey_(identity) {
+  var raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(identity || '').trim().toLowerCase(), Utilities.Charset.UTF_8);
+  return raw.map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('').slice(0, 16);
+}
+
+function checkLoginRate_(identity) {
+  var cache = CacheService.getScriptCache();
+  var k = 'login_' + loginKey_(identity);
+  var n = Number(cache.get(k) || 0) + 1;
+  cache.put(k, String(n), 900);
+  if (n > 8) throw new Error('محاولات دخول كتير على نفس الحساب. استنى ربع ساعة وجرّب تاني.');
+  var bucket = 'login_all_' + Utilities.formatDate(new Date(), 'GMT', 'yyyyMMddHH');
+  var total = Number(cache.get(bucket) || 0) + 1;
+  cache.put(bucket, String(total), 3700);
+  if (total > 300) throw new Error('محاولات دخول كتير حاليًا. جرّب بعد شوية.');
+}
+
 function login_(identity, password) {
   if (!identity || !password) return { ok: false, error: 'اكتب البريد (أو الموبايل) وكلمة السر' };
+  checkLoginRate_(identity);
   ensureAdminUser_();
   var key = String(identity).trim().toLowerCase();
   var user = readAll_('Users').filter(function (u) {
@@ -593,7 +620,12 @@ function login_(identity, password) {
     /* توافق خلفي: أول دخول لحساب HR ممكن يكون بالـ PIN القديم */
     if (user.role === 'hr_admin') {
       var pin = PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '';
-      if (pin && String(password) === pin) ok = true;
+      if (pin && String(password) === pin) {
+        /* نفس قفل كلمة مرور اللوحة ينطبق هنا: مفيش دخول بـ PIN وقت القفل */
+        var lockLeft = pinLockLeftMs_();
+        if (lockLeft > 0) return { ok: false, error: 'الدخول مقفول مؤقتًا بعد محاولات خاطئة متكررة. جرّب تاني بعد ' + Math.ceil(lockLeft / 60000) + ' دقيقة.' };
+        ok = true;
+      }
     }
   }
   if (!ok) return { ok: false, error: 'بيانات الدخول غير صحيحة' };
@@ -1724,6 +1756,18 @@ function payrollRuns_(month) {
 }
 
 /* كشف راتب قابل للطباعة */
+/* مين مسموح له يشوف كشف راتب: صاحب الكشف، أو مديره المباشر، أو HR.
+   الفحص في دالة مستقلة عشان يتختبر لوحده. */
+function payslipAllowed_(ctx, emp) {
+  if (!ctx || !emp) return false;
+  if (ctx.role === 'hr_admin') return true;
+  var me = String((ctx.user && ctx.user.employeeId) || '');
+  if (!me) return false;
+  if (String(emp.id) === me) return true;
+  if (ctx.role === 'manager' && String(emp.managerId || '') === me) return true;
+  return false;
+}
+
 function payslipFor_(month, employeeId) {
   var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(employeeId); })[0];
   if (!emp) throw new Error('الموظف غير موجود');
@@ -2832,6 +2876,15 @@ function validateApplication_(c) {
   checkRange_(c.expectedSalary, 0, 10000000, 'الراتب المتوقع');
   checkRange_(c.currentSalary, 0, 10000000, 'الراتب الحالي');
   checkRange_(c.graduationYear, 1950, new Date().getFullYear() + 1, 'سنة التخرج');
+}
+
+function checkDemoRate_() {
+  // نموذج طلب العرض عام: 60 طلب في الساعة كحد أقصى.
+  var cache = CacheService.getScriptCache();
+  var bucket = 'demo_' + Utilities.formatDate(new Date(), 'GMT', 'yyyyMMddHH');
+  var count = Number(cache.get(bucket) || 0) + 1;
+  cache.put(bucket, String(count), 3700);
+  if (count > 60) throw new Error('وصلنا عدد كبير من الطلبات حاليًا، حاول مرة أخرى بعد قليل');
 }
 
 function checkApplyRate_() {
