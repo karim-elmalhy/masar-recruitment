@@ -3457,6 +3457,7 @@ function payslipFor_(month, employeeId) {
     })(),
     deductions: [
       { label: 'غياب', amount: numOr0_(line.absenceDeduction) },
+      { label: 'تأخير' + (numOr0_(line.lateMinutes) ? ' (' + numOr0_(line.lateMinutes) + ' دقيقة)' : ''), amount: numOr0_(line.lateDeduction) },
       { label: 'تأمينات اجتماعية (حصة العامل)', amount: numOr0_(line.employeeInsurance || line.insurance) },
       { label: 'ضريبة دخل', amount: numOr0_(line.tax) },
       { label: 'صندوق الشهداء', amount: numOr0_(line.martyrsFund) },
@@ -3465,7 +3466,7 @@ function payslipFor_(month, employeeId) {
     ],
     gross: numOr0_(line.gross) || numOr0_(line.basic) + numOr0_(line.allowances) + numOr0_(line.overtime) + numOr0_(line.bonus),
     totalDeductions: Math.round((
-      numOr0_(line.absenceDeduction) + numOr0_(line.employeeInsurance || line.insurance) + numOr0_(line.tax) +
+      numOr0_(line.absenceDeduction) + numOr0_(line.lateDeduction) + numOr0_(line.employeeInsurance || line.insurance) + numOr0_(line.tax) +
       numOr0_(line.martyrsFund) + numOr0_(line.loanDeduction) + numOr0_(line.otherDeductions)) * 100) / 100,
     net: numOr0_(line.net),
     employerInsurance: numOr0_(line.employerInsurance),

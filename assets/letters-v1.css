@@ -199,3 +199,14 @@ label.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13
   body.printing-doc .print-head h3 { margin: 0 0 4px; font-size: 18px; }
   body.printing-doc table.data thead th { background: #eee !important; color: #000; }
 }
+
+/* التوست ما يغطّيش أزرار النافذة لما تكون مفتوحة */
+body:has(.modal-back) .toast { bottom: auto; top: 16px; }
+
+/* كارت الرصيد على الموبايل: شارة صغيرة مسمّاة وأنواع مضغوطة في صف */
+@media (max-width: 720px) {
+  .mobile-card .mc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .mobile-card .mc-meta > .badge { flex: 0 0 auto; height: 26px; min-height: 0; padding: 0 10px; border-radius: 999px; font-size: 12px; display: inline-flex; align-items: center; }
+  .mobile-card .mc-meta > .cell-sub { flex: 1 1 100%; }
+  .mobile-card .mc-meta .btn.small { min-height: 34px; padding: 0 10px; font-size: 12px; border-radius: 999px; }
+}

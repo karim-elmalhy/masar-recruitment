@@ -287,7 +287,7 @@
           '<button class="btn small" data-act="run-monthly-accrual">استحقاق الشهر</button>' +
           '<button class="btn small" data-act="new-leave">طلب إجازة</button></div>' +
         '<p class="small muted">الرقم في كل خانة = المتاح (المستحق + المرحّل + التسويات − المستخدم − المعلّق). اضغط الخانة تشوف التفصيل وتسوّي الرصيد.</p>' +
-        (emps.length && types.length ? '<div class="table-wrap"><table class="data"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : "") +
+        (emps.length && types.length ? '<div class="table-wrap desk-only"><table class="data"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : "") +
         (emps.length && types.length ? '<div class="mobile-cards">' + emps.map(function (e) {
           return '<div class="mobile-card">' +
             '<div class="mc-top"><span class="mc-name">' + esc(e.name) + "</span>" +

@@ -52,11 +52,12 @@
       t.martyrs += num(l.martyrsFund);
       t.loan += num(l.loanDeduction);
       t.absence += num(l.absenceDeduction);
+      t.late = (t.late || 0) + num(l.lateDeduction);
       t.other += num(l.otherDeductions);
       t.net += num(l.net);
       t.employer += num(l.costToCompany) ? (num(l.costToCompany) - g) : (num(l.employerInsurance) || Math.round((num(l.insuranceBase) || num(l.basic) || g) * 18.75 / 100));
     });
-    t.deduct = t.insurance + t.tax + t.martyrs + t.loan + t.absence + t.other;
+    t.deduct = t.insurance + t.tax + t.martyrs + t.loan + t.absence + (t.late || 0) + t.other;
     t.employer += t.gross;
     var status = rows.length && rows.every(function (l) { return l.status === "paid"; }) ? "paid"
       : rows.length && rows.every(function (l) { return l.status === "approved" || l.status === "paid"; }) ? "approved" : "draft";
@@ -68,7 +69,7 @@
       "</tr></thead><tbody>" +
       rows.map(function (l) {
         var e = empById(l.employeeId);
-        var ded = (num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.absenceDeduction) + num(l.otherDeductions));
+        var ded = (num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.absenceDeduction) + num(l.lateDeduction) + num(l.otherDeductions));
         return '<tr data-act="pay-edit" data-id="' + esc(l.id) + '">' +
           '<td><div class="cell-name">' + esc(l.employeeName || (e ? e.name : "—")) + "</div>" +
             '<div class="cell-sub">' + esc(e ? (e.jobTitle || e.code || "") : "") + "</div></td>" +
@@ -437,6 +438,7 @@
       ["مكافأة", function (l) { return l.bonus; }, "num"],
       ["إجمالي", function (l) { return l.gross; }, "num"],
       ["غياب", function (l) { return l.absenceDeduction; }, "num"],
+      ["تأخير", function (l) { return l.lateDeduction; }, "num"],
       ["تأمينات", function (l) { return l.employeeInsurance || l.insurance; }, "num"],
       ["ضريبة", function (l) { return l.tax; }, "num"],
       ["شهداء", function (l) { return l.martyrsFund; }, "num"],
@@ -521,6 +523,7 @@
       ]);
     var deductions = slip ? slip.deductions : [
       { label: "غياب", amount: num(l.absenceDeduction) },
+      { label: "تأخير" + (num(l.lateMinutes) ? " (" + num(l.lateMinutes) + " دقيقة)" : ""), amount: num(l.lateDeduction) },
       { label: "تأمينات", amount: num(l.employeeInsurance || l.insurance) },
       { label: "ضريبة دخل", amount: num(l.tax) },
       { label: "صندوق الشهداء", amount: num(l.martyrsFund) },
@@ -528,7 +531,7 @@
       { label: "خصومات أخرى", amount: num(l.otherDeductions) }
     ];
     var gross = slip ? num(slip.gross) : num(l.gross);
-    var ded = slip ? num(slip.totalDeductions) : (num(l.absenceDeduction) + num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.otherDeductions));
+    var ded = slip ? num(slip.totalDeductions) : (num(l.absenceDeduction) + num(l.lateDeduction) + num(l.employeeInsurance || l.insurance) + num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.otherDeductions));
     var net = slip ? num(slip.net) : num(l.net);
     var emp = (slip && slip.employee) || {};
     /* كل بند بيظهر، وحتى الصفر بيتطبع 0.00 ج.م — سطر فاضي بيبان كأن قيمة ضايعة */
