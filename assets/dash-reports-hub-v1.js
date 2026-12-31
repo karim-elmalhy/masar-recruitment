@@ -96,6 +96,26 @@
         '<span class="mc-value">' + esc(r[2]) + "</span></div></div>";
     }).join("") + "</div>";
 
+    /* خروجات الشهر: الموظف اللي آخر يوم عمله في الشهر ده — مرتبه الجزئي في المسير،
+       وتسويته بتتحسب من ملفه. اللوحة بتجمع الاتنين في مكان واحد لآخر الشهر. */
+    var exits = arr("employees").filter(function (e) { return String(e.endDate || "").slice(0, 7) === k.month; });
+    var exitSection = exits.length
+      ? '<h3 style="margin:18px 0 8px">خروجات الشهر وتسوياتها</h3>' +
+        '<div class="table-wrap desk-only"><table class="data"><thead><tr><th>الموظف</th><th>آخر يوم عمل</th><th>مرتب الشهر (من المسير)</th><th>التسوية</th></tr></thead><tbody>' +
+          exits.map(function (e) {
+            var line = arr("payroll").filter(function (x) { return String(x.month) === k.month && String(x.employeeId) === String(e.id); })[0];
+            return "<tr><td>" + esc(e.name || "") + '<div class="cell-sub">' + esc(e.code || "") + "</div></td><td>" +
+              esc(e.endDate ? D.fmtDate(e.endDate) : "—") + "</td><td>" +
+              (line ? esc(moneyOr0(line.net)) + (String(line.partial) === "1" ? ' <span class="badge warn">جزئي ' + esc(num(line.workedDays)) + " يوم</span>" : "") : '<span class="small muted">لسه مفيش سطر في المسير</span>') +
+              '</td><td><button class="btn small" data-act="emp-settle" data-id="' + esc(e.id) + '">احسب التسوية</button></td></tr>';
+          }).join("") + "</tbody></table></div>" +
+        '<div class="mobile-cards">' + exits.map(function (e) {
+          return '<div class="mobile-card"><div class="mc-top"><div class="mc-name">' + esc(e.name || "") + '</div><span class="spacer"></span>' +
+            '<span class="mc-value">' + esc(e.endDate ? D.fmtDate(e.endDate) : "—") + "</span></div>" +
+            '<div class="file-actions"><button class="btn small" data-act="emp-settle" data-id="' + esc(e.id) + '">احسب التسوية</button></div></div>';
+        }).join("") + "</div>"
+      : "";
+
     var links = [
       ["employees", "الموظفين"], ["attendance", "الحضور"], ["leave_requests", "الإجازات"],
       ["payroll", "الرواتب"], ["requests", "الطلبات والشكاوى"], ["grievances", "التظلمات"],
@@ -122,6 +142,7 @@
         "</div>" +
         '<div class="card desk-only">' + table + "</div>" +
         cards +
+        exitSection +
         '<h3 style="margin:18px 0 8px">الشاشات المرتبطة</h3>' +
         '<div class="file-actions" style="flex-wrap:wrap">' +
           links.map(function (l) {
