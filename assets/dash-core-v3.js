@@ -547,7 +547,7 @@
     $("refreshBtn").addEventListener("click", function () {
       reload().then(function () { toast("اتحدّثت البيانات"); });
     });
-    $("openApply").addEventListener("click", function () { window.open("apply.html", "_blank", "noopener"); });
+    $("openApply").addEventListener("click", function () { window.open("careers.html", "_blank", "noopener"); });
 
     document.addEventListener("click", function (ev) {
       var nav = ev.target.closest("[data-nav]");
