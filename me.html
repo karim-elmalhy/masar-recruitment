@@ -21,8 +21,12 @@
     border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; }
   .me-wrap { max-width: 980px; margin: 0 auto; padding: 16px 14px 90px; }
   .me-tabs { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden;
-    padding-bottom: 8px; margin-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; max-width: 100%; }
-  .me-tabs button { flex: none; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px;
+    padding: 2px 12px 8px; margin-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; max-width: 100%;
+    scroll-padding-inline: 12px; }
+  .me-tabs.fade-end { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 20px), transparent); }
+  .me-tabs.fade-start { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
+  .me-tabs.fade-start.fade-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
+  .me-tabs button { flex: none; scroll-margin-inline: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px;
     padding: 9px 14px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; min-height: 40px; }
   .me-tabs button[aria-selected="true"] { background: #0b5e52; color: #fff; border-color: #0b5e52; }
   /* شارة الحالة في صف الحضور: ارتفاع ثابت ومحاذاة وسط عشان الصف ما يبقاش مربع كبير */
@@ -75,15 +79,16 @@
   var API = CFG.webAppUrl || "";
   var KEY = "masar.session.v1";
   var $ = function (id) { return document.getElementById(id); };
-  var S = { data: null, tab: "home", catalog: null, service: null, busy: false, docs: null };
+  var S = { data: null, tab: "home", catalog: null, service: null, busy: false, docs: null,
+    letters: null, lettersBusy: false, slipOpen: null, letterOpen: null };
 
   var TABS = [
     ["home", "الرئيسية"], ["new", "طلب جديد"], ["requests", "طلباتي"], ["leaves", "إجازاتي"],
-    ["attendance", "حضوري"], ["payslips", "مرتبي"], ["docs", "مستنداتي"],
+    ["attendance", "حضوري"], ["payslips", "مرتبي"], ["letters", "خطاباتي"], ["docs", "مستنداتي"],
     ["reviews", "تقييمي"], ["profile", "بياناتي"]
   ];
   var LEAVE_TYPE = { annual: "سنوية", sick: "مرضية", unpaid: "بدون أجر", maternity: "أمومة", emergency: "عارضة" };
-  var REQ_STATUS = { open: "مفتوح", in_progress: "شغال عليه", done: "خلص", rejected: "مرفوض" };
+  var REQ_STATUS = { open: "مفتوح", pending: "مستني قرار", in_progress: "شغال عليه", approved: "موافقة", done: "خلص", rejected: "مرفوض" };
   var LEAVE_STATUS = { pending: "معلقة", approved: "معتمدة", rejected: "مرفوضة" };
   var ATT_STATUS = { present: "حاضر", late: "متأخر", absent: "غايب", leave: "إجازة", holiday: "عطلة", remote: "عن بُعد" };
 
@@ -126,10 +131,27 @@
       return '<button role="tab" type="button" data-tab="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + t[1] + "</button>";
     }).join("");
     Array.prototype.forEach.call($("tabs").querySelectorAll("button"), function (b) {
-      b.addEventListener("click", function () { S.tab = b.getAttribute("data-tab"); render(); });
+      b.addEventListener("click", function () {
+        S.tab = b.getAttribute("data-tab");
+        if (S.tab === "profile") S.profile = null;   /* دخول جديد على التاب = سحب حديث */
+        if (S.tab === "requests" || S.tab === "home") S.dataStale = true;
+        render();
+      });
     });
     var active = $("tabs").querySelector('button[aria-selected="true"]');
     if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest", inline: "center" });
+    syncTabFade();
+    if (!S.tabFadeBound) { S.tabFadeBound = true; $("tabs").addEventListener("scroll", syncTabFade); }
+  }
+
+  /* حافة الشريط المقطوعة تبان كأنها «في كمان» مش كلمة مقطوعة */
+  function syncTabFade() {
+    var t = $("tabs");
+    if (!t) return;
+    var max = t.scrollWidth - t.clientWidth;
+    var pos = Math.abs(t.scrollLeft);
+    t.classList.toggle("fade-start", pos > 2);
+    t.classList.toggle("fade-end", max > 2 && pos < max - 2);
   }
 
   function viewHome(d) {
@@ -317,15 +339,49 @@
       }).join("") + "</div>";
   }
 
+  var REQ_TYPE = { data_change: "تعديل بيانات", letter: "خطاب", certificate: "شهادة", advance: "سلفة",
+    leave: "إجازة", permission: "إذن", mission: "مأمورية", other: "طلب" };
+
+  function reqBucket(status) {
+    if (status === "done") return "done";
+    if (status === "rejected") return "rejected";
+    return "open";
+  }
+
   function viewRequests(d) {
-    var list = (d.requests || []).slice().sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
-    return '<div class="me-card"><h2>طلباتي (' + list.length + ")</h2>" +
-      (list.length ? list.map(function (r) {
-        return '<div class="me-row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px">' +
-          '<div><b>' + esc(r.subject) + "</b><div class=\"small muted\">" + esc(fmtDate(r.createdAt)) + "</div></div>" +
-          badge(REQ_STATUS[r.status] || r.status, r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "warn") + "</div>" +
-          timelineHTML(r.timeline) + "</div>";
-      }).join("") : '<div class="me-empty">مفيش طلبات. اطلب من HR أي خدمة تحتاجها.</div>') + "</div>";
+    var all = (d.requests || []).slice().sort(function (a, b) {
+      return String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+    });
+    var counts = { all: all.length, open: 0, done: 0, rejected: 0 };
+    all.forEach(function (r) { counts[reqBucket(r.status)]++; });
+    var f = S.reqFilter || "all";
+    var list = f === "all" ? all : all.filter(function (r) { return reqBucket(r.status) === f; });
+    var chips = [["all", "الكل"], ["open", "مفتوحة"], ["done", "خلصت"], ["rejected", "مرفوضة"]].map(function (c) {
+      var on = f === c[0];
+      return '<button class="btn small" type="button" data-req-filter="' + c[0] + '" aria-pressed="' + on + '"' +
+        (on ? ' style="background:#0b5e52;color:#fff;border-color:#0b5e52"' : "") + ">" +
+        esc(c[1]) + " " + counts[c[0]] + "</button>";
+    }).join("");
+    var body = list.length ? list.map(function (r) {
+      var kind = REQ_STATUS[r.status] || r.status || "—";
+      var cls = r.status === "done" ? "ok" : r.status === "rejected" ? "bad" : "warn";
+      var type = REQ_TYPE[r.type] || (r.type ? String(r.type) : "طلب");
+      return '<div class="me-row" style="display:block">' +
+        '<div class="att-head" style="justify-content:space-between;flex-wrap:nowrap">' +
+          '<b style="min-width:0">' + esc(r.subject || type) + "</b>" + badge(kind, cls) + "</div>" +
+        '<div class="small muted">' + esc(type) + " · اتقدم " + esc(fmtDate(r.createdAt)) +
+        (r.updatedAt && String(r.updatedAt).slice(0, 10) !== String(r.createdAt || "").slice(0, 10)
+          ? " · آخر تحديث " + esc(fmtDate(r.updatedAt)) : "") + "</div>" +
+        (r.response ? '<div class="small" style="margin-top:4px">رد HR: ' + esc(r.response) + "</div>" : "") +
+        timelineHTML(r.timeline) + "</div>";
+    }).join("") : '<div class="me-empty">' +
+      (f === "all" ? "مفيش طلبات. اطلب من HR أي خدمة تحتاجها."
+        : f === "open" ? "مفيش طلبات مفتوحة."
+        : f === "done" ? "مفيش طلبات خلصت."
+        : "مفيش طلبات مرفوضة.") + "</div>";
+    return '<div class="me-card"><h2>طلباتي</h2>' +
+      '<div class="me-row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">' + chips + "</div>" +
+      body + "</div>";
   }
 
   function viewLeaves(d) {
@@ -416,15 +472,87 @@
       '<p class="small muted" style="margin-top:10px">البصمة الناقصة أو الغلط بتتصحح من HR — كلّم موارد بشرية لو فيه يوم مش مطابق.</p></div>';
   }
 
+  var SLIP_STATUS = { paid: "مصروف", approved: "معتمد", draft: "مسودة" };
+
+  function slipEarnings(l) {
+    return num2(l.basic) + num2(l.allowances) + num2(l.overtime) + num2(l.bonus);
+  }
+  function slipDeductions(l) {
+    return num2(l.absenceDeduction) + num2(l.insurance) + num2(l.tax) + num2(l.otherDeductions) + num2(l.loanDeduction);
+  }
+  function num2(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+
+  function slipDetail(l) {
+    function line(a, b) { return '<div class="me-row"><span class="muted">' + esc(a) + "</span><b>" + esc(money(b)) + "</b></div>"; }
+    return '<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">' +
+      line("الراتب الأساسي", l.basic) + line("البدلات", l.allowances) +
+      (num2(l.overtime) ? line("ساعات إضافية", l.overtime) : "") +
+      (num2(l.bonus) ? line("مكافأة", l.bonus) : "") +
+      '<div class="me-row"><span class="muted">إجمالي المستحقات</span><b>' + esc(money(slipEarnings(l))) + "</b></div>" +
+      (num2(l.absenceDeduction) ? line("خصم غياب", l.absenceDeduction) : "") +
+      (num2(l.insurance) ? line("تأمينات", l.insurance) : "") +
+      (num2(l.tax) ? line("ضرايب", l.tax) : "") +
+      (num2(l.otherDeductions) ? line("خصومات أخرى", l.otherDeductions) : "") +
+      (num2(l.loanDeduction) ? line("أقساط سلف", l.loanDeduction) : "") +
+      '<div class="me-row"><span class="muted">إجمالي الاستقطاعات</span><b>' + esc(money(slipDeductions(l))) + "</b></div>" +
+      '<div class="me-row" style="background:#f4f8f6;border-radius:6px"><b>الصافي</b><b>' + esc(money(l.net)) + "</b></div>" +
+      (Math.abs(num2(l.net) - (slipEarnings(l) - slipDeductions(l))) > 1
+        ? '<p class="small muted" style="margin:6px 0 0">الصافي المسجّل مختلف عن مجموع البنود بفرق ' +
+          esc(money(Math.round((num2(l.net) - (slipEarnings(l) - slipDeductions(l))) * 100) / 100)) + " — راجع HR.</p>"
+        : "") +
+      '<div class="me-row" style="gap:6px;margin-top:8px">' +
+        '<button class="btn small" type="button" data-slip="' + esc(l.id) + '">طباعة / PDF</button></div>' +
+      "</div>";
+  }
+
   function viewPayslips(d) {
     var list = (d.payroll || []).slice().sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
-    return '<div class="me-card"><h2>قسائم المرتب</h2>' +
-      (list.length ? list.map(function (l) {
-        return '<div class="me-row"><div><b>' + esc(monthLabel(l.month)) + "</b><div class=\"small muted\">الصافي " + esc(money(l.net)) +
-          " · " + esc(l.status === "paid" ? "مصروف" : l.status === "approved" ? "معتمد" : "مسودة") + "</div></div>" +
-          '<button class="btn small" type="button" data-slip="' + esc(l.id) + '">كشف الراتب</button></div>';
-      }).join("") + '<p class="small muted" style="margin-top:10px">الكشف بيطلع صفحة A4 جاهزة للطباعة أو الحفظ PDF من المتصفح.</p>'
-        : '<div class="me-empty">مفيش قسائم لسه.</div>') + "</div>";
+    if (!list.length) return '<div class="me-card"><h2>قسائم المرتب</h2><div class="me-empty">مفيش قسائم لسه. أول ما الرواتب تتعمل هتلاقيها هنا.</div></div>';
+    var last = list[0];
+    var kpis = '<div class="me-kpis">' +
+      '<div class="me-kpi"><div class="n">' + esc(money(last.net)) + '</div><div class="l">آخر صافي</div><div class="h">' + esc(monthLabel(last.month)) + "</div></div>" +
+      '<div class="me-kpi"><div class="n">' + list.length + '</div><div class="l">قسيمة</div><div class="h">من ' + esc(monthLabel(list[list.length - 1].month)) + "</div></div>" +
+      "</div>";
+    var rows = list.map(function (l) {
+      var open = S.slipOpen === l.id;
+      var st = SLIP_STATUS[l.status] || l.status || "—";
+      var cls = l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "";
+      return '<div class="me-row" style="display:block">' +
+        '<div class="att-head" style="justify-content:space-between;flex-wrap:nowrap">' +
+          "<b>" + esc(monthLabel(l.month)) + "</b>" + badge(st, cls) + "</div>" +
+        '<div class="small muted">الصافي ' + esc(money(l.net)) + " · استقطاعات " + esc(money(slipDeductions(l))) + "</div>" +
+        '<div style="margin-top:6px"><button class="btn small" type="button" data-slip-toggle="' + esc(l.id) + '">' +
+          (open ? "إغلاق الكشف" : "اعرض الكشف") + "</button></div>" +
+        (open ? slipDetail(l) : "") + "</div>";
+    }).join("");
+    return kpis + '<div class="me-card"><h2>قسائم المرتب</h2>' + rows +
+      '<p class="small muted" style="margin-top:10px">الكشف بيطلع صفحة A4 جاهزة للطباعة أو الحفظ PDF من المتصفح.</p></div>';
+  }
+
+  var LETTER_STATUS = { issued: "صادر", draft: "مسودة", canceled: "ملغي" };
+
+  function viewLetters() {
+    var list = (S.letters || []).slice().sort(function (a, b) {
+      return String(b.issuedAt || b.createdAt || "").localeCompare(String(a.issuedAt || a.createdAt || ""));
+    });
+    if (S.letters === null) return '<div class="me-card"><h2>خطاباتي</h2><div class="me-empty">جاري التحميل…</div></div>';
+    if (!list.length) return '<div class="me-card"><h2>خطاباتي</h2><div class="me-empty">مفيش خطابات لسه. اطلب خطاب تعريف أو شهادة راتب من «طلب جديد» وهوصل هنا بعد الإصدار.</div></div>';
+    var rows = list.map(function (l) {
+      var open = S.letterOpen === l.id;
+      var st = LETTER_STATUS[l.status] || l.status || "—";
+      return '<div class="me-row" style="display:block">' +
+        '<div class="att-head" style="justify-content:space-between;flex-wrap:nowrap">' +
+          "<b>" + esc(l.subject || "خطاب") + "</b>" + badge(st, l.status === "issued" ? "ok" : "") + "</div>" +
+        '<div class="small muted">' + (l.serial ? "رقم " + esc(l.serial) + " · " : "") +
+          (l.issuedAt ? "صدر " + esc(fmtDate(l.issuedAt)) : "") + "</div>" +
+        '<div style="margin-top:6px"><button class="btn small" type="button" data-letter-toggle="' + esc(l.id) + '">' +
+          (open ? "إغلاق الخطاب" : "اعرض الخطاب") + "</button></div>" +
+        (open ? '<div class="small" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px;white-space:pre-wrap;line-height:1.8">' +
+          esc(l.body || "") + "</div>" +
+          '<div style="margin-top:8px"><button class="btn small" type="button" data-letter-print="' + esc(l.id) + '">طباعة / PDF</button></div>' : "") +
+        "</div>";
+    }).join("");
+    return '<div class="me-card"><h2>خطاباتي (' + list.length + ")</h2>" + rows + "</div>";
   }
 
   var DOC_TYPE = { contract: "عقد", certificate: "شهادة", id: "هوية", policy: "سياسة", warning: "إنذار", other: "مستند" };
@@ -487,10 +615,38 @@
   function loadProfile() {
     var s = session();
     if (!s || !s.token) return;
+    S.profileBusy = true;
     api({ action: "myProfile", token: s.token }).then(function (r) {
+      S.profileBusy = false;
       S.profile = r && r.ok ? r : { ok: false, error: (r && r.error) || "تعذّر تحميل بياناتك" };
+      /* بيانات الملف بتتغيّر من HR بعد تنفيذ طلب — نظبّطها في اللي في الإيد */
+      if (r && r.ok && r.fields && S.data && S.data.employee) {
+        Object.keys(r.fields).forEach(function (k) { S.data.employee[k] = r.fields[k]; });
+      }
       render();
-    }).catch(function (e) { S.profile = { ok: false, error: e.message || "تعذّر تحميل بياناتك" }; render(); });
+    }).catch(function (e) { S.profileBusy = false; S.profile = { ok: false, error: e.message || "تعذّر تحميل بياناتك" }; render(); });
+  }
+
+  function loadLetters() {
+    var s = session();
+    if (!s || !s.token) return;
+    S.lettersBusy = true;
+    api({ action: "myLetters", token: s.token }).then(function (r) {
+      S.lettersBusy = false;
+      S.letters = (r && r.ok) ? (r.letters || []) : [];
+      render();
+    }).catch(function () { S.lettersBusy = false; S.letters = []; render(); });
+  }
+
+  /* meData من جديد: الطلبات والإجازات والقسائم مصدرها واحد */
+  function loadData() {
+    var s = session();
+    if (!s || !s.token) return;
+    S.dataBusy = true;
+    api({ action: "meData", token: s.token }).then(function (res) {
+      S.dataBusy = false;
+      if (res && res.ok) { S.data = res; S.dataStale = false; render(); }
+    }).catch(function () { S.dataBusy = false; });
   }
 
   var STATUS_LABEL = { pending: "مستني قرار", in_progress: "قيد المراجعة", approved: "موافقة", done: "اتنفّذ", rejected: "مرفوض" };
@@ -502,7 +658,9 @@
       rowLine("الاسم", e.name) + rowLine("الكود", e.code) + rowLine("المسمى", e.jobTitle) +
       rowLine("الموبايل", e.phone) + rowLine("الإيميل", e.email) +
       rowLine("تاريخ التعيين", e.hireDate ? fmtDate(e.hireDate) : "") +
-      rowLine("نوع العقد", e.contractType) + rowLine("نهاية العقد", e.contractEnd ? fmtDate(e.contractEnd) : "") +
+      rowLine("نوع العقد", e.contractType || "غير محدد") +
+      rowLine("نهاية العقد", e.contractEnd ? fmtDate(e.contractEnd)
+        : (String(e.contractType || "").indexOf("دائم") >= 0 ? "غير محدد — عقد دائم" : "غير محدد")) +
       '<p class="small muted" style="margin-top:10px">الاسم والمسمى وتاريخ التعيين بيتعدلوا من HR بس. الباقي تقدر تطلبه من هنا والموافقة بتوصل HR.</p></div>';
     if (!p) return head + '<div class="me-card"><h2>طلب تعديل بيانات</h2><div class="me-empty">جاري التحميل…</div></div>';
     if (!p.ok) return head + '<div class="me-card"><h2>طلب تعديل بيانات</h2><div class="me-empty">' + esc(p.error || "تعذّر التحميل") + "</div></div>";
@@ -538,8 +696,11 @@
     var d = S.data;
     if (!d) return;
     var map = { home: viewHome, new: viewNew, requests: viewRequests, leaves: viewLeaves, attendance: viewAttendance,
-      payslips: viewPayslips, docs: viewDocs, reviews: viewReviews, profile: viewProfile };
+      payslips: viewPayslips, letters: viewLetters, docs: viewDocs, reviews: viewReviews, profile: viewProfile };
     $("view").innerHTML = (map[S.tab] || viewHome)(d);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-req-filter]"), function (b) {
+      b.addEventListener("click", function () { S.reqFilter = b.getAttribute("data-req-filter"); render(); });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-act="send-data-change"]'), function (b) {
       b.addEventListener("click", function () {
         var ss = session(); if (!ss || !ss.token) return;
@@ -555,7 +716,7 @@
           b.disabled = false;
           if (msg) msg.innerHTML = r && r.ok ? '<span style="color:#0b5e52">تم إرسال الطلب — هتشوف حالته تحت.</span>'
             : '<span style="color:#b42318">' + esc((r && r.error) || "تعذّر الإرسال") + "</span>";
-          if (r && r.ok) loadProfile();
+          if (r && r.ok) { S.dataStale = true; loadData(); loadProfile(); }
         }).catch(function (e2) {
           b.disabled = false;
           if (msg) msg.innerHTML = '<span style="color:#b42318">' + esc(e2.message || "تعذّر الإرسال") + "</span>";
@@ -567,7 +728,12 @@
         loadAttendance(shiftMonth(S.attMonth || new Date().toISOString().slice(0, 7), b.getAttribute("data-att-nav") === "next" ? 1 : -1));
       });
     });
-    if (S.tab === "profile" && !S.profile) loadProfile();
+    /* أول ما تدخل التاب بنسحب من السيرفر (القرار ممكن يتغيّر من HR)، والطلب الجاي
+       ما بيتكررش وهو شغال عشان الرندر ما يدورش على نفسه */
+    if (S.tab === "profile" && !S.profile && !S.profileBusy) loadProfile();
+    /* الطلبات بتتغيّر من ناحيتين (الموظف و HR) — بنسحب أحدث نسخة عند الدخول */
+    if ((S.tab === "requests" || S.tab === "home") && !S.dataBusy && S.dataStale) loadData();
+    if (S.tab === "letters" && S.letters === null && !S.lettersBusy) loadLetters();
     if (S.tab === "attendance" && (!S.att || S.att.month !== S.attMonth)) {
       loadAttendance(S.attMonth || new Date().toISOString().slice(0, 7));
     }
@@ -585,6 +751,23 @@
     if (back) back.addEventListener("click", function () { S.service = null; render(); });
     var cf = document.getElementById("caseForm");
     if (cf) cf.addEventListener("submit", function (ev) { ev.preventDefault(); submitCase(); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-slip-toggle]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-slip-toggle");
+        S.slipOpen = S.slipOpen === id ? null : id;
+        render();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-letter-toggle]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-letter-toggle");
+        S.letterOpen = S.letterOpen === id ? null : id;
+        render();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-letter-print]"), function (b) {
+      b.addEventListener("click", function () { printLetter(b.getAttribute("data-letter-print")); });
+    });
     Array.prototype.forEach.call(document.querySelectorAll("[data-slip]"), function (b) {
       b.addEventListener("click", function () { printSlip(b.getAttribute("data-slip")); });
     });
@@ -632,6 +815,31 @@
     if (!w) return;
     w.document.open(); w.document.write(html); w.document.close();
     setTimeout(function () { try { w.print(); } catch (e) {} }, 400);
+  }
+
+  function printLetter(id) {
+    var l = (S.letters || []).filter(function (x) { return String(x.id) === String(id); })[0];
+    var e = (S.data && S.data.employee) || {};
+    if (!l) return;
+    var brand = String(CFG.companyName || "مسار – منصة التوظيف").split(/\s*[–-]\s*/)[0];
+    var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'><title>" +
+      esc(l.subject || "خطاب") + "</title><style>" +
+      "@page{size:A4;margin:18mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;line-height:1.9}" +
+      ".head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:22px}" +
+      ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
+      ".body{white-space:pre-wrap;font-size:14px}" +
+      ".foot{margin-top:28px;border-top:1px solid #dbe7e4;padding-top:10px;font-size:12px;color:#6b7c79;display:flex;justify-content:space-between}" +
+      "</style></head><body>" +
+      "<div class='head'><div style='display:flex;gap:10px;align-items:center'><div class='mark'>م</div><b>" + esc(brand) + "</b></div>" +
+      "<div style='text-align:left;font-size:12px;color:#6b7c79'>" + (l.serial ? "رقم " + esc(l.serial) + "<br>" : "") +
+      (l.issuedAt ? esc(fmtDate(l.issuedAt)) : "") + "</div></div>" +
+      "<div class='body'>" + esc(l.body || "") + "</div>" +
+      "<div class='foot'><span>" + esc(e.name || "") + (e.code ? " · " + esc(e.code) : "") + "</span>" +
+      "<span>اتصدر من مسار</span></div></body></html>";
+    var w = window.open("", "_blank");
+    if (!w) return;
+    w.document.open(); w.document.write(html); w.document.close();
+    setTimeout(function () { try { w.print(); } catch (e2) {} }, 400);
   }
 
   function boot() {

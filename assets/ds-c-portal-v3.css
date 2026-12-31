@@ -38,7 +38,7 @@
 /* ---------- شريط التبويبات زي الكونسول ---------- */
 .me-tabs {
   gap: 4px;
-  padding: 4px;
+  padding: 4px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 6px;
