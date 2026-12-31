@@ -29,7 +29,7 @@
       { id: "rq2", subject: "تعديل بيانات الحساب البنكي", status: "open", createdAt: "2026-12-30",
         timeline: [{ action: "created", at: "2026-12-30" }] },
       { id: "rq3", subject: "طلب إجازة سنوية", status: "done", createdAt: "2026-12-18",
-        timeline: [{ action: "created", at: "2026-12-18" }, { action: "approved", at: "2026-12-19", actorName: "كريم الملهي" }, { action: "done", at: "2026-12-19" }] },
+        timeline: [{ action: "created", at: "2026-12-18" }, { action: "approved", at: "2026-12-19", actorName: "أ. سامي" }, { action: "done", at: "2026-12-19" }] },
       { id: "rq4", subject: "شهادة خبرة", status: "done", createdAt: "2026-10-02",
         timeline: [{ action: "created", at: "2026-10-02" }, { action: "done", at: "2026-10-03", actorName: "سلمى فتحي" }] }
     ],
@@ -98,7 +98,7 @@
   var SESSION = {
     token: "demo-token",
     user: page === "team.html"
-      ? { name: "كريم الملهي", role: "manager", email: "karim@masar.example" }
+      ? { name: "مدير النظام", role: "manager", email: "manager@masar.example" }
       : { name: EMP.name, role: "employee", code: EMP.code, email: EMP.email }
   };
 
@@ -107,7 +107,17 @@
     var body = { meData: ME, teamData: TEAM, myDocuments: DOCS, serviceCatalog: CATALOG, myNotifications: NOTICES }[a];
     if (body) return Promise.resolve(JSON.parse(JSON.stringify(body)));
     if (a === "readNotification") return Promise.resolve({ ok: true, readAt: new Date().toISOString() });
-    if (a === "decideLeave") return Promise.resolve({ ok: true });
+    if (a === "decideLeave") {
+      /* في الوضع التجريبي لازم القرار يغيّر الحالة فعلاً، وإلا الزرار بيبان ميت */
+      var lv = (TEAM.pendingLeaves || []).filter(function (x) { return String(x.id) === String(payload.id); })[0];
+      if (lv) {
+        lv.status = payload.decision === "rejected" ? "rejected" : "approved";
+        lv.decidedAt = new Date().toISOString();
+        TEAM.pendingLeaves = TEAM.pendingLeaves.filter(function (x) { return String(x.id) !== String(lv.id); });
+        TEAM.decidedLeaves = (TEAM.decidedLeaves || []).concat([lv]);
+      }
+      return Promise.resolve({ ok: true });
+    }
     if (a === "createCase") return Promise.resolve({ ok: true, caseNo: "REQ-DEMO-01" });
     if (a === "ackReview") return Promise.resolve({ ok: true });
     return Promise.resolve({ ok: true });
