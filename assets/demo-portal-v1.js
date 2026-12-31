@@ -113,8 +113,18 @@
       : { name: EMP.name, role: "employee", code: EMP.code, email: EMP.email }
   };
 
+  /* الدخول في الوضع التجريبي: بيقبل بيانات العرض بس، وبيرفض أي حاجة تانية
+     عشان التجربة ماتبانش كأن أي كلمة سر بتفتح. */
+  var DEMO_LOGIN = { identity: "employee@masar.example", password: "demo1234" };
+
   function answer(payload) {
     var a = (payload && payload.action) || "";
+    if (a === "login") {
+      var okId = String(payload.identity || "").trim().toLowerCase() === DEMO_LOGIN.identity;
+      var okPw = String(payload.password || "") === DEMO_LOGIN.password;
+      if (okId && okPw) return Promise.resolve({ ok: true, token: SESSION.token, user: SESSION.user });
+      return Promise.resolve({ ok: false, error: "بيانات الدخول غير صحيحة (وضع تجريبي: " + DEMO_LOGIN.identity + " / " + DEMO_LOGIN.password + ")" });
+    }
     var body = { meData: ME, teamData: TEAM, myDocuments: DOCS, serviceCatalog: CATALOG, myNotifications: NOTICES }[a];
     if (body) return Promise.resolve(JSON.parse(JSON.stringify(body)));
     if (a === "readNotification") return Promise.resolve({ ok: true, readAt: new Date().toISOString() });
