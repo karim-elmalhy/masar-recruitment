@@ -252,7 +252,7 @@
     var rows = payrollSettingRows();
     return lateBracketsCard() + '<div class="card"><div class="card-head"><h2>الأرقام القانونية للرواتب</h2><span class="spacer"></span>' +
       '<button class="btn small primary" data-act="save-pay-settings">حفظ التعديلات</button></div>' +
-      '<div class="notice" style="margin-bottom:12px"><b>محتاجة تأكيد محاسب.</b> التأمينات وشرائح الضريبة والأجر التأميني بيتغيروا بقرارات وزارية — راجعهم كل يناير.</div>' +
+      '<div class="notice" style="margin-bottom:12px"><b>محتاجة مراجعة من محاسب.</b> التأمينات وشرائح الضريبة والأجر التأميني بيتغيروا بقرارات وزارية — راجعهم كل يناير.</div>' +
       (rows.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الإعداد</th><th>القيمة</th><th>ملاحظة</th></tr></thead><tbody>' +
         rows.map(function (s) {
           return '<tr><td><div style="font-weight:700">' + esc(s.label || s.key) + '</div>' +

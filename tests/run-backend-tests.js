@@ -394,5 +394,27 @@ function load(env) {
   ok('شهر واحد من 30 = 2.5', T.groupSwitchAccrualDays_(30, 1) === 2.5);
 })();
 
+/* ---- المعادلة قائمة بيضاء: أي حاجة غريبة بتترفض بصوت عالي ---- */
+(function testFormulaWhitelist() {
+  console.log('\n[معادلة الخصم — قائمة بيضاء]');
+  var env = makeEnv();
+  var T = load(env);
+  var bad = ['minutes ** 2', 'minutes % 3', 'Math.max(minutes, 1)', 'minutes;alert(1)', 'minutes + hourly, 5',
+    'new Function("return 1")', 'minutes.toString()', '"1" + minutes', 'minutes[0]', 'minutes && 1'];
+  var refused = 0;
+  bad.forEach(function (f) {
+    try { T.evalLateFormula_(f, { minutes: 5, hourly: 10, daily: 80 }); }
+    catch (e) { refused++; }
+  });
+  ok('كل الصيغ الغريبة اترفضت (' + refused + '/' + bad.length + ')', refused === bad.length);
+  var good = ['minutes', 'minutes * 0.5', '(minutes + 5) * 2', 'hourly / 2', 'daily * 0.1', 'minutes - 2'];
+  var accepted = good.filter(function (f) {
+    try { T.evalLateFormula_(f, { minutes: 5, hourly: 10, daily: 80 }); return true; } catch (e) { return false; }
+  }).length;
+  ok('كل الصيغ المقبولة عدت (' + accepted + '/' + good.length + ')', accepted === good.length);
+  var inv = T.lateDeductionFor_(20, [{ id: 'z', fromMinute: 1, toMinute: 0, formula: 'nope * 2' }]);
+  ok('شريحة بمعادلة غلط بتتعلم invalid مش بتختفي', inv.invalid && inv.invalid.length > 0);
+})();
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);

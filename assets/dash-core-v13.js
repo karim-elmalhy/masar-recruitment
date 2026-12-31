@@ -174,8 +174,12 @@
     if (!data || typeof data !== "object") throw new ApiError("bad", "الخادم رجّع رد غير مفهوم. راجع webAppUrl.");
     if (data.ok !== true) {
       var err = data.error;
-      throw new ApiError((err && err.code) || "server",
-        typeof err === "string" ? err : (err && (err.message || err.error)) || "الخادم رفض الطلب.");
+      var msg = typeof err === "string" ? err : (err && (err.message || err.error)) || "الخادم رفض الطلب.";
+      /* الباك إند القديم بيرد «إجراء غير معروف» — بنقولها له صريحة بدل شاشة مكسورة */
+      if (msg.indexOf("إجراء غير معروف") >= 0) {
+        msg = "الباك إند مش محدّث — الإجراء ده مش موجود في النسخة اللي على السيرفر. الصق ملف masar-backend.js الجديد في Apps Script واعمل Deploy → New version.";
+      }
+      throw new ApiError((err && err.code) || "server", msg);
     }
     return data;
   }
@@ -1025,6 +1029,17 @@
             if (!need(p.id, "مفيش نوع محدد.")) return;
             hw.leaveTypes = (hw.leaveTypes || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true }); return;
+          case "assignLeaveGroup": {
+            var idsA = Array.isArray(p.employeeIds) ? p.employeeIds : [];
+            if (!idsA.length) { resolve({ ok: false, error: "اختار موظف واحد على الأقل" }); return; }
+            var movedA = 0;
+            hw.employees = (hw.employees || []).map(function (e) {
+              if (idsA.indexOf(e.id) < 0) return e;
+              movedA++;
+              return Object.assign({}, e, { leaveGroupCode: String(p.groupCode || "") });
+            });
+            demoHrSave(hw); resolve({ ok: true, moved: movedA }); return;
+          }
           case "runMonthlyAccrual": {
             var accMonth = String(p.month || new Date().toISOString().slice(0, 7));
             var accMade = 0;

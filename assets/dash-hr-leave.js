@@ -19,6 +19,24 @@
   function holidays() { return arr("holidays"); }
   function approvals() { return arr("approvalSteps"); }
   function groups() { return arr("leaveGroups"); }
+  /* النوع بينطبق على الموظف لو الجنس مطابق (any = الكل) */
+  function typeAppliesTo(t, emp) {
+    var g = String((t && t.gender) || "any");
+    if (g === "any") return true;
+    return String((emp && emp.gender) || "") === g;
+  }
+  /* الأنواع اللي الموظف بيشوفها: مجموعته + الجنس */
+  function typesForEmp(emp) {
+    var grp = groups().filter(function (g) { return String(g.code) === String((emp && emp.leaveGroupCode) || ""); })[0];
+    var codes = grp ? String(grp.typeCodes || "").split(",").map(function (x) { return String(x).trim(); }).filter(Boolean) : null;
+    return activeTypes().filter(function (t) {
+      if (codes && codes.length && codes.indexOf(String(t.code)) < 0) return false;
+      return typeAppliesTo(t, emp);
+    });
+  }
+  function unassignedCount() {
+    return activeEmployees().filter(function (e) { return !String(e.leaveGroupCode || "").trim(); }).length;
+  }
   function settings() { return arr("settings"); }
   function setting(key, fb) {
     var r = settings().filter(function (x) { return String(x.key) === key; })[0];
@@ -224,7 +242,16 @@
     if (pol && Array.isArray(pol.balances)) {
       pol.balances.forEach(function (b) { byKey[b.employeeId + "|" + b.typeCode] = b; });
     }
+    var empById2 = {};
+    emps.forEach(function (e) { empById2[e.id] = e; });
     function cell(empId, code) {
+      var empRow = empById2[empId];
+      var typeRow = types.filter(function (t) { return String(t.code) === String(code); })[0];
+      if (typeRow && !typeAppliesTo(typeRow, empRow)) return '<span class="muted" title="النوع مش منطبق على الموظف ده">—</span>';
+      var grp = groups().filter(function (g) { return String(g.code) === String((empRow && empRow.leaveGroupCode) || ""); })[0];
+      if (grp && String(grp.typeCodes || "").split(",").map(function (x) { return String(x).trim(); }).indexOf(String(code)) < 0) {
+        return '<span class="muted" title="النوع مش في مجموعة الموظف">—</span>';
+      }
       var b = byKey[empId + "|" + code];
       if (!b) {
         var lb = localBalance(empId, code, balYear());
@@ -265,12 +292,27 @@
           return '<div class="mobile-card">' +
             '<div class="mc-top"><span class="mc-name">' + esc(e.name) + "</span>" +
               '<span class="cell-sub">' + esc(e.code || "") + "</span></div>" +
-            '<div class="mc-meta">' + types.map(function (t) {
-              var b = byKey[e.id + "|" + t.code] || localBalance(e.id, t.code, balYear());
-              var cls = !b ? "" : b.available < 0 ? "bad" : b.available === 0 ? "warn" : "ok";
-              return '<button class="btn small" data-act="open-balance" data-id="' + esc(e.id) + '" data-type="' + esc(t.code) + '">' +
-                esc(t.name) + ' <span class="badge ' + cls + '">' + (b ? b.available : "—") + "</span></button>";
-            }).join("") + "</div></div>";
+            (function () {
+              var mine = typesForEmp(e);
+              var annual = mine.filter(function (t) { return String(t.code) === "annual"; })[0];
+              var annualBal = annual ? (byKey[e.id + "|" + annual.code] || localBalance(e.id, annual.code, balYear())) : null;
+              var total = 0, counted = 0;
+              mine.forEach(function (t) {
+                var b = byKey[e.id + "|" + t.code] || localBalance(e.id, t.code, balYear());
+                if (b) { total += Number(b.available) || 0; counted++; }
+              });
+              var head = annualBal
+                ? '<span class="badge ' + (annualBal.available < 0 ? "bad" : annualBal.available === 0 ? "warn" : "ok") + '">سنوي ' + num(annualBal.available) + "</span>"
+                : (counted ? '<span class="badge ok">إجمالي ' + num(total) + "</span>" : '<span class="badge">—</span>');
+              return '<div class="mc-meta">' + head +
+                (counted > 1 ? '<span class="cell-sub">إجمالي كل الأنواع ' + num(total) + "</span>" : "") +
+                mine.map(function (t) {
+                  var b = byKey[e.id + "|" + t.code] || localBalance(e.id, t.code, balYear());
+                  var cls = !b ? "" : b.available < 0 ? "bad" : b.available === 0 ? "warn" : "ok";
+                  return '<button class="btn small" data-act="open-balance" data-id="' + esc(e.id) + '" data-type="' + esc(t.code) + '">' +
+                    esc(t.name) + ' <span class="badge ' + cls + '">' + (b ? b.available : "—") + "</span></button>";
+                }).join("") + "</div>";
+            })() + "</div>";
         }).join("") + "</div>"
           : '<div class="empty"><strong>مفيش بيانات كفاية</strong>لازم موظفين وأنواع إجازات.</div>') +
         (S.leavePolError ? '<div class="error-box" style="margin-top:12px">' + esc(S.leavePolError) + "</div>" : "") +
@@ -285,6 +327,19 @@
   };
 
   /* ===== كشف الرصيد: كل حركة والرصيد بعدها ===== */
+  /* يوم/شهر/سنة زي باقي الشاشات — الإدخال نص والتخزين ISO */
+  function dmy(iso) {
+    var v = String(iso || "").slice(0, 10).split("-");
+    return v.length === 3 ? v[2] + "/" + v[1] + "/" + v[0] : "";
+  }
+  function isoFromDmy(txt) {
+    var m = String(txt || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return "";
+    var d = Number(m[1]), mo = Number(m[2]), y = m[3];
+    if (d < 1 || d > 31 || mo < 1 || mo > 12) return "";
+    return y + "-" + (mo < 10 ? "0" : "") + mo + "-" + (d < 10 ? "0" : "") + d;
+  }
+
   function statementHtml(st) {
     var sum = st.summary || {};
     var chip = function (label, v) {
@@ -299,7 +354,14 @@
         '<td class="nowrap">' + (l.kind === "leave" ? '<span class="small muted">من الطلب</span>' :
           '<button class="btn small danger" data-act="del-leave-movement" data-id="' + esc(l.id) + '">حذف</button>') + "</td></tr>";
     }).join("");
-    return '<div class="sal-summary" style="border-top:0;padding-top:0;margin-top:0">' +
+    var companyName = (function () {
+      var r = settings().filter(function (x) { return String(x.key) === "company.name"; })[0];
+      return r && r.value ? r.value : "مسار";
+    })();
+    return '<div class="print-only print-head"><h3>كشف رصيد إجازات</h3>' +
+        "<div>" + esc(companyName) + " — " + esc(st.employeeName || "") + " — سنة " + esc(st.year || "") + " — " + esc(st.typeName || "") + "</div>" +
+        '<div class="small">طُبع في ' + esc(D.fmtDate(today())) + "</div></div>" +
+      '<div class="sal-summary" style="border-top:0;padding-top:0;margin-top:0">' +
         chip("افتتاحي", sum.opening) + chip("استحقاق", sum.accrual) + chip("مرحّل", sum.carryover) +
         chip("تسويات", sum.settlement) + chip("مستخدم", -(sum.leave || 0)) +
         '<span class="chip" style="background:#eaf5ee"><i>المتاح</i><b>' + esc(num(st.available)) + "</b></span>" +
@@ -322,7 +384,10 @@
   A["open-balance"] = function (id, el) {
     var code = (el && el.getAttribute("data-type")) || (activeTypes()[0] || {}).code;
     var e = empById(id);
-    var typeOpts = activeTypes().map(function (t) {
+    /* الأنواع اللي بتنطبق على الموظف بس (المجموعة + الجنس) */
+    var mineTypes = e ? typesForEmp(e) : activeTypes();
+    if (!mineTypes.filter(function (t) { return String(t.code) === String(code); }).length) code = (mineTypes[0] || {}).code || "";
+    var typeOpts = mineTypes.map(function (t) {
       return '<option value="' + esc(t.code) + '"' + (t.code === code ? " selected" : "") + ">" + esc(t.name) + "</option>";
     }).join("");
     D.modal("<h2>كشف رصيد " + esc(e ? e.name : "") + " — " + esc(balYear()) + "</h2>" +
@@ -335,12 +400,15 @@
       "</div>" +
       '<div class="grid two" style="margin-top:8px">' +
         '<div class="field"><label for="mvDays">الأيام (سالب للنقص)</label><input class="input ltr" id="mvDays" type="number" step="0.5" placeholder="3"></div>' +
-        '<div class="field"><label for="mvDate">تاريخ السريان</label><input class="input ltr" id="mvDate" type="date" value="' + esc(today()) + '"></div>' +
+        '<div class="field"><label for="mvDate">تاريخ السريان (يوم/شهر/سنة)</label>' +
+          '<input class="input ltr" id="mvDate" inputmode="numeric" placeholder="' + esc(dmy(today())) + '" value="' + esc(dmy(today())) + '">' +
+          '<div class="cell-sub" id="mvDateAr">' + esc(D.fmtDate(today())) + "</div></div>" +
       "</div>" +
       '<div class="field" style="margin-top:8px"><label for="mvNote">السبب / ملاحظة</label><input class="input" id="mvNote" placeholder="تسوية يدوية معتمدة من HR"></div>' +
       '<div style="margin-top:10px"><button class="btn small primary" data-act="add-leave-movement" data-id="' + esc(id) + '">إضافة الحركة</button></div>' +
       '<div id="balStatement" style="margin-top:14px"></div>' +
-      '<div class="modal-foot"><button class="btn" data-act="close-modal">إغلاق</button></div>');
+      '<div class="modal-foot"><button class="btn" data-act="print-statement">طباعة الكشف</button>' +
+      '<button class="btn" data-act="close-modal">إغلاق</button></div>');
     var sel = document.getElementById("balType");
     if (sel) sel.addEventListener("change", function () { loadStatement(id, sel.value); });
     loadStatement(id, code);
@@ -351,9 +419,11 @@
     var typeCode = (document.getElementById("balType") || {}).value || "";
     var days = v("mvDays");
     if (!days || Number(days) === 0) { D.toast("اكتب عدد أيام غير صفر", true); return; }
+    var iso = isoFromDmy(v("mvDate"));
+    if (!iso) { D.toast("التاريخ بالصيغة يوم/شهر/سنة — مثال " + dmy(today()), true); return; }
     D.api({ action: "saveLeaveMovement", pin: S.pin, movement: {
       employeeId: empId, year: balYear(), typeCode: typeCode, kind: v("mvKind"),
-      days: days, effectiveDate: v("mvDate"), note: v("mvNote")
+      days: days, effectiveDate: iso, note: v("mvNote")
     } }).then(function () {
       D.toast("اتسجلت الحركة");
       document.getElementById("mvDays").value = "";
@@ -373,6 +443,45 @@
       loadStatement(empId, typeCode);
       refresh();
     }).catch(function (err) { D.toast(err.message || "تعذّر الحذف", true); });
+  };
+
+  A["print-statement"] = function () {
+    document.body.classList.add("printing-doc");
+    var done = function () { document.body.classList.remove("printing-doc"); };
+    window.addEventListener("afterprint", done, { once: true });
+    window.print();
+    setTimeout(done, 1500);
+  };
+
+  /* توزيع موظفين على مجموعة */
+  A["assign-leave-group"] = function () {
+    var list = activeEmployees();
+    var groupOpts = groups().filter(function (g) { return String(g.active) !== "false"; }).map(function (g) {
+      return '<option value="' + esc(g.code) + '">' + esc(g.name) + "</option>";
+    }).join("");
+    var rows = list.map(function (e) {
+      return '<label class="check" style="display:flex;justify-content:space-between;gap:8px;padding:6px 0">' +
+        '<span><input type="checkbox" class="algEmp" value="' + esc(e.id) + '"' + (String(e.leaveGroupCode || "") ? "" : " checked") + "> " +
+        esc(e.name) + ' <span class="cell-sub">' + esc(e.code || "") + "</span></span>" +
+        '<span class="cell-sub">' + esc((groups().filter(function (g) { return String(g.code) === String(e.leaveGroupCode || ""); })[0] || {}).name || "بدون مجموعة") + "</span></label>";
+    }).join("");
+    D.modal("<h2>توزيع موظفين على مجموعة إجازات</h2>" +
+      '<p class="small muted">المحدد افتراضيًا هم الموظفين اللي مش على أي مجموعة (' + unassignedCount() + " موظف).</p>" +
+      '<div class="field"><label for="algGroup">المجموعة</label><select class="select" id="algGroup">' + groupOpts + "</select></div>" +
+      '<div style="max-height:320px;overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px">' + rows + "</div>" +
+      '<div class="modal-foot"><button class="btn primary" data-act="save-assign-leave-group">توزيع</button>' +
+      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["save-assign-leave-group"] = function () {
+    var ids = [];
+    Array.prototype.forEach.call(document.querySelectorAll(".algEmp:checked"), function (c) { ids.push(c.value); });
+    var groupCode = (document.getElementById("algGroup") || {}).value || "";
+    if (!ids.length) { D.toast("اختار موظف واحد على الأقل", true); return; }
+    D.api({ action: "assignLeaveGroup", pin: S.pin, employeeIds: ids, groupCode: groupCode }).then(function (r) {
+      D.closeModal();
+      D.toast("اتوزع " + (r.moved || ids.length) + " موظف");
+      refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر التوزيع", true); });
   };
 
   A["run-monthly-accrual"] = function () {
@@ -422,7 +531,7 @@
         "<td>" + (num(t.carryoverMax) ? num(t.carryoverMax) + (num(t.carryoverExpiryMonths) ? " · " + num(t.carryoverExpiryMonths) + " شهر" : "") : "—") + "</td>" +
         "<td>" + (num(t.maxTimes) ? num(t.maxTimes) + " مرات" : String(t.oncePerService) === "true" ? "مرة واحدة" : "—") + "</td>" +
         "<td>" + (String(t.requiresDoc) === "true" ? "مطلوب" : "—") + "</td>" +
-        "<td>" + (String(t.active) === "false" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">مفعّل</span>') + "</td>" +
+        "<td>" + (String(t.active) === "false" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">شغال</span>') + "</td>" +
         '<td><button class="btn small" data-act="edit-leave-type" data-id="' + esc(t.id) + '">تعديل</button> ' +
           '<button class="btn small danger" data-act="del-leave-type" data-id="' + esc(t.id) + '">حذف</button></td></tr>';
     }).join("");
@@ -449,12 +558,15 @@
       return "<tr><td><div style=\"font-weight:700\">" + esc(g.name) + '</div><div class="cell-sub"><bdi dir="ltr">' + esc(g.code) + "</bdi></div></td>" +
         "<td>" + (codes.length ? codes.map(function (c) { return esc(typeName(c)); }).join(" · ") : "—") + "</td>" +
         "<td>" + headcount + "</td>" +
-        "<td>" + (String(g.active) === "false" ? '<span class="badge">موقوفة</span>' : '<span class="badge ok">مفعّلة</span>') + "</td>" +
+        "<td>" + (String(g.active) === "false" ? '<span class="badge">موقوفة</span>' : '<span class="badge ok">شغالة</span>') + "</td>" +
         '<td class="nowrap"><button class="btn small" data-act="edit-leave-group" data-id="' + esc(g.id) + '">تعديل</button> ' +
         '<button class="btn small danger" data-act="del-leave-group" data-id="' + esc(g.id) + '">حذف</button></td></tr>';
     }).join("");
 
+    var noGroup = unassignedCount();
     var groupsCard = '<div class="card"><div class="card-head"><h2>مجموعات الإجازات</h2><span class="spacer"></span>' +
+        (noGroup ? '<span class="badge warn">' + noGroup + ' موظف بدون مجموعة</span>' : '<span class="badge ok">كل الموظفين موزعين</span>') +
+        '<button class="btn small" data-act="assign-leave-group">توزيع موظفين</button>' +
         '<button class="btn small primary" data-act="edit-leave-group">مجموعة جديدة</button></div>' +
         '<p class="small muted">كل موظف بيشوف أنواع مجموعته بس. الموظف اللي من غير مجموعة بيشوف كل الأنواع النشطة.</p>' +
         (groups().length
@@ -467,7 +579,7 @@
       title: "سياسة الإجازات",
       crumb: "الأنواع والأرصدة والمسار — كل رقم قابل للتعديل",
       html: guard() +
-        '<div class="notice" style="margin-bottom:14px"><b>الأرقام دي محتاجة تأكيد محاسب.</b> ' +
+        '<div class="notice" style="margin-bottom:14px"><b>الأرقام دي محتاجة مراجعة من محاسب.</b> ' +
           "القيم الافتراضية مبنية على قانون العمل المصري 12/2003، لكنها مش استشارة قانونية. راجعها مع محاسب الشركة قبل ما تعتمد عليها في الرواتب، وعدّلها من الجدول اللي تحت.</div>" +
         groupsCard +
         '<div class="card"><div class="card-head"><h2>أنواع الإجازات</h2><span class="spacer"></span>' +

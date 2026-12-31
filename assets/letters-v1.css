@@ -185,3 +185,17 @@ label.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13
 @media (max-width: 900px) {
   .shell { overflow-x: clip; }
 }
+
+/* كشف الرصيد المطبوع: الورقة بس اللي تطلع، والباقي يتشال */
+.print-only { display: none; }
+@media print {
+  body.printing-doc .shell, body.printing-doc .topbar, body.printing-doc .side,
+  body.printing-doc .toast, body.printing-doc .page-head { display: none !important; }
+  body.printing-doc #modalHost { position: static; }
+  body.printing-doc .modal-back { position: static; background: #fff; padding: 0; }
+  body.printing-doc .modal { box-shadow: none; border: 0; max-width: none; width: auto; max-height: none; overflow: visible; padding: 0; }
+  body.printing-doc .print-only { display: block; }
+  body.printing-doc .print-head { margin-bottom: 12px; border-bottom: 1px solid #999; padding-bottom: 8px; }
+  body.printing-doc .print-head h3 { margin: 0 0 4px; font-size: 18px; }
+  body.printing-doc table.data thead th { background: #eee !important; color: #000; }
+}

@@ -276,6 +276,7 @@ function doPost(e) {
       case 'saveLeaveType':   requireAction_(body, 'saveLeaveType'); return json_({ ok: true, type: saveLeaveType_(body.type || {}) });
       case 'deleteLeaveType': requireAction_(body, 'deleteLeaveType'); if (!deleteRow_('LeaveTypes', body.id)) throw new Error('النوع غير موجود'); cacheClear_(); return json_({ ok: true });
       case 'leaveGroups':     return json_(leaveGroupsData_());
+      case 'assignLeaveGroup': requireAction_(body, 'assignLeaveGroup'); return json_(assignLeaveGroup_(body.employeeIds || [], body.groupCode || '', body.changeDate || ''));
       case 'lateBrackets':    return json_({ ok: true, brackets: lateBracketRows_(), period: payrollPeriod_(body.month || '') });
       case 'punchLocations':  return json_({ ok: true, locations: punchLocationRows_(), defaultRadius: PUNCH_DEFAULT_RADIUS });
       case 'savePunchLocation': return json_({ ok: true, location: savePunchLocation_(requireAction_(body, 'savePunchLocation'), body.location || {}) });
@@ -1075,6 +1076,7 @@ var ACTION_DOMAIN = {
   leavePolicy: 'leaves',
   saveLeaveType: 'leaves',
   leaveGroups: 'leaves',
+  assignLeaveGroup: 'leaves',
   punchLocations: 'attendance',
   savePunchLocation: 'attendance',
   deletePunchLocation: 'attendance',
@@ -1391,7 +1393,7 @@ function addDays_(isoDate, days) {
 /* =====================================================================
    المرحلة الرابعة — سياسات الإجازات والأرصدة والعطلات ومسار الاعتماد
    قاعدة ثابتة: كل رقم قانوني هنا قيمة في شيت Settings، مش ثابت في الكود،
-   ومكتوب جنبه «محتاج تأكيد محاسب» لحد ما محاسب الشركة يراجعه.
+   ومكتوب جنبه «محتاج مراجعة من محاسب» لحد ما محاسب الشركة يراجعه.
    ===================================================================== */
 
 var CACHE_ = {};
@@ -1797,28 +1799,28 @@ function decideLeave_(token, id, decision, level) {
 var LEAVE_TYPE_DEFAULTS = [
   { code: 'annual', name: 'سنوية', paid: 'true', daysPerYear: 21, carryoverMax: 14, requiresDoc: 'false',
     minServiceMonths: 0, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 1,
-    note: '21 يومًا سنويًا (م.47). تبقى 30 يومًا لو الخدمة فوق 10 سنين أو السن فوق 50. محتاج تأكيد محاسب.' },
+    note: '21 يومًا سنويًا (م.47). تبقى 30 يومًا لو الخدمة فوق 10 سنين أو السن فوق 50. محتاج مراجعة من محاسب.' },
   { code: 'casual', name: 'عارضة', paid: 'true', daysPerYear: 7, carryoverMax: 0, requiresDoc: 'false',
     minServiceMonths: 0, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 2,
-    note: '7 أيام عارضة في السنة (م.51)، متجمّعش ولا بترحّل. محتاج تأكيد محاسب.' },
+    note: '7 أيام عارضة في السنة (م.51)، متجمّعش ولا بترحّل. محتاج مراجعة من محاسب.' },
   { code: 'sick', name: 'مرضية', paid: 'true', daysPerYear: 90, carryoverMax: 0, requiresDoc: 'true',
     minServiceMonths: 3, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 3,
-    note: '90 يومًا بأجر كامل ثم 90 يومًا بـ85% (م.56-57). الجزء بـ85% بيتحسب في الرواتب. محتاج تأكيد محاسب.' },
+    note: '90 يومًا بأجر كامل ثم 90 يومًا بـ85% (م.56-57). الجزء بـ85% بيتحسب في الرواتب. محتاج مراجعة من محاسب.' },
   { code: 'maternity', name: 'وضع', paid: 'true', daysPerYear: 120, carryoverMax: 0, requiresDoc: 'true',
     minServiceMonths: 0, noticeDays: 0, maxTimes: 3, oncePerService: 'false', active: 'true', sortOrder: 4,
-    note: '120 يومًا، 3 مرات في الخدمة (م.71). محتاج تأكيد محاسب.' },
+    note: '120 يومًا، 3 مرات في الخدمة (م.71). محتاج مراجعة من محاسب.' },
   { code: 'paternity', name: 'أبوة', paid: 'true', daysPerYear: 1, carryoverMax: 0, requiresDoc: 'false',
     minServiceMonths: 0, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 5,
-    note: 'يوم واحد. محتاج تأكيد محاسب.' },
+    note: 'يوم واحد. محتاج مراجعة من محاسب.' },
   { code: 'hajj', name: 'حج', paid: 'true', daysPerYear: 30, carryoverMax: 0, requiresDoc: 'true',
     minServiceMonths: 60, noticeDays: 30, maxTimes: 0, oncePerService: 'true', active: 'true', sortOrder: 6,
-    note: 'شهر مرة واحدة في الخدمة (م.74). محتاج تأكيد محاسب.' },
+    note: 'شهر مرة واحدة في الخدمة (م.74). محتاج مراجعة من محاسب.' },
   { code: 'exam', name: 'امتحانات', paid: 'true', daysPerYear: 10, carryoverMax: 0, requiresDoc: 'true',
     minServiceMonths: 12, noticeDays: 7, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 7,
-    note: 'أيام امتحان للعاملين الدارسين. محتاج تأكيد محاسب.' },
+    note: 'أيام امتحان للعاملين الدارسين. محتاج مراجعة من محاسب.' },
   { code: 'unpaid', name: 'بدون راتب', paid: 'false', daysPerYear: 0, carryoverMax: 0, requiresDoc: 'false',
     minServiceMonths: 0, noticeDays: 7, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 8,
-    note: 'بموافقة صاحب العمل، مش حق تلقائي — بيخصم من الراتب. محتاج تأكيد محاسب.' }
+    note: 'بموافقة صاحب العمل، مش حق تلقائي — بيخصم من الراتب. محتاج مراجعة من محاسب.' }
 ];
 
 var APPROVAL_DEFAULTS = [
@@ -1846,17 +1848,17 @@ var HOLIDAY_DEFAULTS = [
 
 var SETTING_DEFAULTS = [
   { key: 'leave.workWeek', value: 'sun-thu', label: 'أسبوع العمل', note: 'الجمعة والسبت راحة أسبوعية. لو الشركة بتشتغل غير كده غيّرها هنا.' },
-  { key: 'leave.annual.days', value: 21, label: 'أيام الإجازة السنوية', note: 'محتاج تأكيد محاسب — المادة 47 من قانون العمل 12/2003.' },
-  { key: 'leave.annual.longServiceYears', value: 10, label: 'سنين الخدمة اللي بترفع السنوية', note: 'محتاج تأكيد محاسب.' },
-  { key: 'leave.annual.daysLongService', value: 30, label: 'السنوية بعد المدة الطويلة أو سن 50', note: 'محتاج تأكيد محاسب.' },
-  { key: 'leave.carryover.max', value: 14, label: 'أقصى ترحيل إجازات للسنة الجديدة', note: 'محتاج تأكيد محاسب.' },
-  { key: 'leave.sick.fullPayDays', value: 90, label: 'أيام المرضية بأجر كامل', note: 'محتاج تأكيد محاسب — م.56.' },
-  { key: 'leave.sick.partialPayDays', value: 90, label: 'أيام المرضية بأجر جزئي', note: 'محتاج تأكيد محاسب — م.57.' },
-  { key: 'leave.sick.partialPayPercent', value: 85, label: 'نسبة الأجر في المرضية الجزئية %', note: 'محتاج تأكيد محاسب.' },
-  { key: 'leave.maternity.days', value: 120, label: 'أيام إجازة الوضع', note: 'محتاج تأكيد محاسب — م.71.' },
-  { key: 'leave.maternity.maxTimes', value: 3, label: 'أقصى مرات لإجازة الوضع', note: 'محتاج تأكيد محاسب.' },
-  { key: 'leave.paternity.days', value: 1, label: 'أيام إجازة الأبوة', note: 'محتاج تأكيد محاسب.' },
-  { key: 'leave.hajj.days', value: 30, label: 'أيام إجازة الحج', note: 'محتاج تأكيد محاسب — م.74، مرة واحدة في الخدمة.' },
+  { key: 'leave.annual.days', value: 21, label: 'أيام الإجازة السنوية', note: 'محتاج مراجعة من محاسب — المادة 47 من قانون العمل 12/2003.' },
+  { key: 'leave.annual.longServiceYears', value: 10, label: 'سنين الخدمة اللي بترفع السنوية', note: 'محتاج مراجعة من محاسب.' },
+  { key: 'leave.annual.daysLongService', value: 30, label: 'السنوية بعد المدة الطويلة أو سن 50', note: 'محتاج مراجعة من محاسب.' },
+  { key: 'leave.carryover.max', value: 14, label: 'أقصى ترحيل إجازات للسنة الجديدة', note: 'محتاج مراجعة من محاسب.' },
+  { key: 'leave.sick.fullPayDays', value: 90, label: 'أيام المرضية بأجر كامل', note: 'محتاج مراجعة من محاسب — م.56.' },
+  { key: 'leave.sick.partialPayDays', value: 90, label: 'أيام المرضية بأجر جزئي', note: 'محتاج مراجعة من محاسب — م.57.' },
+  { key: 'leave.sick.partialPayPercent', value: 85, label: 'نسبة الأجر في المرضية الجزئية %', note: 'محتاج مراجعة من محاسب.' },
+  { key: 'leave.maternity.days', value: 120, label: 'أيام إجازة الوضع', note: 'محتاج مراجعة من محاسب — م.71.' },
+  { key: 'leave.maternity.maxTimes', value: 3, label: 'أقصى مرات لإجازة الوضع', note: 'محتاج مراجعة من محاسب.' },
+  { key: 'leave.paternity.days', value: 1, label: 'أيام إجازة الأبوة', note: 'محتاج مراجعة من محاسب.' },
+  { key: 'leave.hajj.days', value: 30, label: 'أيام إجازة الحج', note: 'محتاج مراجعة من محاسب — م.74، مرة واحدة في الخدمة.' },
   { key: 'leave.notice.days', value: 7, label: 'أقل مدة إخطار قبل الإجازة (يوم)', note: 'سياسة داخلية قابلة للتغيير.' },
   { key: 'leave.allowNegative', value: 'false', label: 'السماح برصيد سالب', note: 'لو true، الطلب بيتقبل حتى لو الرصيد خلص — بيتسجل سالب.' },
   { key: 'leave.autoCarryover', value: 'true', label: 'ترحيل الرصيد المتبقي تلقائيًا', note: 'بيتنفّذ عند توليد أرصدة السنة الجديدة.' },
@@ -2566,6 +2568,32 @@ function stepLabel_(step) {
 
 /* ---------- إجراءات المرحلة الرابعة ---------- */
 
+/* توزيع مجموعة على أكتر من موظف مرة واحدة، مع تقسيم الاستحقاق لكل واحد */
+function assignLeaveGroup_(employeeIds, groupCode, changeDate) {
+  var ids = Array.isArray(employeeIds) ? employeeIds : [];
+  if (!ids.length) throw new Error('اختار موظف واحد على الأقل');
+  var code = String(groupCode || '').trim();
+  if (code) {
+    var grp = leaveGroupRows_().filter(function (g) { return String(g.code) === code; })[0];
+    if (!grp) throw new Error('المجموعة مش موجودة');
+  }
+  var when = String(changeDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  var moved = 0, splits = 0;
+  ids.forEach(function (id) {
+    var emp = findRow_('Employees', id);
+    if (!emp) return;
+    var oldCode = String(emp.leaveGroupCode || '');
+    if (oldCode === code) return;
+    var rec = merge_(emp, { leaveGroupCode: code, updatedAt: new Date().toISOString() });
+    updateRow_('Employees', rec);
+    var split = splitLeaveGroupAccrual_(rec, oldCode, code, when);
+    splits += split.created || 0;
+    moved++;
+  });
+  cacheClear_();
+  return { ok: true, moved: moved, accrualMovements: splits };
+}
+
 function leaveGroupsData_() {
   return { ok: true, groups: leaveGroupRows_(), types: leaveTypeRows_() };
 }
@@ -2629,7 +2657,10 @@ function myLeave_(token) {
   if (!ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
   var y = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy');
   var empForTypes = readAll_('Employees').filter(function (e) { return String(e.id) === String(ctx.user.employeeId); })[0];
-  var types = leaveTypesForEmployee_(empForTypes);
+  var types = leaveTypesForEmployee_(empForTypes).filter(function (t) {
+    var g = String(t.gender || 'any');
+    return g === 'any' || String((empForTypes && empForTypes.gender) || '') === g;
+  });
   var myGroup = leaveGroupOf_(empForTypes);
   return {
     ok: true, year: y,
@@ -2700,19 +2731,19 @@ function approvePayroll_(month, status) {
 /* =====================================================================
    المرحلة الخامسة — امتثال الرواتب المصري
    كل رقم (تأمينات، شرائح ضريبة، صندوق الشهداء، إضافي) قيمة في Settings
-   ومكتوب جنبها «محتاج تأكيد محاسب». مفيش رقم قانوني ثابت هنا.
+   ومكتوب جنبها «محتاج مراجعة من محاسب». مفيش رقم قانوني ثابت هنا.
    ===================================================================== */
 var PAYROLL_SETTING_DEFAULTS = [
   { key: 'payroll.attendanceCutoffDay', value: 0, label: 'تاريخ قطع الحضور الشهري (0 = الشهر الميلادي)', note: 'مثلاً 25: الشهر المحاسبي من 26 الشهر اللي فات لحد 25. الحضور والغياب والتأخير بيتحسبوا على الفترة دي.' },
-  { key: 'payroll.insurance.employeeRate', value: 11, label: 'حصة العامل في التأمينات %', note: 'محتاج تأكيد محاسب — الحصة المعتادة 11%.' },
-  { key: 'payroll.insurance.employerRate', value: 18.75, label: 'حصة صاحب العمل في التأمينات %', note: 'محتاج تأكيد محاسب.' },
-  { key: 'payroll.insurance.minWage', value: 2700, label: 'الأجر التأميني الأدنى (جنيه/شهر)', note: 'محتاج تأكيد محاسب — بيتغير بقرار وزارى، راجعه كل يناير.' },
-  { key: 'payroll.insurance.maxWage', value: 15900, label: 'الأجر التأميني الأقصى (جنيه/شهر)', note: 'محتاج تأكيد محاسب — بيتغير بقرار وزارى، راجعه كل يناير.' },
-  { key: 'payroll.tax.exemption', value: 20000, label: 'الإعفاء الضريبي السنوي (جنيه)', note: 'محتاج تأكيد محاسب.' },
+  { key: 'payroll.insurance.employeeRate', value: 11, label: 'حصة العامل في التأمينات %', note: 'محتاج مراجعة من محاسب — الحصة المعتادة 11%.' },
+  { key: 'payroll.insurance.employerRate', value: 18.75, label: 'حصة صاحب العمل في التأمينات %', note: 'محتاج مراجعة من محاسب.' },
+  { key: 'payroll.insurance.minWage', value: 2700, label: 'الأجر التأميني الأدنى (جنيه/شهر)', note: 'محتاج مراجعة من محاسب — بيتغير بقرار وزارى، راجعه كل يناير.' },
+  { key: 'payroll.insurance.maxWage', value: 15900, label: 'الأجر التأميني الأقصى (جنيه/شهر)', note: 'محتاج مراجعة من محاسب — بيتغير بقرار وزارى، راجعه كل يناير.' },
+  { key: 'payroll.tax.exemption', value: 20000, label: 'الإعفاء الضريبي السنوي (جنيه)', note: 'محتاج مراجعة من محاسب.' },
   { key: 'payroll.tax.brackets', value: '[[40000,0],[15000,10],[15000,15],[130000,20],[200000,22.5],[800000,25],[0,27.5]]',
-    label: 'شرائح ضريبة الدخل (سنوية): [الشريحة, النسبة %]', note: 'محتاج تأكيد محاسب — آخر شريحة بـ0 معناها «الباقي كله».' },
-  { key: 'payroll.martyrs.fund', value: 0.05, label: 'صندوق الشهداء % من الأجر', note: 'محتاج تأكيد محاسب.' },
-  { key: 'payroll.overtime.rate', value: 1.5, label: 'معامل الأجر الإضافي', note: 'محتاج تأكيد محاسب — 1.5× أجر الساعة.' },
+    label: 'شرائح ضريبة الدخل (سنوية): [الشريحة, النسبة %]', note: 'محتاج مراجعة من محاسب — آخر شريحة بـ0 معناها «الباقي كله».' },
+  { key: 'payroll.martyrs.fund', value: 0.05, label: 'صندوق الشهداء % من الأجر', note: 'محتاج مراجعة من محاسب.' },
+  { key: 'payroll.overtime.rate', value: 1.5, label: 'معامل الأجر الإضافي', note: 'محتاج مراجعة من محاسب — 1.5× أجر الساعة.' },
   { key: 'payroll.loan.maxPercent', value: 20, label: 'أقصى خصم سلفة من الراتب %', note: 'سياسة داخلية.' },
   { key: 'payroll.workDaysPerMonth', value: 26, label: 'أيام العمل في الشهر (لحساب خصم الغياب)', note: 'سياسة داخلية — عرف السوق 26 يومًا، عدّلها لو شركتك 22.' },
   { key: 'payroll.currency', value: 'EGP', label: 'العملة', note: 'تظهر في كشف الراتب وملف البنك.' }
@@ -3056,10 +3087,10 @@ function lateDeductionFor_(minutes, brackets, ctx) {
   }
   if (!hit) return { amount: 0, bracketId: '', label: 'برة الشرائح — بدون خصم', matched: false };
   var vars = merge_({ minutes: m }, ctx || {});
-  var amount = 0;
-  try { amount = evalLateFormula_(hit.formula, vars); } catch (e) { amount = 0; }
+  var amount = 0, invalid = '';
+  try { amount = evalLateFormula_(hit.formula, vars); } catch (e) { amount = 0; invalid = String(e && e.message || e); }
   amount = Math.round(Math.max(0, amount) * 100) / 100;
-  return { amount: amount, bracketId: hit.id, label: hit.note || '', matched: true };
+  return { amount: amount, bracketId: hit.id, label: hit.note || '', matched: true, invalid: invalid };
 }
 
 /* دقايق التأخير في الشهر من سجلات الحضور */
@@ -4021,7 +4052,7 @@ var LETTER_TEMPLATE_DEFAULTS = [
   { code: 'warning', name: 'إنذار كتابي', audience: 'employee', language: 'ar',
     subject: 'إنذار',
     body: 'السيد/السيدة {{name}}،\n\nبالإشارة إلى ما صدر منكم بشأن {{reason}}، وبناءً على لائحة العمل الداخلية، نوجه إليكم هذا الإنذار الكتابي بمقتضى المادة {{article}}.\n\nوننبهكم إلى ضرورة الالتزام بتعليمات العمل، وإلا اتخذنا الإجراءات التأديبية الأشد.\n\nالرقم: {{serial}}\nالتاريخ: {{today}}',
-    note: 'محتاج تأكيد محاسب/محامي على صياغة المادة القانونية.' }
+    note: 'محتاج مراجعة من محاسب/محامي على صياغة المادة القانونية.' }
 ];
 
 function letterTemplateRows_() {
