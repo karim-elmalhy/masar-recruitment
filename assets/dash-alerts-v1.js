@@ -94,13 +94,24 @@
   }
 
   var LABEL = { contract: "عقود", probation: "فترة تجربة", doc: "مستندات", balance: "أرصدة إجازات", request: "طلبات", leave: "إجازات معلّقة" };
+  /* الاسم المفرد لكل نوع — العدّ بيتصاغ من الجدول مش بجمع يدوي */
+  var NOUN = { contract: "عقد", probation: "فترة تجربة", doc: "مستند", balance: "رصيد", request: "طلب", leave: "طلب إجازة" };
 
   VIEWS.alert_center = function () {
     var list = build();
     var bad = list.filter(function (a) { return a.sev === "bad"; });
     var groups = {};
     list.forEach(function (a) { groups[a.kind] = (groups[a.kind] || 0) + 1; });
-    var summary = Object.keys(groups).map(function (k) { return LABEL[k] + ": " + groups[k]; });
+    var summary = Object.keys(groups).map(function (k) { return LABEL[k] + ": " + D.pl(groups[k], NOUN[k] || "تنبيه"); });
+
+    /* الديسكتوب بيشوف جدول، الموبايل بيشوف كروت — قبل كده كان فيه كروت بس،
+       فالعدّادات بتعدّ والسطور مش بتظهر على الشاشة الكبيرة. */
+    var rows = list.map(function (a) {
+      return "<tr><td>" + esc(a.text) + "</td><td>" + esc(LABEL[a.kind] || "") + "</td>" +
+        '<td><span class="badge ' + (a.sev === "bad" ? "bad" : "warn") + '">' + (a.sev === "bad" ? "مستعجل" : "متابعة") + "</span></td>" +
+        '<td class="nowrap"><button class="btn small" data-act="alert-go" data-id="' + esc(a.go[0]) + '"' +
+          (a.go[1] ? ' data-emp="' + esc(a.go[1]) + '"' : "") + ">افتح السجل</button></td></tr>";
+    }).join("");
 
     var cards = list.map(function (a) {
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(a.text) + '</div><span class="spacer"></span>' +
@@ -117,7 +128,9 @@
         D.pl(DOC_DAYS, "يوم") + "، رصيد إجازات باقي منه " + D.pl(BAL_DAYS, "يوم") + " أو أقل، أو طلب عدّى " + D.pl(SLA_DAYS, "يوم") + " من غير إجراء.</p></div></div>" +
         (list.length
           ? '<p class="approval-count">' + D.pl(list.length, "تنبيه") + (bad.length ? " · " + D.pl(bad.length, "تنبيه") + " مستعجل" : "") + "</p>" +
-            '<div class="mobile-cards">' + cards + "</div>"
+            '<div class="mobile-cards">' + cards + "</div>" +
+            '<div class="card desk-only" style="margin-top:12px"><div class="table-wrap"><table class="data"><thead><tr>' +
+              "<th>التنبيه</th><th>النوع</th><th>الأولوية</th><th></th></tr></thead><tbody>" + rows + "</tbody></table></div></div>"
           : '<div class="card"><div class="empty"><strong>مفيش تنبيهات دلوقتي</strong>مفيش عقود أو مستندات قربت تنتهي، ومفيش طلبات عدّت المدة.</div></div>') +
         (summary.length ? '<p class="small muted" style="margin-top:12px">' + esc(summary.join(" · ")) + "</p>" : "")
     };

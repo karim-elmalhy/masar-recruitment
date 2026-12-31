@@ -94,7 +94,7 @@ ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.
   var state = {
     pin: 'x',
     hr: {
-      employees: [{ id: 'E1', name: 'أ. سامي', jobTitle: 'مدير تشغيل', status: 'active', code: 'E1' }],
+      employees: [{ id: 'E1', name: 'أ. سامي', jobTitle: 'مدير تشغيل', status: 'active', code: 'E1', contractEnd: '2027-01-25' }],
       reviews: [
         { id: 'R1', employeeId: 'E1', employeeName: 'أ. سامي', period: '2026', status: 'draft' },
         { id: 'R2', employeeId: 'E1', employeeName: 'أ. سامي', period: '2026', status: 'final', total: 4.5, rating: 'ممتاز' }
@@ -123,13 +123,13 @@ ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.
   D.D = D;
   var sandbox = { window: { D: D, DashActions: {}, MasarCount: { phrase: function () { return ''; }, pl: function () { return ''; } } }, console: console, Date: Date, setTimeout: setTimeout };
   sandbox.window.window = sandbox.window;
-  ['dash-hr-v9.js', 'dash-hr-v10.js'].forEach(function (f) {
+  ['dash-hr-v9.js', 'dash-hr-v10.js', 'dash-alerts-v1.js'].forEach(function (f) {
     try { vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8'), sandbox, { filename: f }); }
     catch (e) { calls.push(f + ': ' + e.message); }
   });
   ok('ملفات الشاشات اتحمّلت للاختبار', calls.length === 0, calls.join(' | '));
 
-  var views = ['performance', 'training', 'assets', 'grievances', 'requests'];
+  var views = ['performance', 'training', 'assets', 'grievances', 'requests', 'alert_center'];
   var missing = [];
   views.forEach(function (name) {
     var v = D.VIEWS[name];
@@ -140,12 +140,20 @@ ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.
     var cards = html.split('class="mobile-card"').slice(1).map(function (c) {
       return c.split('<div class="card desk-only"')[0].split('<div class="table-wrap"')[0];
     });
-    if (!cards.length) return;
+    /* مركز التنبيهات لازم يطلّع صفوف في الاختبار، وإلا القاعدة اللي تحته مش متجربة */
+    if (!cards.length) {
+      if (name === 'alert_center') missing.push(name + ': مفيش صفوف اتولدت للاختبار');
+      return;
+    }
     cards.forEach(function (c) {
       var chunk = c.slice(0, 900);
       if (!/class="badge/.test(chunk)) missing.push(name + ': صف من غير شارة حالة');
       if (/>\s*—\s*</.test(chunk)) missing.push(name + ': شرطة سايبة في صف الموبايل');
     });
+    /* الشاشة الكبيرة مش بتشوف mobile-cards: أي شاشة فيها صفوف لازم يكون لها عرض ديسكتوب */
+    if (html.indexOf('mobile-card') >= 0 && html.indexOf('table-wrap') < 0 && html.indexOf('desk-only') < 0) {
+      missing.push(name + ': صفوف من غير عرض للديسكتوب');
+    }
   });
   ok('كل صف موبايل فيه شارة الحالة ومفيش شرطة سايبة', missing.length === 0, missing.slice(0, 6).join(' | '));
 })();

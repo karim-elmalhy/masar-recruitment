@@ -190,8 +190,10 @@
         '<input id="attFile" type="file" accept=".csv,.xlsx,.xls,text/csv" data-act="att-file" hidden></div></div>' +
         (s.fileName
           ? (s.done
-              ? '<p class="approval-count">' + esc(s.fileName) + " · آخر ترحيل: " + D.pl(s.done.added, "سطر") + " اتضاف · " +
-                  D.pl(s.done.skipped, "سطر") + " اتخطى · " + D.pl(s.done.failed, "سطر") + " فشل</p>"
+              ? '<p class="approval-count">' + esc(s.fileName) + " · آخر ترحيل: " +
+                  (s.done.added ? "اتضاف " + D.pl(s.done.added, "سطر") : "مفيش سطور اتضافت") + " · " +
+                  (s.done.skipped ? "اتخطى " + D.pl(s.done.skipped, "سطر") : "مفيش سطور اتخطت") + " · " +
+                  (s.done.failed ? "فشل " + D.pl(s.done.failed, "سطر") : "مفيش فشل") + "</p>"
               : '<p class="approval-count">' + esc(s.fileName) + " · " + D.pl(rows.length, "سطر") + " في الملف" +
                   (rows.length ? " · المعاينة: جاهز " + ok.length + " · متوقع تخطيه " + skipped.length + " · متوقع فشل " + failed.length : "") + "</p>")
           : "") +
@@ -291,7 +293,9 @@
       s.doneFailures = done.failures.slice();
       return D.loadHr().then(function () {
         D.render();
-        D.toast("خلص الترحيل: " + done.added + " اتضاف · " + done.skipped + " اتخطى · " + done.failed + " فشل");
+        D.toast("خلص الترحيل: " + (done.added ? "اتضاف " + D.pl(done.added, "سطر") : "مفيش سطور اتضافت") + " · " +
+          (done.skipped ? "اتخطى " + D.pl(done.skipped, "سطر") : "مفيش سطور اتخطت") + " · " +
+          (done.failed ? "فشل " + D.pl(done.failed, "سطر") : "مفيش فشل"));
       });
     }).catch(function (e) {
       s.done = done;
