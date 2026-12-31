@@ -327,7 +327,13 @@
 
   /* «السلف» في القائمة كان بيقع على نظرة عامة لأن مفيش VIEWS.loans.
      بقى يفتح شاشة الرواتب على تاب السلف مباشرةً — نفس الشاشة، نفس الأكشنز. */
-  VIEWS.loans = function () { S.payTab = "loans"; return VIEWS.payroll(); };
+  VIEWS.loans = function () {
+    S.payTab = "loans";
+    var v = VIEWS.payroll();
+    /* الشاشة نفسها هي شاشة الرواتب بتاب «السلف» — العنوان لازم يقول السلف */
+    v.title = "السلف";
+    return v;
+  };
 
   A["pay-run"] = function () {
     var m = month();
