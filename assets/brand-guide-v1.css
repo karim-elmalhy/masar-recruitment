@@ -332,9 +332,11 @@ p a, li a, td a, .small a, .muted a, .lede a, .site-footer a, .hint a {
 
 /* ---------- 16) فرز الجداول وأخطاء الحقول ---------- */
 .th-sort {
-  background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 32px;
+  background: none; border: 0; margin: 0; font: inherit; color: inherit;
+  cursor: pointer; display: flex; width: 100%; align-items: center; gap: 4px; min-height: 36px;
+  padding: 6px 0; text-align: inherit;
 }
+table.data thead th { padding-inline: 12px; padding-block: 0; }
 .th-sort:hover { color: var(--ink); text-decoration: underline; }
 .th-sort.on { color: var(--brand-2); font-weight: 700; }
 .th-sort:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }

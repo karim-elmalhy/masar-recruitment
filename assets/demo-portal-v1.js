@@ -108,6 +108,12 @@
     if (body) return Promise.resolve(JSON.parse(JSON.stringify(body)));
     if (a === "readNotification") return Promise.resolve({ ok: true, readAt: new Date().toISOString() });
     if (a === "decideLeave") {
+      try {
+        var KEY2 = "masar.demo.decided.v1";
+        var done = JSON.parse(localStorage.getItem(KEY2) || "[]");
+        if (done.indexOf(String(payload.id)) < 0) done.push(String(payload.id));
+        localStorage.setItem(KEY2, JSON.stringify(done));
+      } catch (e) {}
       /* في الوضع التجريبي لازم القرار يغيّر الحالة فعلاً، وإلا الزرار بيبان ميت */
       var lv = (TEAM.pendingLeaves || []).filter(function (x) { return String(x.id) === String(payload.id); })[0];
       if (lv) {
@@ -122,6 +128,14 @@
     if (a === "ackReview") return Promise.resolve({ ok: true });
     return Promise.resolve({ ok: true });
   }
+
+  /* الطلبات اللي اتقرر فيها تفضل مقررة بعد إعادة التحميل (وضع تجريبي) */
+  try {
+    var DONE = JSON.parse(localStorage.getItem("masar.demo.decided.v1") || "[]");
+    if (DONE.length) {
+      TEAM.pendingLeaves = (TEAM.pendingLeaves || []).filter(function (l) { return DONE.indexOf(String(l.id)) < 0; });
+    }
+  } catch (e) {}
 
   window.MasarDemo = { on: true, session: SESSION, answer: answer, me: ME, team: TEAM };
 })();

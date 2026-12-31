@@ -253,15 +253,19 @@
     return {
       title: "الموظفين",
       crumb: "",
-      html: hrGuard() + '<div class="card"><div class="toolbar">' +
+      html: hrGuard() + '<div class="card">' +
+          '<div class="result-line" style="margin-bottom:10px"><span>' +
+            (list.length ? list.length + " من " + (S.hr.employees || []).length + " موظف"
+                         : "مفيش نتائج مطابقة — جرّب كلمة تانية أو امسح الفلاتر") +
+          "</span>" +
+          '<span class="spacer"></span>' +
+          '<button class="btn small" data-act="import-employees" type="button">استيراد CSV</button>' +
+          '<button class="btn small primary" data-act="new-employee" type="button">موظف جديد</button></div>' +
+        '<div class="toolbar">' +
           '<div class="field grow"><label for="eq">بحث</label><input class="input" id="eq" type="search" value="' + esc(f.q) + '" placeholder="اسم، كود، موبايل…"></div>' +
           '<div class="field"><label for="ed">الإدارة</label><select class="select" id="ed">' + deptOpts + "</select></div>" +
           '<div class="field"><label for="es">الحالة</label><select class="select" id="es">' + statusOpts + "</select></div>" +
         "</div>" +
-        '<div class="result-line" style="margin-top:12px"><span>' + list.length + " من " + (S.hr.employees || []).length + " موظف</span>" +
-          '<span class="spacer"></span>' +
-          '<button class="btn small" data-act="import-employees" type="button">استيراد CSV</button>' +
-          '<button class="btn small primary" data-act="new-employee" type="button">موظف جديد</button></div>' +
         "</div>" +
         (list.length
           ? '<div class="table-wrap" style="margin-top:14px"><table class="data"><thead><tr>' +
@@ -278,7 +282,14 @@
           : '<div class="empty" style="margin-top:14px"><strong>مفيش موظفين لسه</strong>ابدأ بإضافة أول ملف موظف.</div>'),
       after: function () {
         var q = document.getElementById("eq"), t;
-        q.addEventListener("input", function () {
+        Array.prototype.forEach.call(document.querySelectorAll("table.data thead th"), function (th) {
+        th.addEventListener("click", function (ev) {
+          if (ev.target.closest && ev.target.closest(".th-sort")) return;
+          var b = th.querySelector(".th-sort");
+          if (b) b.click();
+        });
+      });
+      q.addEventListener("input", function () {
           clearTimeout(t);
           t = setTimeout(function () {
             S.empFilters.q = q.value; D.render();
