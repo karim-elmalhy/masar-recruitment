@@ -381,7 +381,17 @@
     var list = (d.leaves || []).slice().sort(function (a, b) { return String(b.fromDate).localeCompare(String(a.fromDate)); });
     var approved = list.filter(function (l) { return l.status === "approved"; })
       .reduce(function (a, l) { return a + Number(l.days || 0); }, 0);
-    return '<div class="me-kpis">' +
+    var annual = (d.balances || []).filter(function (b) { return String(b.typeCode) === "annual"; })[0];
+    var ruleLine = annual
+      ? '<div class="me-card"><h2>رصيد الإجازة السنوية ' + esc(annual.year || "") + "</h2>" +
+        '<div class="me-row"><span class="muted">الاستحقاق</span><b><bdi dir="ltr">' + esc(annual.entitled) + "</bdi> يوم</b></div>" +
+        '<div class="me-row"><span class="muted">المستخدم</span><b><bdi dir="ltr">' + esc(annual.used) + "</bdi> يوم</b></div>" +
+        '<div class="me-row"><span class="muted">المتبقي</span><b><bdi dir="ltr">' + esc(annual.remaining) + "</bdi> يوم</b></div>" +
+        (annual.carried ? '<div class="me-row"><span class="muted">مرحّل من السنة اللي فاتت</span><b><bdi dir="ltr">' + esc(annual.carried) + "</bdi> يوم</b></div>" : "") +
+        (annual.rule ? '<p class="small muted" style="margin-top:6px">محسوب على: ' + esc(annual.rule) + "</p>" : "") +
+        '<p class="small muted" style="margin-top:6px">الموظف ما يقدرش يتنازل عن إجازته، ولازم ياخد 15 يومًا على الأقل في السنة منها 6 متصلة.</p></div>'
+      : "";
+    return ruleLine + '<div class="me-kpis">' +
       '<div class="me-kpi"><div class="n">' + approved + '</div><div class="l">أيام معتمدة</div><div class="h">هذا العام</div></div>' +
       '<div class="me-kpi"><div class="n">' + list.filter(function (l) { return l.status === "pending"; }).length + '</div><div class="l">معلقة</div><div class="h">مستنية موافقة</div></div>' +
       "</div>" +
