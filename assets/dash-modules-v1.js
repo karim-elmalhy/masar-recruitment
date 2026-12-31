@@ -104,6 +104,7 @@
         '<div class="card"><div class="card-head"><h2>مكوّنات الشهر</h2><span class="spacer"></span>' +
           '<input class="input" id="slipMonth" type="month" value="' + esc(m) + '" style="max-width:170px" aria-label="شهر الرواتب">' +
           '<input class="input" id="slipSearch" type="search" placeholder="ابحث باسم الموظف أو الكود" style="max-width:240px" aria-label="بحث في الرواتب">' +
+          '<button class="btn small" type="button" data-act="export-payslips">تصدير Excel</button>' +
         "</div>" +
         '<div class="grid kpis">' +
           '<div class="kpi"><div class="num">' + rows.length + '</div><div class="lbl">سطر محسوب</div></div>' +
@@ -129,6 +130,22 @@
         });
       }
     };
+  };
+
+  A["export-payslips"] = function () {
+    var m = curMonth();
+    var rows = arr("payroll").filter(function (l) { return String(l.month) === m; });
+    if (S.empFocus) rows = rows.filter(function (l) { return String(l.employeeId) === String(S.empFocus); });
+    var headers = ["الموظف", "الشهر", "الأساسي", "البدلات", "إضافي", "مكافأة", "الإجمالي", "غياب",
+      "تأمينات", "ضريبة", "صندوق الشهداء", "سلفة", "خصومات أخرى", "الصافي", "الحالة"];
+    var out = rows.map(function (l) {
+      var e = empById(l.employeeId);
+      return [l.employeeName || (e ? e.name : ""), monthLabel(m), num0(l.basic), num0(l.allowances), num0(l.overtime),
+        num0(l.bonus), num0(l.gross) || (num0(l.basic) + num0(l.allowances)), num0(l.absenceDeduction),
+        num0(l.employeeInsurance || l.insurance), num0(l.tax), num0(l.martyrsFund), num0(l.loanDeduction),
+        num0(l.otherDeductions), num0(l.net), l.status || ""];
+    });
+    D.xlsxDownload("masar-payroll-" + m + ".xlsx", "الرواتب", headers, out);
   };
 
   /* ============================================================
@@ -281,4 +298,35 @@
         "تنبيه قبل انتهاء العهدة أو عند ترك الخدمة",
         "استرداد تلقائي في إجراء نهاية الخدمة"]);
   };
+
+  /* ---------- تصدير Excel حقيقي (xlsx) — SheetJS، عناوين عربية وأرقام صح ---------- */
+  function xlsxDownload(filename, sheetName, headers, rows) {
+    if (!window.XLSX) { D.toast("مكتبة Excel مش محمّلة", true); return false; }
+    var aoa = [headers].concat(rows.map(function (r) {
+      return r.map(function (v) { return (v === undefined || v === null) ? "" : v; });
+    }));
+    var ws = window.XLSX.utils.aoa_to_sheet(aoa);
+    ws["!cols"] = headers.map(function (h, i) {
+      var w = String(h).length + 4;
+      rows.slice(0, 200).forEach(function (r) { w = Math.max(w, String(r[i] === undefined ? "" : r[i]).length + 2); });
+      return { wch: Math.min(40, w) };
+    });
+    var wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+    window.XLSX.writeFile(wb, filename);
+    D.toast("اتصدّر " + filename);
+    return true;
+  }
+
+  /* بناء الملف واختباره من غير تنزيل — بنستخدمها في الاختبارات */
+  function xlsxBuild(sheetName, headers, rows) {
+    var aoa = [headers].concat(rows);
+    var ws = window.XLSX.utils.aoa_to_sheet(aoa);
+    var wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    return window.XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  }
+
+  D.xlsxDownload = xlsxDownload;
+  D.xlsxBuild = xlsxBuild;
 })();

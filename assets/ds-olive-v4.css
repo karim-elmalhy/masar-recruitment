@@ -112,7 +112,7 @@ table.data td { border-bottom: 1px solid var(--line); }
 .input, .select, .textarea { border-radius: var(--r-sm); border-color: var(--line-2); }
 .input:focus, .select:focus, .textarea:focus { border-color: var(--sage); box-shadow: var(--ring); }
 
-/* ---------- 3) الشل: توب بار + بريدكريمب + بحث ---------- */
+/* ---------- 3) الشل: توب بار + breadcrumb + بحث ---------- */
 .topbar {
   display: flex; align-items: center; gap: 12px;
   background: var(--surface);

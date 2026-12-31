@@ -224,6 +224,20 @@
   };
   A["emp-focus-clear"] = function () { S.empFocus = ""; D.render(); };
 
+  /* تصدير كل الموظفين المفلترين (مش الصفحة الحالية) كملف xlsx */
+  A["export-employees"] = function () {
+    var list = empFiltered();
+    var headers = ["الكود", "الاسم", "الرقم القومي", "المسمى", "الإدارة", "الدرجة", "الموبايل", "الإيميل",
+      "تاريخ التعيين", "نوع العقد", "نهاية العقد", "الراتب الأساسي", "البدلات", "رقم التأمينات", "الحالة"];
+    var rows = list.map(function (e) {
+      return [e.code || "", e.name || "", e.nationalId || "", e.jobTitle || "", deptName(e.department) || "",
+        e.grade || "", e.phone || "", e.email || "", e.hireDate || "", e.contractType || "", e.contractEnd || "",
+        num(e.basicSalary) || 0, num(e.allowances) || 0, e.insuranceNo || "", EMP_STATUS[e.status] || e.status || ""];
+    });
+    if (!D.xlsxDownload) { D.toast("التصدير مش متاح", true); return; }
+    D.xlsxDownload("masar-employees-" + today() + ".xlsx", "الموظفين", headers, rows);
+  };
+
   A["emp-page"] = function (id) { S.empPage = Number(id) || 1; D.render(); };
   A["emp-sort"] = function (id) {
     var s = empSort();
@@ -291,6 +305,7 @@
                          : "مفيش نتائج مطابقة — جرّب كلمة تانية أو امسح الفلاتر") +
           "</span>" +
           '<span class="spacer"></span>' +
+          '<button class="btn small" data-act="export-employees" type="button">تصدير Excel</button>' +
           '<button class="btn small" data-act="import-employees" type="button">استيراد CSV</button>' +
           '<button class="btn small primary" data-act="new-employee" type="button">موظف جديد</button></div>' +
         '<div class="toolbar">' +
