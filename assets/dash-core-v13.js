@@ -176,14 +176,18 @@
   }
   ApiError.prototype = Object.create(Error.prototype);
 
-  function unwrap(data) {
+  function unwrap(data, actionName) {
     if (!data || typeof data !== "object") throw new ApiError("bad", "الخادم رجّع رد غير مفهوم. راجع webAppUrl.");
     if (data.ok !== true) {
       var err = data.error;
       var msg = typeof err === "string" ? err : (err && (err.message || err.error)) || "الخادم رفض الطلب.";
-      /* الباك إند القديم بيرد «إجراء غير معروف» — بنقولها له صريحة بدل شاشة مكسورة */
+      /* الباك إند القديم بيرد «إجراء غير معروف» — بنقولها بهدوء: النسخة محتاجة تحديث،
+         وبنسمّي الإجراء عشان يبقى واضح الشاشة دي بتفتح إيه. مش بنرمي خطأ خام. */
       if (msg.indexOf("إجراء غير معروف") >= 0) {
-        msg = "الباك إند مش محدّث — الإجراء ده مش موجود في النسخة اللي على السيرفر. الصق ملف masar-backend.js الجديد في Apps Script واعمل Deploy → New version.";
+        var act = actionName || (data && data.action) || "";
+        msg = "الباك-إند محتاج تحديث: الشاشة دي بتستخدم إجراء مش موجود في النسخة اللي على السيرفر" +
+          (act ? " (" + act + ")" : "") +
+          ". الصق ملف masar-backend.js الجديد في Apps Script واعمل Deploy → New version، وبعدها الشاشة هتشتغل زي ما هي.";
       }
       throw new ApiError((err && err.code) || "server", msg);
     }
@@ -197,7 +201,7 @@
       body: JSON.stringify(payload), redirect: "follow"
     }).then(function (r) {
       return r.text().then(function (t) {
-        try { return unwrap(JSON.parse(t)); }
+        try { return unwrap(JSON.parse(t), payload && payload.action); }
         catch (e) {
           if (e instanceof ApiError) throw e;
           throw new ApiError("bad", "الخادم رجّع رد غير مفهوم. راجع webAppUrl.");
