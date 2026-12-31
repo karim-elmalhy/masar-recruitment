@@ -82,7 +82,7 @@ function load(env) {
     ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
     ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
     ' phonePunchCheck_: phonePunchCheck_, groupSwitchAccrualDays_: groupSwitchAccrualDays_,' +
-    ' moneyAr_: moneyAr_, companyIdentity_: companyIdentity_, letterVars_: letterVars_, annualEntitlement_: annualEntitlement_,' +
+    ' sickPayTier_: sickPayTier_, LEAVE_TYPE_DEFAULTS: LEAVE_TYPE_DEFAULTS, moneyAr_: moneyAr_, companyIdentity_: companyIdentity_, letterVars_: letterVars_, annualEntitlement_: annualEntitlement_,' +
     ' LETTER_TEMPLATE_DEFAULTS: LETTER_TEMPLATE_DEFAULTS };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -475,6 +475,36 @@ function load(env) {
   ok('عمل خطر +7', hazard.days === 37, String(hazard.days));
   var noHire = T.annualEntitlement_({ hireDate: '' }, '2026-12-31');
   ok('من غير تاريخ تعيين بترجع الشريحة التانية بقاعدة واضحة', noHire.days === 21 && noHire.rule.indexOf('مفيش تاريخ') >= 0, noHire.rule);
+})();
+
+/* ---- شرائح أجر المرضية (ق 14/2025) ---- */
+(function testSickTiers() {
+  console.log('\n[أجر المرضية — شرائح]');
+  var env = makeEnv();
+  var T = load(env);
+  var a = T.sickPayTier_(30);
+  ok('30 يوم كلها بأجر كامل', a.fullDays === 30 && a.partialDays === 0 && a.tier === 'full', JSON.stringify(a));
+  var b = T.sickPayTier_(120);
+  ok('120 يوم: 90 كامل + 30 بـ85%', b.fullDays === 90 && b.partialDays === 30 && b.tier === 'partial', JSON.stringify(b));
+  ok('الأجر المعادل لـ120 يوم = 115.5', b.paidEquivalentDays === 115.5, String(b.paidEquivalentDays));
+  var c = T.sickPayTier_(300);
+  ok('300 يوم: 90 كامل + 180 بـ85% + 30 بـ75%', c.fullDays === 90 && c.partialDays === 180 && c.lowDays === 30, JSON.stringify(c));
+  var d = T.sickPayTier_(400);
+  ok('400 يوم فيه جزء بدون أجر', d.unpaidDays === 40 && d.tier === 'unpaid', JSON.stringify(d));
+})();
+
+/* ---- أنواع الإجازات الجديدة ---- */
+(function testLeaveTypeDefaults() {
+  console.log('\n[أنواع الإجازات — القانون الجديد]');
+  var env = makeEnv();
+  var T = load(env);
+  function t(code) { return T.LEAVE_TYPE_DEFAULTS.filter(function (x) { return x.code === code; })[0]; }
+  ok('العارضة بحد يومين في المرة', Number(t('casual').maxDaysPerRequest) === 2);
+  ok('العارضة بتتخصم من السنوي', String(t('casual').deductFrom) === 'annual');
+  ok('الوضع 120 يوم و3 مرات وبعد الولادة 45', Number(t('maternity').daysPerYear) === 120 && Number(t('maternity').maxTimes) === 3 && Number(t('maternity').postDeliveryMinDays) === 45);
+  ok('الأبوة يوم واحد و3 مرات ومن غير خصم', Number(t('paternity').daysPerYear) === 1 && Number(t('paternity').maxTimes) === 3 && !t('paternity').deductFrom);
+  ok('الحج مكتوب إنه سياسة شركة مش حق قانوني', String(t('hajj').note).indexOf('سياسة شركة') >= 0);
+  ok('المرضية 360 يوم في السنة (شرائح)', Number(t('sick').daysPerYear) === 360);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

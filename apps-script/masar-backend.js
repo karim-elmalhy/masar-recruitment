@@ -106,6 +106,7 @@ var SHEETS = {
   /* ===== المرحلة الرابعة: سياسات الإجازات ===== */
   LeaveTypes: ['id','code','name','paid','daysPerYear','accrual','carryoverMax','carryoverExpiryMonths','requiresDoc','minServiceMonths',
     'noticeDays','maxTimes','oncePerService','countMode','gender','minDaysPerRequest','maxDaysPerRequest','maxRequestsPerMonth',
+    'deductFrom','postDeliveryMinDays',
     'allowNegative','active','sortOrder','note','createdAt','updatedAt'],
   /* مجموعات الإجازات: كل موظف بيشوف أنواع مجموعته بس */
   LeaveGroups: ['id','code','name','typeCodes','note','active','createdAt','updatedAt'],
@@ -1957,19 +1958,21 @@ var LEAVE_TYPE_DEFAULTS = [
     note: 'ق. العمل 14/2025: 15 يومًا أول سنة (بتناسب بعد 6 شهور)، 21 من السنة التانية، 30 من 10 سنين أو سن 50، و45 لأصحاب الإعاقة. الشرائح في الإعدادات.' },
   { code: 'casual', name: 'عارضة', paid: 'true', daysPerYear: 7, carryoverMax: 0, requiresDoc: 'false',
     minServiceMonths: 0, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 2,
-    note: '7 أيام عارضة في السنة (م.51)، متجمّعش ولا بترحّل. محتاج مراجعة من محاسب.' },
-  { code: 'sick', name: 'مرضية', paid: 'true', daysPerYear: 90, carryoverMax: 0, requiresDoc: 'true',
+    maxDaysPerRequest: 2, deductFrom: 'annual',
+    note: 'ق. العمل 14/2025: 7 أيام في السنة، بحد أقصى يومين في المرة، وبتتخصم من الرصيد السنوي.' },
+  { code: 'sick', name: 'مرضية', paid: 'true', daysPerYear: 360, carryoverMax: 0, requiresDoc: 'true',
     minServiceMonths: 3, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 3,
-    note: '90 يومًا بأجر كامل ثم 90 يومًا بـ85% (م.56-57). الجزء بـ85% بيتحسب في الرواتب. محتاج مراجعة من محاسب.' },
+    note: 'ق. العمل 14/2025: 3 شهور بأجر كامل، 6 شهور بـ85%، 3 شهور بـ75% لكل دورة 3 سنين خدمة. الشرائح في الإعدادات.' },
   { code: 'maternity', name: 'وضع', paid: 'true', daysPerYear: 120, carryoverMax: 0, requiresDoc: 'true',
     minServiceMonths: 0, noticeDays: 0, maxTimes: 3, oncePerService: 'false', active: 'true', sortOrder: 4,
-    note: '120 يومًا، 3 مرات في الخدمة (م.71). محتاج مراجعة من محاسب.' },
+    gender: 'female', postDeliveryMinDays: 45,
+    note: 'ق. العمل 14/2025: 4 شهور (120 يومًا)، منها 45 يومًا على الأقل بعد الولادة، بشهادة طبية، وبحد أقصى 3 مرات.' },
   { code: 'paternity', name: 'أبوة', paid: 'true', daysPerYear: 1, carryoverMax: 0, requiresDoc: 'false',
-    minServiceMonths: 0, noticeDays: 0, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 5,
-    note: 'يوم واحد. محتاج مراجعة من محاسب.' },
+    minServiceMonths: 0, noticeDays: 0, maxTimes: 3, oncePerService: 'false', active: 'true', sortOrder: 5, deductFrom: '',
+    note: 'ق. العمل 14/2025: يوم واحد بأجر كامل، بحد أقصى 3 مرات، وما بيتخصمش من السنوي.' },
   { code: 'hajj', name: 'حج', paid: 'true', daysPerYear: 30, carryoverMax: 0, requiresDoc: 'true',
     minServiceMonths: 60, noticeDays: 30, maxTimes: 0, oncePerService: 'true', active: 'true', sortOrder: 6,
-    note: 'شهر مرة واحدة في الخدمة (م.74). محتاج مراجعة من محاسب.' },
+    note: 'سياسة شركة — مش حق قانوني في ق. العمل 14/2025. 30 يومًا مرة واحدة في الخدمة بعد 5 سنين.' },
   { code: 'exam', name: 'امتحانات', paid: 'true', daysPerYear: 10, carryoverMax: 0, requiresDoc: 'true',
     minServiceMonths: 12, noticeDays: 7, maxTimes: 0, oncePerService: 'false', active: 'true', sortOrder: 7,
     note: 'أيام امتحان للعاملين الدارسين. محتاج مراجعة من محاسب.' },
@@ -2021,9 +2024,18 @@ var SETTING_DEFAULTS = [
   { key: 'leave.annual.longServiceYears', value: 10, label: 'سنين الخدمة اللي بترفع السنوية', note: 'محتاج مراجعة من محاسب.' },
   { key: 'leave.annual.daysLongService', value: 30, label: 'السنوية بعد المدة الطويلة أو سن 50', note: 'محتاج مراجعة من محاسب.' },
   { key: 'leave.carryover.max', value: 14, label: 'أقصى ترحيل إجازات للسنة الجديدة', note: 'محتاج مراجعة من محاسب.' },
-  { key: 'leave.sick.fullPayDays', value: 90, label: 'أيام المرضية بأجر كامل', note: 'محتاج مراجعة من محاسب — م.56.' },
-  { key: 'leave.sick.partialPayDays', value: 90, label: 'أيام المرضية بأجر جزئي', note: 'محتاج مراجعة من محاسب — م.57.' },
-  { key: 'leave.sick.partialPayPercent', value: 85, label: 'نسبة الأجر في المرضية الجزئية %', note: 'محتاج مراجعة من محاسب.' },
+  /* المرضية — ق. العمل 14/2025: 3 شهور بأجر كامل، 6 بـ85%، 3 بـ75% في دورة 3 سنين خدمة */
+  { key: 'leave.sick.fullPayMonths', value: 3, label: 'شهور المرضية بأجر كامل', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.sick.partialPayMonths', value: 6, label: 'شهور المرضية بـ85%', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.sick.lowPayMonths', value: 3, label: 'شهور المرضية بـ75%', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.sick.lowPayPercent', value: 75, label: 'نسبة الأجر في الشريحة التالتة %', note: '' },
+  { key: 'leave.sick.cycleYears', value: 3, label: 'دورة احتساب شرائح المرضية (سنين خدمة)', note: '' },
+  { key: 'leave.sick.fullPayDays', value: 90, label: 'أيام المرضية بأجر كامل (مرجع قديم)', note: 'بيُستخدم لو الشهور فوق مش مضبوطة.' },
+  { key: 'leave.sick.partialPayDays', value: 90, label: 'أيام المرضية بأجر جزئي (مرجع قديم)', note: '' },
+  { key: 'leave.sick.partialPayPercent', value: 85, label: 'نسبة الأجر في المرضية الجزئية %', note: '' },
+  { key: 'leave.bonus.percent', value: 3, label: 'نسبة العلاوة السنوية من أجر التأمين %', note: 'ق. العمل 14/2025: 3% على الأقل، تستحق بعد سنة من التعيين وكل سنة.' },
+  { key: 'leave.casual.deductFromAnnual', value: 'true', label: 'العارضة بتتخصم من الرصيد السنوي', note: 'ق. العمل 14/2025.' },
+  { key: 'leave.maternity.postDeliveryMinDays', value: 45, label: 'أقل أيام بعد الولادة قبل الرجوع', note: 'ق. العمل 14/2025.' },
   { key: 'leave.maternity.days', value: 120, label: 'أيام إجازة الوضع', note: 'محتاج مراجعة من محاسب — م.71.' },
   { key: 'leave.maternity.maxTimes', value: 3, label: 'أقصى مرات لإجازة الوضع', note: 'محتاج مراجعة من محاسب.' },
   { key: 'leave.paternity.days', value: 1, label: 'أيام إجازة الأبوة', note: 'محتاج مراجعة من محاسب.' },
@@ -2164,6 +2176,28 @@ function leaveTypeAllows_(type, ctx) {
     return { ok: false, error: 'الرصيد مش كافي: المتاح ' + numOr0_(c.available) + ' يوم والمطلوب ' + days };
   }
   return { ok: true, error: '' };
+}
+
+/* أجر المرضية بشرائح قانون 14/2025: 3 شهور كامل، 6 بـ85%، 3 بـ75% — الباقي بدون أجر.
+   بيرجّع تقسيم الأيام ونسبة الأجر المرجّحة عشان الرواتب تستخدمها. */
+function sickPayTier_(daysTaken) {
+  var full = settingNum_('leave.sick.fullPayMonths', 3) * 30;
+  var part = settingNum_('leave.sick.partialPayMonths', 6) * 30;
+  var low = settingNum_('leave.sick.lowPayMonths', 3) * 30;
+  var partPct = settingNum_('leave.sick.partialPayPercent', 85);
+  var lowPct = settingNum_('leave.sick.lowPayPercent', 75);
+  var d = Math.max(0, numOr0_(daysTaken));
+  var inFull = Math.min(d, full);
+  var inPart = Math.min(Math.max(d - full, 0), part);
+  var inLow = Math.min(Math.max(d - full - part, 0), low);
+  var unpaid = Math.max(d - full - part - low, 0);
+  var paidEq = inFull + (inPart * partPct / 100) + (inLow * lowPct / 100);
+  var tier = d <= full ? 'full' : d <= full + part ? 'partial' : d <= full + part + low ? 'low' : 'unpaid';
+  return {
+    days: d, fullDays: inFull, partialDays: inPart, lowDays: inLow, unpaidDays: unpaid,
+    fullPayPercent: 100, partialPayPercent: partPct, lowPayPercent: lowPct,
+    paidEquivalentDays: Math.round(paidEq * 100) / 100, tier: tier
+  };
 }
 
 /* النوع بيتحسب بأيام العمل أو بالأيام التقويمية */
