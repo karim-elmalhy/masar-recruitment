@@ -1809,7 +1809,27 @@
       S.hrCaps = res.capabilities || {};
       S.hrSchema = res.schemaVersion || 0;
       S.hrError = null;
-      return res;
+      /* hrData بيرجّع صفوف LeaveBalances الخام (التسويات بس). الرصيد الحقيقي
+         (المستحق − المستخدم) بيتحسب في الباك إند في leavePolicy، فبنحلّ محل
+         الصفوف الخام بالرصيد المحسوب مرة واحدة هنا — كل الشاشات بتقرا
+         leaveBalances من مكان واحد، فمفيش شاشة بتقول «مفيش أرصدة» وهي فيها رصيد. */
+      return api({ action: "leavePolicy", pin: S.pin }).then(function (lp) {
+        var bals = (lp && lp.balances) || [];
+        if (bals.length) {
+          hr.leaveBalances = bals.map(function (b) {
+            return {
+              id: String(b.employeeId) + "-" + String(b.typeCode) + "-" + String(b.year),
+              employeeId: b.employeeId, employeeName: b.employeeName, year: b.year,
+              type: b.typeName || b.typeCode, leaveType: b.typeName || b.typeCode, typeCode: b.typeCode,
+              entitled: b.entitled, used: b.used, pending: b.pending, remaining: b.remaining,
+              available: b.available, carried: b.carried, adjusted: b.adjusted, source: b.source,
+              /* الحركات فيها خصم الإجازة بس من غير استحقاق مرحّل = الرصيد ده مش رقم حقيقي */
+              unseeded: b.source === "movements" && !(Number(b.entitled) || 0) && !(Number(b.carried) || 0)
+            };
+          });
+        }
+        return res;
+      }).catch(function () { return res; });
     }).catch(function (err) {
       S.hrError = err && err.message ? err.message : "تعذّر تحميل بيانات الموظفين";
       return null;
