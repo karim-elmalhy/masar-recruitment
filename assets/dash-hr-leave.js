@@ -256,6 +256,7 @@
             years.map(function (y) { return '<option value="' + y + '"' + (y === balYear() ? " selected" : "") + ">" + y + "</option>"; }).join("") +
           "</select>" +
           '<button class="btn small" data-act="gen-balances">توليد أرصدة السنة</button>' +
+          '<button class="btn small" data-act="seed-leave-movements">ترحيل الأرصدة إلى حركات</button>' +
           '<button class="btn small" data-act="new-leave">طلب إجازة</button></div>' +
         '<p class="small muted">الرقم في كل خانة = المتاح (المستحق + المرحّل + التسويات − المستخدم − المعلّق). اضغط الخانة تشوف التفصيل وتسوّي الرصيد.</p>' +
         (emps.length && types.length ? '<div class="table-wrap"><table class="data"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" : "") +
@@ -282,28 +283,105 @@
     };
   };
 
+  /* ===== كشف الرصيد: كل حركة والرصيد بعدها ===== */
+  function statementHtml(st) {
+    var sum = st.summary || {};
+    var chip = function (label, v) {
+      return '<span class="chip"><i>' + esc(label) + "</i><b>" + esc(num(v)) + "</b></span>";
+    };
+    var lines = (st.lines || []).map(function (l) {
+      return "<tr><td>" + esc(D.fmtDate(l.date)) + "</td>" +
+        "<td>" + esc(l.kindLabel) + "</td>" +
+        '<td class="money">' + (l.days > 0 ? "+" : "") + esc(num(l.days)) + "</td>" +
+        '<td class="money"><b>' + esc(num(l.balance)) + "</b></td>" +
+        '<td class="small muted">' + esc(l.note || "—") + "</td>" +
+        '<td class="nowrap">' + (l.kind === "leave" ? '<span class="small muted">من الطلب</span>' :
+          '<button class="btn small danger" data-act="del-leave-movement" data-id="' + esc(l.id) + '">حذف</button>') + "</td></tr>";
+    }).join("");
+    return '<div class="sal-summary" style="border-top:0;padding-top:0;margin-top:0">' +
+        chip("افتتاحي", sum.opening) + chip("استحقاق", sum.accrual) + chip("مرحّل", sum.carryover) +
+        chip("تسويات", sum.settlement) + chip("مستخدم", -(sum.leave || 0)) +
+        '<span class="chip" style="background:#eaf5ee"><i>المتاح</i><b>' + esc(num(st.available)) + "</b></span>" +
+      "</div>" +
+      ((st.lines || []).length
+        ? '<div class="table-wrap" style="margin-top:10px"><table class="data"><thead><tr><th>التاريخ</th><th>الحركة</th><th class="money">أيام</th><th class="money">الرصيد بعدها</th><th>ملاحظة</th><th></th></tr></thead><tbody>' +
+          lines + "</tbody></table></div>"
+        : '<div class="empty"><strong>مفيش حركات للسنة دي</strong>أضف رصيد افتتاحي أو تسوية، أو رحّل الأرصدة القديمة من زر «ترحيل الأرصدة إلى حركات».</div>');
+  }
+
+  function loadStatement(empId, typeCode) {
+    var box = document.getElementById("balStatement");
+    if (!box) return;
+    box.innerHTML = '<p class="small muted">جاري التحميل…</p>';
+    D.api({ action: "balanceStatement", pin: S.pin, employeeId: empId, year: balYear(), typeCode: typeCode })
+      .then(function (st) { box.innerHTML = statementHtml(st); })
+      .catch(function (e) { box.innerHTML = '<p class="small" style="color:#b42318">' + esc(e.message || "تعذّر تحميل الكشف") + "</p>"; });
+  }
+
   A["open-balance"] = function (id, el) {
-    var code = el && el.getAttribute("data-type");
+    var code = (el && el.getAttribute("data-type")) || (activeTypes()[0] || {}).code;
     var e = empById(id);
-    var b = localBalance(id, code || (activeTypes()[0] || {}).code, balYear());
     var typeOpts = activeTypes().map(function (t) {
       return '<option value="' + esc(t.code) + '"' + (t.code === code ? " selected" : "") + ">" + esc(t.name) + "</option>";
     }).join("");
-    var row = arr("leaveBalances").filter(function (x) {
-      return String(x.employeeId) === String(id) && String(x.year) === balYear() && String(x.typeCode) === String(code);
-    })[0] || {};
-    D.modal("<h2>رصيد " + esc(e ? e.name : "") + "</h2>" +
-      '<div class="field"><label for="balType">النوع</label><select class="select" id="balType">' + typeOpts + "</select></div>" +
-      '<div class="grid two" style="margin-top:10px">' +
-        '<div class="field"><label for="balCarry">مرحّل من السنة اللي فاتت</label><input class="input" id="balCarry" type="number" step="0.5" value="' + esc(row.carried || 0) + '"></div>' +
-        '<div class="field"><label for="balAdjust">تسوية (± أيام)</label><input class="input" id="balAdjust" type="number" step="0.5" value="' + esc(row.adjusted || 0) + '"></div>' +
+    D.modal("<h2>كشف رصيد " + esc(e ? e.name : "") + " — " + esc(balYear()) + "</h2>" +
+      '<div class="grid two">' +
+        '<div class="field"><label for="balType">النوع</label><select class="select" id="balType">' + typeOpts + "</select></div>" +
+        '<div class="field"><label for="mvKind">حركة جديدة</label><select class="select" id="mvKind">' +
+          ["settlement", "opening", "accrual", "carryover"].map(function (k) {
+            return '<option value="' + k + '">' + esc({ settlement: "تسوية (± أيام)", opening: "رصيد افتتاحي", accrual: "استحقاق", carryover: "مرحّل من سنة سابقة" }[k]) + "</option>";
+          }).join("") + "</select></div>" +
       "</div>" +
-      (b ? '<div class="hint-box" style="margin-top:10px">المستحق من النوع: <b>' + b.entitled + "</b> · مستخدم: <b>" + b.used +
-        "</b> · معلق: <b>" + b.pending + "</b> · المتاح دلوقتي: <b>" + b.available + "</b></div>" : "") +
-      '<div class="field" style="margin-top:10px"><label for="balNote">ملاحظة</label><input class="input" id="balNote" value="' + esc(row.note || "") + '"></div>' +
-      '<div class="modal-foot"><button class="btn primary" data-act="save-balance" data-id="' + esc(id) + '">حفظ</button>' +
-      '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+      '<div class="grid two" style="margin-top:8px">' +
+        '<div class="field"><label for="mvDays">الأيام (سالب للنقص)</label><input class="input ltr" id="mvDays" type="number" step="0.5" placeholder="3"></div>' +
+        '<div class="field"><label for="mvDate">تاريخ السريان</label><input class="input ltr" id="mvDate" type="date" value="' + esc(today()) + '"></div>' +
+      "</div>" +
+      '<div class="field" style="margin-top:8px"><label for="mvNote">السبب / ملاحظة</label><input class="input" id="mvNote" placeholder="تسوية يدوية معتمدة من HR"></div>' +
+      '<div style="margin-top:10px"><button class="btn small primary" data-act="add-leave-movement" data-id="' + esc(id) + '">إضافة الحركة</button></div>' +
+      '<div id="balStatement" style="margin-top:14px"></div>' +
+      '<div class="modal-foot"><button class="btn" data-act="close-modal">إغلاق</button></div>');
+    var sel = document.getElementById("balType");
+    if (sel) sel.addEventListener("change", function () { loadStatement(id, sel.value); });
+    loadStatement(id, code);
   };
+
+  A["add-leave-movement"] = function (empId) {
+    function v(k) { var x = document.getElementById(k); return x ? String(x.value || "").trim() : ""; }
+    var typeCode = (document.getElementById("balType") || {}).value || "";
+    var days = v("mvDays");
+    if (!days || Number(days) === 0) { D.toast("اكتب عدد أيام غير صفر", true); return; }
+    D.api({ action: "saveLeaveMovement", pin: S.pin, movement: {
+      employeeId: empId, year: balYear(), typeCode: typeCode, kind: v("mvKind"),
+      days: days, effectiveDate: v("mvDate"), note: v("mvNote")
+    } }).then(function () {
+      D.toast("اتسجلت الحركة");
+      document.getElementById("mvDays").value = "";
+      document.getElementById("mvNote").value = "";
+      loadStatement(empId, typeCode);
+      refresh();
+    }).catch(function (err) { D.toast(err.message || "تعذّر الحفظ", true); });
+  };
+
+  A["del-leave-movement"] = function (id) {
+    if (!window.confirm("تحذف الحركة؟ الرصيد هيتغير.")) return;
+    var typeCode = (document.getElementById("balType") || {}).value || "";
+    var empId = (document.querySelector('[data-act="add-leave-movement"]') || {}).getAttribute
+      ? document.querySelector('[data-act="add-leave-movement"]').getAttribute("data-id") : "";
+    D.api({ action: "deleteLeaveMovement", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذفت الحركة");
+      loadStatement(empId, typeCode);
+      refresh();
+    }).catch(function (err) { D.toast(err.message || "تعذّر الحذف", true); });
+  };
+
+  A["seed-leave-movements"] = function () {
+    if (!window.confirm("يحوّل الأرصدة والطلبات المعتمدة لحركات؟ بيشتغل مرة واحدة لكل موظف/نوع.")) return;
+    D.api({ action: "seedLeaveMovements", pin: S.pin, year: balYear() }).then(function (r) {
+      D.toast("اتعمل " + (r.created || 0) + " حركة");
+      refresh();
+    }).catch(function (e) { D.toast(e.message || "تعذّر الترحيل", true); });
+  };
+
   A["save-balance"] = function (id) {
     function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
     D.api({

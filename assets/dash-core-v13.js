@@ -479,6 +479,12 @@
         { id: "lg_office", code: "office", name: "موظفين المكاتب", typeCodes: "annual,sick,unpaid,maternity", active: "true" },
         { id: "lg_field", code: "field", name: "العاملين الميدانيين", typeCodes: "annual,sick,unpaid", active: "true" }
       ],
+      leaveMovements: [
+        { id: "lm_1", employeeId: "emp_demo_1", year: String(new Date().getFullYear()), typeCode: "annual", kind: "opening", days: 7, effectiveDate: String(new Date().getFullYear()) + "-01-01", note: "رصيد افتتاحي من 2025" },
+        { id: "lm_2", employeeId: "emp_demo_1", year: String(new Date().getFullYear()), typeCode: "annual", kind: "accrual", days: 21, effectiveDate: String(new Date().getFullYear()) + "-01-01", note: "استحقاق السنة" },
+        { id: "lm_3", employeeId: "emp_demo_1", year: String(new Date().getFullYear()), typeCode: "annual", kind: "settlement", days: -2, effectiveDate: String(new Date().getFullYear()) + "-03-14", note: "تسوية إدارية معتمدة" },
+        { id: "lm_4", employeeId: "emp_demo_1", year: String(new Date().getFullYear()), typeCode: "annual", kind: "leave", days: -5, effectiveDate: String(new Date().getFullYear()) + "-06-02", note: "إجازة معتمدة", refId: "lv_demo_1" }
+      ],
       leaveBalances: (employees || []).map(function (e, i) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, entitled: 21, used: [3, 5, 2, 7, 4, 6, 1, 3][i % 8], carry: 0 }; }),
       holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
       reviewCycles: [],
@@ -905,6 +911,8 @@
           return item;
         }
 
+        function bsYearOf(d) { return String(d || new Date().toISOString()).slice(0, 4); }
+
         /* أي تعديل على بنود موظف بيعيد حساب سطور مرتبه في الديمو، عشان الجدول ما يفضلش على أرقام قديمة */
         function recalcPayrollFromItems(hw, empId) {
           (hw.payroll || []).forEach(function (line) {
@@ -982,6 +990,55 @@
             if (!need(p.id, "مفيش نوع محدد.")) return;
             hw.leaveTypes = (hw.leaveTypes || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true }); return;
+          case "balanceStatement": {
+            var bsYear = String(p.year || new Date().getFullYear());
+            var rows = (hw.leaveMovements || []).filter(function (m) {
+              return String(m.employeeId) === String(p.employeeId) && String(m.year) === bsYear && String(m.typeCode) === String(p.typeCode);
+            }).sort(function (a, b) { return String(a.effectiveDate).localeCompare(String(b.effectiveDate)); });
+            var run = 0;
+            var labels = { opening: "رصيد افتتاحي", accrual: "استحقاق", carryover: "مرحّل من السنة السابقة", settlement: "تسوية", leave: "إجازة مخصومة" };
+            var lines = rows.map(function (m) {
+              run += Number(m.days) || 0;
+              return { id: m.id, date: m.effectiveDate, kind: m.kind, kindLabel: labels[m.kind] || m.kind, days: Number(m.days) || 0, note: m.note || "", balance: run };
+            });
+            var sum = { opening: 0, accrual: 0, carryover: 0, settlement: 0, leave: 0, total: 0 };
+            rows.forEach(function (m) { sum[m.kind] = (sum[m.kind] || 0) + (Number(m.days) || 0); sum.total += Number(m.days) || 0; });
+            var empRow = (hw.employees || []).filter(function (e) { return String(e.id) === String(p.employeeId); })[0] || {};
+            resolve({ ok: true, employeeId: p.employeeId, employeeName: empRow.name || "", year: bsYear, typeCode: p.typeCode,
+              typeName: p.typeCode, lines: lines, summary: sum, available: Math.round(sum.total * 100) / 100 });
+            return;
+          }
+          case "saveLeaveMovement": {
+            var mv = p.movement || {};
+            if (!need(mv.employeeId, "اختار الموظف.")) return;
+            if (!need(Number(mv.days), "الأيام مطلوبة.")) return;
+            var mvRow = Object.assign({}, mv, { days: Number(mv.days), year: String(mv.year || bsYearOf(mv.effectiveDate)) });
+            upsert(hw.leaveMovements = hw.leaveMovements || [], mvRow, "lm_");
+            demoHrSave(hw); resolve({ ok: true, movement: mvRow }); return;
+          }
+          case "deleteLeaveMovement": {
+            var dm = (hw.leaveMovements || []).filter(function (x) { return String(x.id) === String(p.id); })[0];
+            if (dm && String(dm.kind) === "leave") { resolve({ ok: false, error: "حركة الإجازة بتتعدل من الطلب نفسه." }); return; }
+            for (var mi = (hw.leaveMovements || []).length - 1; mi >= 0; mi--) {
+              if (String(hw.leaveMovements[mi].id) === String(p.id)) hw.leaveMovements.splice(mi, 1);
+            }
+            demoHrSave(hw); resolve({ ok: true }); return;
+          }
+          case "seedLeaveMovements": {
+            var made = 0;
+            (hw.leaveBalances || []).forEach(function (b) {
+              var exists = (hw.leaveMovements || []).some(function (m) {
+                return String(m.employeeId) === String(b.employeeId) && String(m.typeCode) === String(b.typeCode) && String(m.year) === bsYearOf(null);
+              });
+              if (exists) return;
+              upsert(hw.leaveMovements = hw.leaveMovements || [], {
+                employeeId: b.employeeId, year: bsYearOf(null), typeCode: b.typeCode, kind: "opening",
+                days: Number(b.entitled) || 0, effectiveDate: bsYearOf(null) + "-01-01", note: "رصيد افتتاحي مرحّل"
+              }, "lm_");
+              made++;
+            });
+            demoHrSave(hw); resolve({ ok: true, created: made }); return;
+          }
           case "leaveGroups":
             resolve({ ok: true, groups: hw.leaveGroups || [], types: hw.leaveTypes || [] }); return;
           case "saveLeaveGroup": {

@@ -79,7 +79,7 @@ function load(env) {
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
     ' classifyAttendanceRows_: classifyAttendanceRows_, teamIds_: teamIds_,' +
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
-    ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_ };';
+    ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -284,6 +284,33 @@ function load(env) {
   ok('countMode=working', T.leaveDaysFor_({ countMode: 'working' }, calc) === 5);
   ok('countMode=calendar', T.leaveDaysFor_({ countMode: 'calendar' }, calc) === 7);
   ok('من غير حساب بيرجع صفر', T.leaveDaysFor_({ countMode: 'calendar' }, {}) === 0);
+})();
+
+/* ---- حركات الرصيد ---- */
+(function testLeaveMovements() {
+  console.log('\n[حركات الرصيد]');
+  var env = makeEnv();
+  var T = load(env);
+  var rows = [
+    { kind: 'opening', days: 10 },
+    { kind: 'accrual', days: 21 },
+    { kind: 'carryover', days: 3 },
+    { kind: 'settlement', days: -2 },
+    { kind: 'leave', days: -5 }
+  ];
+  var s = T.leaveMovementsSummary_(rows);
+  ok('الافتتاحي لوحده', s.opening === 10);
+  ok('الاستحقاق لوحده', s.accrual === 21);
+  ok('المرحّل لوحده', s.carryover === 3);
+  ok('التسويات (سالب)', s.settlement === -2);
+  ok('الإجازات المخصومة سالبة', s.leave === -5);
+  ok('المستخدم = قيمة الإجازات', s.used === 5);
+  ok('الرصيد = مجموع الحركات', s.total === 27, 'total=' + s.total);
+  ok('عدد الحركات', s.count === 5);
+  ok('قائمة فاضية = صفر', T.leaveMovementsSummary_([]).total === 0);
+  ok('حركة من غير نوع بتتحسب تسوية', T.leaveMovementsSummary_([{ days: 4 }]).settlement === 4);
+  ok('حركة من غير أيام = صفر', T.leaveMovementsSummary_([{ kind: 'accrual' }]).total === 0);
+  ok('رصيد سالب مسموح لو الحركات كده', T.leaveMovementsSummary_([{ kind: 'leave', days: -3 }]).total === -3);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

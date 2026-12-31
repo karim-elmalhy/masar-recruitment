@@ -109,6 +109,8 @@ var SHEETS = {
     'allowNegative','active','sortOrder','note','createdAt','updatedAt'],
   /* مجموعات الإجازات: كل موظف بيشوف أنواع مجموعته بس */
   LeaveGroups: ['id','code','name','typeCodes','note','active','createdAt','updatedAt'],
+  /* حركات الرصيد: كل زيادة أو نقص بيتسجل هنا، والرصيد = مجموع الحركات */
+  LeaveMovements: ['id','employeeId','employeeName','year','typeCode','kind','days','effectiveDate','note','refId','createdBy','createdAt'],
   LeaveBalances: ['id','employeeId','year','typeCode','entitled','carried','adjusted','note','createdAt','updatedAt'],
   Holidays: ['id','name','date','type','recurring','note','createdAt'],
   ApprovalSteps: ['id','scope','key','minDays','maxDays','steps','slaHours','active','note','createdAt'],
@@ -204,7 +206,11 @@ function doPost(e) {
       case 'submitSelfReview':return json_(submitSelfReview_(body.token || '', body.scores || {}, body.note || ''));
       case 'saveObjective':   requireAction_(body, 'saveObjective'); return json_({ ok: true, objective: saveObjective_(body.objective || {}) });
       case 'deleteObjective': requireAction_(body, 'deleteObjective'); if (!deleteRow_('Objectives', body.id)) throw new Error('الهدف غير موجود'); return json_({ ok: true });
-      case 'deleteLeave':     requireAction_(body, 'deleteLeave'); if (!deleteRow_('Leaves', body.id)) throw new Error('طلب الإجازة غير موجود'); cacheClear_(); return json_({ ok: true });
+      case 'deleteLeave':     requireAction_(body, 'deleteLeave');
+        if (!deleteRow_('Leaves', body.id)) throw new Error('طلب الإجازة غير موجود');
+        readAll_('LeaveMovements').filter(function (m) { return String(m.refId) === String(body.id); })
+          .forEach(function (m) { deleteRow_('LeaveMovements', m.id); });
+        cacheClear_(); return json_({ ok: true });
       case 'savePayroll':     requireAction_(body, 'savePayroll'); return json_({ ok: true, line: savePayroll_(body.line || {}) });
       case 'deletePayroll':   requireAction_(body, 'deletePayroll'); if (!deleteRow_('Payroll', body.id)) throw new Error('سطر الراتب غير موجود'); return json_({ ok: true });
       case 'approvePayroll':  requireAction_(body, 'approvePayroll'); return json_({ ok: true, month: approvePayroll_(body.month || '', body.status || 'approved') });
@@ -266,6 +272,11 @@ function doPost(e) {
       case 'saveLeaveType':   requireAction_(body, 'saveLeaveType'); return json_({ ok: true, type: saveLeaveType_(body.type || {}) });
       case 'deleteLeaveType': requireAction_(body, 'deleteLeaveType'); if (!deleteRow_('LeaveTypes', body.id)) throw new Error('النوع غير موجود'); cacheClear_(); return json_({ ok: true });
       case 'leaveGroups':     return json_(leaveGroupsData_());
+      case 'leaveMovements':  return json_({ ok: true, movements: readAll_('LeaveMovements'), kinds: LEAVE_MOVE_KINDS });
+      case 'saveLeaveMovement': return json_({ ok: true, movement: saveLeaveMovement_(requireAction_(body, 'saveLeaveMovement'), body.movement || {}) });
+      case 'deleteLeaveMovement': requireAction_(body, 'deleteLeaveMovement'); return json_(deleteLeaveMovement_(body.id || ''));
+      case 'balanceStatement': requireAction_(body, 'balanceStatement'); return json_(balanceStatement_(body.employeeId || '', body.year || '', body.typeCode || 'annual'));
+      case 'seedLeaveMovements': requireAction_(body, 'seedLeaveMovements'); return json_(seedLeaveMovements_(body.year || ''));
       case 'saveLeaveGroup':  return json_({ ok: true, group: saveLeaveGroup_(requireAction_(body, 'saveLeaveGroup'), body.group || {}) });
       case 'deleteLeaveGroup': requireAction_(body, 'deleteLeaveGroup'); return json_(deleteLeaveGroup_(body.id || ''));
       case 'saveHoliday':     requireAction_(body, 'saveHoliday'); return json_({ ok: true, holiday: saveHoliday_(body.holiday || {}) });
@@ -1053,6 +1064,11 @@ var ACTION_DOMAIN = {
   leavePolicy: 'leaves',
   saveLeaveType: 'leaves',
   leaveGroups: 'leaves',
+  leaveMovements: 'leaves',
+  saveLeaveMovement: 'leaves',
+  deleteLeaveMovement: 'leaves',
+  balanceStatement: 'leaves',
+  seedLeaveMovements: 'leaves',
   saveLeaveGroup: 'leaves',
   deleteLeaveGroup: 'leaves',
   deleteLeaveType: 'leaves',
@@ -1637,6 +1653,7 @@ function saveLeave_(leave, decision, level) {
       rec.steps = chain.join('|');
       rec.history.push({ level: step, status: decision, by: actor, at: now, step: idx + 1 });
       updateRow_('Leaves', rec);
+      if (rec.status === 'approved') ensureLeaveMovement_(rec);
       cacheClear_();
       return rec;
     }
@@ -2144,12 +2161,186 @@ function workingDays_(fromISO, toISO) {
 
 /* ---------- رصيد الموظف في نوع إجازة لسنة معينة ---------- */
 
+/* ===== حركات الرصيد: الرصيد = مجموع الحركات ===== */
+var LEAVE_MOVE_KINDS = {
+  opening: 'رصيد افتتاحي',
+  accrual: 'استحقاق',
+  carryover: 'مرحّل من السنة السابقة',
+  settlement: 'تسوية',
+  leave: 'إجازة مخصومة'
+};
+
+/* دالة نقية: بتجمع الحركات وترجع الرصيد — بتتختبر من غير شيتات */
+function leaveMovementsSummary_(rows) {
+  var s = { opening: 0, accrual: 0, carryover: 0, settlement: 0, leave: 0, total: 0, count: 0 };
+  (rows || []).forEach(function (r) {
+    var d = numOr0_(r && r.days);
+    var k = String((r && r.kind) || 'settlement');
+    if (s[k] === undefined) s[k] = 0;
+    s[k] += d;
+    s.total += d;
+    s.count += 1;
+  });
+  s.used = Math.abs(s.leave);
+  return s;
+}
+
+function leaveMovementsFor_(empId, year, typeCode) {
+  var y = String(year || '');
+  return readAll_('LeaveMovements').filter(function (m) {
+    if (String(m.employeeId) !== String(empId)) return false;
+    if (y && String(m.year) !== y) return false;
+    if (typeCode && String(m.typeCode) !== String(typeCode)) return false;
+    return true;
+  });
+}
+
+function saveLeaveMovement_(m) {
+  var rec = merge_({}, m);
+  if (!rec.employeeId) throw new Error('الموظف مطلوب');
+  var type = leaveTypeOf_(rec.typeCode || 'annual');
+  if (!type) throw new Error('نوع الإجازة غير معروف');
+  rec.typeCode = String(type.code);
+  var kind = String(rec.kind || 'settlement');
+  if (!LEAVE_MOVE_KINDS[kind]) throw new Error('نوع الحركة غير معروف');
+  var days = numOr0_(rec.days);
+  if (!days) throw new Error('الأيام مطلوبة (موجب زيادة، سالب نقص)');
+  if (kind !== 'leave' && days < 0 && !rec.note) throw new Error('النقص لازم يكون معاه سبب في الملاحظة');
+  rec.kind = kind;
+  rec.days = days;
+  rec.effectiveDate = String(rec.effectiveDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
+  rec.year = String(rec.year || rec.effectiveDate.slice(0, 4));
+  var emp = findEmp_(rec.employeeId);
+  rec.employeeName = emp ? emp.name : (rec.employeeName || '');
+  if (rec.id) {
+    var cur = findRow_('LeaveMovements', rec.id);
+    if (!cur) throw new Error('الحركة مش موجودة');
+    rec = merge_(cur, rec);
+    updateRow_('LeaveMovements', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = new Date().toISOString();
+    appendRow_('LeaveMovements', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteLeaveMovement_(id) {
+  var row = findRow_('LeaveMovements', id);
+  if (!row) throw new Error('الحركة مش موجودة');
+  if (String(row.kind) === 'leave' && row.refId) throw new Error('حركة الإجازة بتتعدل من طلب الإجازة نفسه');
+  if (!deleteRow_('LeaveMovements', id)) throw new Error('الحركة مش موجودة');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+/* كل إجازة معتمدة بتسجل حركة خصم مرة واحدة بس */
+function ensureLeaveMovement_(leave) {
+  if (!leave || leave.status !== 'approved') return null;
+  var existing = readAll_('LeaveMovements').filter(function (m) { return String(m.refId) === String(leave.id); })[0];
+  if (existing) return existing;
+  var emp = findEmp_(leave.employeeId);
+  var rec = {
+    id: uid_(), employeeId: leave.employeeId, employeeName: emp ? emp.name : (leave.employeeName || ''),
+    year: String(leave.fromDate || '').slice(0, 4), typeCode: leave.type, kind: 'leave',
+    days: -Math.abs(numOr0_(leave.workDays || leave.days)),
+    effectiveDate: String(leave.fromDate || '').slice(0, 10),
+    note: 'إجازة ' + (leave.fromDate || '') + ' → ' + (leave.toDate || ''),
+    refId: leave.id, createdAt: new Date().toISOString()
+  };
+  appendRow_('LeaveMovements', rec);
+  cacheClear_();
+  return rec;
+}
+
+/* ترحيل: أرصدة LeaveBalances والطلبات المعتمدة بتتحول حركات، عشان الكشف يطابق الرصيد */
+function seedLeaveMovements_(year) {
+  var y = String(year || new Date().getFullYear());
+  var made = 0;
+  var has = {};
+  readAll_('LeaveMovements').forEach(function (m) {
+    has[String(m.employeeId) + '|' + String(m.year) + '|' + String(m.typeCode)] = true;
+  });
+  readAll_('LeaveBalances').forEach(function (b) {
+    if (String(b.year) !== y) return;
+    var key = String(b.employeeId) + '|' + y + '|' + String(b.typeCode);
+    if (has[key]) return;
+    var emp = findEmp_(b.employeeId);
+    var total = numOr0_(b.entitled) + numOr0_(b.carried) + numOr0_(b.adjusted);
+    appendRow_('LeaveMovements', {
+      id: uid_(), employeeId: b.employeeId, employeeName: emp ? emp.name : '',
+      year: y, typeCode: b.typeCode, kind: 'opening', days: total,
+      effectiveDate: y + '-01-01', note: 'رصيد افتتاحي مرحّل من الأرصدة القديمة',
+      refId: '', createdAt: new Date().toISOString()
+    });
+    made += 1;
+    has[key] = true;
+  });
+  readAll_('Leaves').filter(function (l) {
+    return l.status === 'approved' && String(l.fromDate).slice(0, 4) === y;
+  }).forEach(function (l) {
+    if (ensureLeaveMovement_(l)) made += 1;
+  });
+  cacheClear_();
+  return { ok: true, created: made, year: y };
+}
+
+/* كشف الرصيد: الحركات بالترتيب مع الرصيد الجاري */
+function balanceStatement_(empId, year, typeCode) {
+  var emp = findEmp_(empId);
+  if (!emp) throw new Error('الموظف مش موجود');
+  var type = leaveTypeOf_(typeCode || 'annual');
+  if (!type) throw new Error('نوع الإجازة غير معروف');
+  var y = String(year || new Date().getFullYear());
+  var rows = leaveMovementsFor_(empId, y, type.code).slice().sort(function (a, b) {
+    return String(a.effectiveDate).localeCompare(String(b.effectiveDate)) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+  });
+  var running = 0;
+  var lines = rows.map(function (m) {
+    running += numOr0_(m.days);
+    return {
+      id: m.id, date: m.effectiveDate, kind: m.kind, kindLabel: LEAVE_MOVE_KINDS[m.kind] || m.kind,
+      days: numOr0_(m.days), note: m.note || '', refId: m.refId || '', balance: Math.round(running * 100) / 100
+    };
+  });
+  var sum = leaveMovementsSummary_(rows);
+  return {
+    ok: true, employeeId: empId, employeeName: emp.name, year: y,
+    typeCode: type.code, typeName: type.name, lines: lines, summary: sum,
+    available: Math.round(sum.total * 100) / 100,
+    balance: balanceFor_(empId, y, type.code)
+  };
+}
+
 function balanceFor_(empId, year, typeCode) {
   var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(empId); })[0];
   if (!emp) return null;
   var type = leaveTypeOf_(typeCode);
   if (!type) return null;
   var y = String(year || new Date().getFullYear());
+  /* لو فيه حركات مسجلة، الرصيد = مجموع الحركات — نفس الرقم اللي كشف الرصيد بيوريه */
+  var mv = leaveMovementsFor_(empId, y, typeCode);
+  if (mv.length) {
+    var ms = leaveMovementsSummary_(mv);
+    var pend = 0, appr = 0;
+    readAll_('Leaves').forEach(function (l) {
+      if (String(l.employeeId) !== String(empId)) return;
+      if (String(l.type) !== String(typeCode)) return;
+      if (String(l.fromDate).slice(0, 4) !== y) return;
+      if (l.status === 'pending') pend += numOr0_(l.workDays || l.days);
+      if (l.status === 'approved') appr += 1;
+    });
+    return {
+      employeeId: empId, employeeName: emp.name, year: y, typeCode: typeCode, typeName: type.name,
+      paid: String(type.paid) === 'true',
+      entitled: ms.accrual + ms.opening, carried: ms.carryover, adjusted: ms.settlement,
+      used: ms.used, pending: pend, approvedCount: appr,
+      remaining: Math.round(ms.total * 100) / 100,
+      available: Math.round((ms.total - pend) * 100) / 100,
+      source: 'movements', note: ''
+    };
+  }
   var entitled = numOr0_(type.daysPerYear);
   var bonusNote = '';
   if (String(typeCode) === 'annual' && emp.hireDate) {
