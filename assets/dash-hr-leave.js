@@ -536,7 +536,8 @@
 
     var typeRows = types.map(function (t) {
       return "<tr>" +
-        '<td><div style="font-weight:700">' + esc(t.name) + '</div><div class="cell-sub"><bdi dir="ltr">' + esc(t.code) + "</bdi></div></td>" +
+        /* الكود الداخلي مش بيتعرض — بيبان كتلميح للـHR لو احتاجه في الدعم */
+        '<td><div style="font-weight:700" title="' + esc(t.code) + '">' + esc(t.name) + "</div></td>" +
         "<td>" + (String(t.paid) === "true" ? '<span class="badge ok">مدفوعة</span>' : '<span class="badge">بدون راتب</span>') + "</td>" +
         "<td>" + num(t.daysPerYear) + "</td>" +
         "<td>" + esc(t.accrual === "monthly" ? "شهري" : t.accrual === "none" ? "يدوي" : "سنوي") + "</td>" +
@@ -560,8 +561,7 @@
     }).join("");
 
     var settingRows = stat.map(function (s) {
-      return '<tr><td><div style="font-weight:700">' + esc(s.label || s.key) + '</div>' +
-        '<div class="cell-sub"><bdi dir="ltr">' + esc(s.key) + "</bdi></div></td>" +
+      return '<tr><td><div style="font-weight:700" title="' + esc(s.key) + '">' + esc(s.label || s.key) + "</div></td>" +
         '<td style="max-width:130px"><input class="input" data-setting="' + esc(s.key) + '" value="' + esc(s.value) + '"></td>' +
         '<td class="small muted">' + esc(s.note || "") + "</td></tr>";
     }).join("");
@@ -569,7 +569,7 @@
     var groupRows = groups().map(function (g) {
       var codes = String(g.typeCodes || "").split(",").filter(Boolean);
       var headcount = arr("employees").filter(function (e) { return String(e.leaveGroupCode) === String(g.code); }).length;
-      return "<tr><td><div style=\"font-weight:700\">" + esc(g.name) + '</div><div class="cell-sub"><bdi dir="ltr">' + esc(g.code) + "</bdi></div></td>" +
+      return "<tr><td><div style=\"font-weight:700\" title='" + esc(g.code) + "'>" + esc(g.name) + "</div></td>" +
         "<td>" + (codes.length ? codes.map(function (c) { return esc(typeName(c)); }).join(" · ") : "—") + "</td>" +
         "<td>" + headcount + "</td>" +
         "<td>" + (String(g.active) === "false" ? '<span class="badge">موقوفة</span>' : '<span class="badge ok">شغالة</span>') + "</td>" +
