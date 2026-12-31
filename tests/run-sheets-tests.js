@@ -220,7 +220,15 @@ function load(env) {
   ok('مسؤول التوظيف بيضيف وظيفة', allowed(rec, 'saveJob'));
   ok('مسؤول التوظيف ممنوع من الموظفين', !allowed(rec, 'saveEmployee'));
 
-  ok('المدير المباشر مالوش أكشنز إدارية', !allowed(mgr, 'saveEmployee') && !allowed(mgr, 'hrData'));
+  /* سياسة المدير المباشر بعد قرار المالك: يقرا اللوحة ويوافق على إجازات وأذونات وطلبات فريقه بس */
+  ok('المدير المباشر بيقرا اللوحة', allowed(mgr, 'hrData'));
+  ok('المدير المباشر بيوافق على إجازة', allowed(mgr, 'saveLeave'));
+  ok('المدير المباشر بيوافق على إذن', allowed(mgr, 'decidePermission'));
+  ok('المدير المباشر بيقفل طلب', allowed(mgr, 'saveRequest'));
+  ok('المدير المباشر ممنوع من تعديل الموظفين', !allowed(mgr, 'saveEmployee'), errOf(mgr, 'saveEmployee'));
+  ok('المدير المباشر ممنوع من الرواتب', !allowed(mgr, 'savePayroll'));
+  ok('المدير المباشر ممنوع من الأرشفة', !allowed(mgr, 'archiveEmployee'));
+  ok('المدير المباشر ممنوع من الجزاءات', !allowed(mgr, 'savePenalty'));
   ok('من غير توكن مرفوض', !allowed('', 'saveEmployee'));
   ok('رسالة الرفض بتوضح الدور', errOf(hr, 'savePayroll').indexOf('مدير موارد بشرية') >= 0, errOf(hr, 'savePayroll'));
 
