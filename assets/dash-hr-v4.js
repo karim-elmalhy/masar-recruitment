@@ -105,7 +105,28 @@
         "</div></div>" +
       "</div>";
 
-    return { title: "نظرة عامة", crumb: D.fmtDateTime(new Date().toISOString()), html: hrGuard() + '<div class="grid kpis">' + kpiHTML + "</div>" + quick };
+    var pend = pendingLeaves().slice(0, 6);
+    var pendCard = '<div class="card"><div class="card-head"><h2>إجازات مستنية قرار</h2><span class="spacer"></span>' +
+      '<button class="btn small" data-act="go" data-id="attendance">الكل</button></div>' +
+      (pend.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>النوع</th><th>من</th><th>إلى</th><th>أيام</th><th></th></tr></thead><tbody>' +
+        pend.map(function (l) {
+          var e = empById(l.employeeId);
+          return "<tr><td>" + esc(e ? e.name : (l.employeeName || "—")) + "</td><td>" + esc(LEAVE_TYPE[l.type] || l.type) +
+            "</td><td>" + esc(D.fmtDate(l.fromDate)) + "</td><td>" + esc(D.fmtDate(l.toDate)) +
+            "</td><td>" + leaveDays(l) + "</td><td>" + leaveActions(l) + "</td></tr>";
+        }).join("") + "</tbody></table></div>"
+        : '<p class="small muted">مفيش إجازات مستنية قرار.</p>') + "</div>";
+
+    var logs = (S.logs || []).slice(0, 7);
+    var logCard = '<div class="card"><div class="card-head"><h2>آخر النشاط</h2></div>' +
+      (logs.length ? logs.map(function (g) {
+        return '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>' + esc(g.candidateName || "") + "</b> " +
+          esc(g.note || "") + '<div class="small muted">' + esc(D.fmtDateTime(g.createdAt)) + "</div></div>";
+      }).join("") : '<p class="small muted">مفيش نشاط مسجل.</p>') + "</div>";
+
+    var extra = '<div class="grid two" style="margin-top:14px">' + pendCard + logCard + "</div>";
+
+    return { title: "نظرة عامة", crumb: D.fmtDateTime(new Date().toISOString()), html: hrGuard() + '<div class="grid kpis">' + kpiHTML + "</div>" + quick + extra };
   };
 
   /* ---------------- الموظفين ---------------- */
