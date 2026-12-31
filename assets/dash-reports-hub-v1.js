@@ -72,17 +72,16 @@
   VIEWS.reports_hub = function () {
     var k = metrics();
     var rows = [
-      ["الموظفين", "على رأس العمل", D.pl(k.emps, "موظف")],
-      ["الحضور", "نسبة الحضور الشهر ده", k.attRate === null ? "مفيش سجلات حضور" : k.attRate + "%"],
-      ["الإجازات", "أيام رصيد مستحقة", D.pl(k.liabDays, "يوم")],
+      ["الحضور", "نسبة الحضور الشهر ده", k.attRate === null ? "مفيش سجلات" : k.attRate + "%"],
+      ["الإجازات", "رصيد الإجازات المستحق", D.pl(k.liabDays, "يوم")],
       ["الرواتب", "صافي مسير الشهر", k.payLines ? money(k.net) + " جنيه" : "لسه مفيش مسير"],
-      ["الطلبات والشكاوى", "طلبات مفتوحة", D.pl(k.openReq, "طلب")],
-      ["التظلمات", "تظلمات مستنية قرار", D.pl(k.openGrv, "تظلم")],
+      ["الطلبات والشكاوى", "طلب مفتوح", String(k.openReq)],
+      ["التظلمات", "تظلم مستني قرار", String(k.openGrv)],
       ["الجزاءات", "إجمالي الجزاءات المعتمدة", money(k.penTotal) + " جنيه"],
-      ["التدريب", "برامج جارية", D.pl(k.running, "برنامج")],
-      ["التدريب", "ترشيحات مسجلة", D.pl(k.ens, "ترشيح")],
-      ["العهد والأصول", "عهد مُسلّمة", D.pl(k.held, "عهدة") + " بقيمة " + money(k.heldValue) + " جنيه"],
-      ["إنهاء الخدمة", "جاهز للإنهاء", D.pl(k.readyOff, "موظف")]
+      ["التدريب", "برنامج جاري", String(k.running)],
+      ["التدريب", "ترشيح مسجل", String(k.ens)],
+      ["العهد والأصول", "عهدة مسلّمة", String(k.held) + " بقيمة " + money(k.heldValue) + " جنيه"],
+      ["إنهاء الخدمة", "جاهز للإنهاء", String(k.readyOff)]
     ];
 
     var table = '<div class="table-wrap"><table class="data"><thead><tr><th>الوحدة</th><th>المؤشر</th><th>القيمة</th></tr></thead><tbody>' +
@@ -91,9 +90,8 @@
       }).join("") + "</tbody></table></div>";
 
     var cards = '<div class="mobile-cards">' + rows.map(function (r) {
-      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(r[1]) + '</div><span class="spacer"></span>' +
-        '<span class="mc-value">' + esc(r[2]) + "</span></div>" +
-        '<div class="mc-meta muted">' + esc(r[0]) + "</div></div>";
+      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name">' + esc(r[1]) + '</div><span class="spacer"></span>' +
+        '<span class="mc-value">' + esc(r[2]) + "</span></div></div>";
     }).join("") + "</div>";
 
     var links = [
@@ -104,7 +102,11 @@
     ];
 
     return {
-      title: "لوحة التقارير", crumb: "أرقام الشهر " + k.month,
+      title: "لوحة التقارير", crumb: "أرقام " + (function () {
+        var MN = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+        var s = String(k.month || "");
+        return s.length >= 7 ? MN[Number(s.slice(5, 7)) - 1] + " " + s.slice(0, 4) : s;
+      })(),
       html: '<div class="page-head"><div>' +
         '<p class="small muted">كل رقم هنا محسوب من نفس بيانات الشاشة اللي بتخصه، مش رقم متحفوظ. التصدير تحت بيطلّع نفس الجدول Excel أو PDF.</p></div></div>' +
         '<p class="approval-count">' + D.pl(k.emps, "موظف") + " على رأس العمل</p>" +

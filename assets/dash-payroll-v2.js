@@ -85,11 +85,20 @@
     var tab = S.payTab || "run";
     var tabs = '<div class="file-actions" style="margin-bottom:12px">' +
       [["run", "رواتب الشهر"], ["loans", "السلف"], ["settings", "الأرقام القانونية"]].map(function (x) {
-        return '<button class="btn small' + (tab === x[0] ? " primary" : "") + '" data-act="pay-tab" data-id="' + x[0] + '">' + x[1] + "</button>";
+        return '<button class="btn small' + (tab === x[0] ? " active" : "") + '" data-act="pay-tab" data-id="' + x[0] + '">' + x[1] + "</button>";
       }).join("") + "</div>";
 
     var head = '<div class="card"><div class="card-head"><h2>' + esc(monthLabel(m)) + '</h2><span class="spacer"></span>' +
-      '<input class="input" id="payMonth" type="month" value="' + esc(m) + '" style="max-width:170px" aria-label="شهر الرواتب">' +
+      '<select class="select" id="payMonth" style="max-width:190px" aria-label="شهر الرواتب">' +
+        (function () {
+          var out = "", d0 = new Date();
+          for (var i = 0; i < 18; i++) {
+            var dd = new Date(d0.getFullYear(), d0.getMonth() - i, 1);
+            var iso = dd.getFullYear() + "-" + String(dd.getMonth() + 1).padStart(2, "0");
+            out += '<option value="' + iso + '"' + (iso === m ? " selected" : "") + ">" + esc(monthLabel(iso)) + "</option>";
+          }
+          return out;
+        })() + "</select>" +
       (D.canDo && !D.canDo("payroll.run") ? "" : '<button class="btn small primary" data-act="pay-run">تشغيل رواتب الشهر</button>') +
       '<button class="btn small" data-act="pay-more">المزيد</button></div>' +
       '<div class="result-line" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">' +

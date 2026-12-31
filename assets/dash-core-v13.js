@@ -1347,7 +1347,9 @@
   function initials(name) {
     var words = String(name || "").replace(/\s+/g, " ").trim().split(" ").filter(function (w) { return w.length; });
     if (!words.length) return "";
-    var out = words.slice(0, 2).map(function (w) { return Array.from(w)[0] || ""; }).join("");
+    var out;
+    if (words.length === 1) { var w0 = Array.from(words[0]); out = w0.slice(0, 2).join(""); }
+    else { out = words.slice(0, 2).map(function (w) { return Array.from(w)[0] || ""; }).join(""); }
     return out || "";
   }
 
@@ -1393,7 +1395,11 @@
         top.className = "mc-top";
         var nm = document.createElement("div");
         nm.className = "mc-name truncate";
-        nm.textContent = (cells[0] && cells[0].innerText.trim()) || "—";
+        var nameParts = [];
+        if (cells[0]) Array.prototype.forEach.call(cells[0].children, function (ch) {
+          var tt = (ch.innerText || "").trim(); if (tt) nameParts.push(tt);
+        });
+        nm.textContent = nameParts.length ? nameParts.join(" · ") : ((cells[0] && cells[0].innerText.trim()) || "—");
         var sp = document.createElement("span");
         sp.className = "spacer";
         top.appendChild(nm); top.appendChild(sp);

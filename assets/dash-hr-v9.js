@@ -817,17 +817,25 @@
     var pendPerm = perms.filter(function (x) { return x.status === "pending"; }).length;
     var pendMis = missions.filter(function (x) { return x.status === "pending"; }).length;
     var tabs = '<div class="file-actions" style="margin-bottom:12px">' +
-      '<button class="btn small' + (S.attTab !== "leaves" && S.attTab !== "perms" && S.attTab !== "missions" ? " primary" : "") + '" data-act="att-tab" data-id="day">حضور اليوم</button>' +
-      '<button class="btn small' + (S.attTab === "leaves" ? " primary" : "") + '" data-act="att-tab" data-id="leaves">الإجازات' +
+      '<button class="btn small' + (S.attTab !== "leaves" && S.attTab !== "perms" && S.attTab !== "missions" ? " active" : "") + '" data-act="att-tab" data-id="day">حضور اليوم</button>' +
+      '<button class="btn small' + (S.attTab === "leaves" ? " active" : "") + '" data-act="att-tab" data-id="leaves">الإجازات' +
       (pending.length ? ' <span class="badge warn">' + pending.length + "</span>" : "") + "</button>" +
-      '<button class="btn small' + (S.attTab === "perms" ? " primary" : "") + '" data-act="att-tab" data-id="perms">أذونات' +
+      '<button class="btn small' + (S.attTab === "perms" ? " active" : "") + '" data-act="att-tab" data-id="perms">أذونات' +
       (pendPerm ? ' <span class="badge warn">' + pendPerm + "</span>" : "") + "</button>" +
-      '<button class="btn small' + (S.attTab === "missions" ? " primary" : "") + '" data-act="att-tab" data-id="missions">مأموريات' +
+      '<button class="btn small' + (S.attTab === "missions" ? " active" : "") + '" data-act="att-tab" data-id="missions">مأموريات' +
       (pendMis ? ' <span class="badge warn">' + pendMis + "</span>" : "") + "</button></div>";
 
     var day = '<div class="card"><div class="card-head"><h2>حضور ' + esc(D.fmtDate(date)) + '</h2><span class="spacer"></span>' +
         '<label class="hint" for="attDate" style="align-self:center">التاريخ</label>' +
-        '<input class="input" id="attDate" type="date" value="' + esc(date) + '" style="max-width:180px" aria-label="تاريخ الحضور">' +
+        '<select class="select" id="attDate" style="max-width:200px" aria-label="تاريخ الحضور">' +
+          (function () {
+            var out = "", base = new Date(date + "T00:00:00");
+            for (var i = -7; i <= 7; i++) {
+              var d2 = new Date(base.getTime() + i * 86400000), iso = d2.toISOString().slice(0, 10);
+              out += '<option value="' + iso + '"' + (iso === date ? " selected" : "") + ">" + esc(D.fmtDate(iso)) + "</option>";
+            }
+            return out;
+          })() + "</select>" +
       "</div>" +
       '<div class="result-line" style="margin-bottom:10px;justify-content:flex-start;gap:8px;flex-wrap:wrap">' + Object.keys(STATUS).map(function (k) {
         return '<span class="badge">' + STATUS[k] + ": " + (counts[k] || 0) + "</span>";

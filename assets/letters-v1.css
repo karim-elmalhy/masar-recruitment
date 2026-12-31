@@ -41,3 +41,28 @@
   .letter .lt-table tr { break-inside: avoid; page-break-inside: avoid; }
   .letter .lt-sig { break-inside: avoid; page-break-inside: avoid; }
 }
+
+
+/* ===== توحيد بعد مراجعة الموبايل ===== */
+/* المبلغ وعملته في سطر واحد، والاتجاه زي الصفحة */
+/* الأرقام بعرض ثابت بس بخط عربي — الخط اللاتيني كان بيقسّم «ج.م» لشرائح غلط */
+.kpi-value, .kpi .num, .stat-num, .kpi .kpi-value, .kpi .num {
+  white-space: nowrap;
+  font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif !important;
+  font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
+}
+@media (max-width: 430px) {
+  .kpi .kpi-value, .kpi-value { font-size: 17px !important; }
+}
+/* التبويب المختار مش زر أساسي — الزر الأساسي واحد في الشاشة */
+.btn.active { background: #eef1ee; border-color: var(--line, #dfe5df); color: var(--ink, #22322b); font-weight: 700; }
+
+/* شرائح الأرقام ما تعملش سكرول جوه الكارت — ده اللي كان بيرسم علامات غريبة على الحافة */
+.kpi, .card .kpi { overflow: hidden; }
+.kpi-value, .kpi .kpi-value, .stat-num { min-width: 0; overflow: hidden; text-overflow: clip; }
+
+/* الخط العربي الأساسي Noto — Plex كان بيرسم «إ» كعلامة منفصلة على الحواف */
+body, .kpi-label, .kpi-value, .kpi .kpi-value, .kpi .num, .btn, .input, .select, table.data, .card-head h2, .card-head h3 {
+  font-family: "Noto Sans Arabic", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif !important;
+}
+.mono, bdi, .amt { font-family: "JetBrains Mono", ui-monospace, monospace; }
