@@ -115,7 +115,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
-    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, runPayroll_: runPayroll_,' +
     ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -329,6 +329,46 @@ function load(env) {
     var d = T.hrData_(T.requireAction_({ token: T.makeToken_('usr_2', 'payroll_officer') }, 'hrData'));
     return d.penalties === undefined;
   })());
+})();
+
+/* ---- 8) خصم الجزاءات في مسير الرواتب ---- */
+(function testPenaltyInPayroll() {
+  console.log('\n[8] الجزاءات في الرواتب');
+  var env = makeEnv();
+  var T = load(env);
+  var pens = [
+    { id: 'pen_1', employeeId: 'emp_1', amount: 250, status: 'approved', effectiveDate: '2026-12-05' },
+    { id: 'pen_2', employeeId: 'emp_1', amount: 100, status: 'approved', effectiveDate: '2026-12-20' },
+    { id: 'pen_3', employeeId: 'emp_1', amount: 999, status: 'approved', effectiveDate: '2026-11-30' },
+    { id: 'pen_4', employeeId: 'emp_1', amount: 400, status: 'draft', effectiveDate: '2026-12-10' },
+    { id: 'pen_5', employeeId: 'emp_1', amount: 500, status: 'cancelled', effectiveDate: '2026-12-11' },
+    { id: 'pen_6', employeeId: 'emp_2', amount: 700, status: 'approved', effectiveDate: '2026-12-15' }
+  ];
+  var d = T.penaltyDeductionFor_(pens, 'emp_1', '2026-12');
+  ok('بيجمع المعتمد في الشهر بس', d.total === 350, String(d.total));
+  ok('بيعدّ الجزاءات', d.count === 2, String(d.count));
+  ok('شهر تاني مالوش خصم', T.penaltyDeductionFor_(pens, 'emp_1', '2027-01').total === 0);
+  ok('موظف تاني ليه حسابه', T.penaltyDeductionFor_(pens, 'emp_2', '2026-12').total === 700);
+  ok('من غير جزاءات = صفر', T.penaltyDeductionFor_([], 'emp_1', '2026-12').total === 0);
+
+  /* المسير نفسه بيستخدم الخصم */
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var es = ss.insertSheet('Employees');
+  es.appendRow(T.SHEETS.Employees);
+  es.appendRow(T.SHEETS.Employees.map(function (c) {
+    return ({ id: 'emp_1', code: 'MSR-001', name: 'سلمى فتحي', status: 'active', basicSalary: 14500, allowances: 1000 })[c] || '';
+  }));
+  var ps = ss.insertSheet('Penalties');
+  ps.appendRow(T.SHEETS.Penalties);
+  pens.forEach(function (p) {
+    ps.appendRow(T.SHEETS.Penalties.map(function (c) { return p[c] === undefined ? '' : p[c]; }));
+  });
+  var run = T.runPayroll_('2026-12');
+  ok('المسير عمل سطر واحد', run.created === 1, JSON.stringify(run));
+  var line = T.readAll_('Payroll')[0];
+  ok('الخصم دخل في السطر', Number(line.otherDeductions) === 350, String(line.otherDeductions));
+  ok('ملاحظة الخصم مكتوبة', String(line.note || '').indexOf('جزاء') >= 0, String(line.note));
+  ok('الصافي أقل من الأساسي', Number(line.net) < 14500, String(line.net));
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

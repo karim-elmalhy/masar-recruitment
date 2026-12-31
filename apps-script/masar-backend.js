@@ -1927,19 +1927,36 @@ function savePayrollLine_(line) {
 }
 
 /* تشغيل رواتب الشهر لكل الموظفين النشطين */
+/* خصم الجزاءات في المسير: المعتمد بس، واللي تاريخ سريانه في نفس الشهر.
+   دالة مستقلة عشان تتختبر لوحدها قبل ما تدخل في حساب الرواتب. */
+function penaltyDeductionFor_(penalties, employeeId, month) {
+  var m = String(month || '');
+  var list = (penalties || []).filter(function (p) {
+    return String(p.employeeId) === String(employeeId) &&
+      String(p.status) === 'approved' &&
+      String(p.effectiveDate || '').slice(0, 7) === m;
+  });
+  var total = list.reduce(function (a, p) { return a + numOr0_(p.amount); }, 0);
+  return { total: Math.round(total * 100) / 100, count: list.length, ids: list.map(function (p) { return p.id; }) };
+}
+
 function runPayroll_(month) {
   if (!/^\d{4}-\d{2}$/.test(String(month))) throw new Error('الشهر مطلوب بصيغة YYYY-MM');
   var emps = readAll_('Employees').filter(function (e) { return String(e.status) === 'active'; });
   if (!emps.length) throw new Error('مفيش موظفين نشطين');
+  var penaltiesAll = readAll_('Penalties');
   var made = 0, skipped = 0, total = 0;
   emps.forEach(function (e) {
     var existing = readAll_('Payroll').filter(function (r) {
       return String(r.employeeId) === String(e.id) && String(r.month) === String(month);
     })[0];
     if (existing) { skipped++; total += numOr0_(existing.net); return; }
+    var pen = penaltyDeductionFor_(penaltiesAll, e.id, month);
     var line = savePayrollLine_({
       month: month, employeeId: e.id, employeeName: e.name,
-      basic: e.basicSalary, allowances: e.allowances, overtime: 0, bonus: 0, otherDeductions: 0
+      basic: e.basicSalary, allowances: e.allowances, overtime: 0, bonus: 0,
+      otherDeductions: pen.total,
+      note: pen.count ? 'خصم ' + pen.count + ' جزاء معتمد بقيمة ' + pen.total : ''
     });
     made++;
     total += numOr0_(line.net);
