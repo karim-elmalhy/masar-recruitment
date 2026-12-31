@@ -611,22 +611,8 @@
 
   /* ================== إضافة الأقسام للقائمة ================== */
   (function registerNav() {
-    var NAV = D.NAV;
-    if (!Array.isArray(NAV)) return;
-    var has = {};
-    NAV.forEach(function (n) { if (!n.group) has[n[0]] = true; });
-    var wanted = [
-      ["leave_requests", "طلبات الإجازة", "🗓️"],
-      ["leave_balances", "أرصدة الإجازات", "📊"],
-      ["leave_policy", "سياسة الإجازات", "🗂️"],
-      ["holidays", "العطلات الرسمية", "📅"]
-    ];
-    var missing = wanted.filter(function (w) { return !has[w[0]]; });
-    if (!missing.length) return;
-    var at = -1;
-    for (var i = 0; i < NAV.length; i++) { if (!NAV[i].group && NAV[i][0] === "attendance") { at = i; break; } }
-    if (at < 0) { for (i = 0; i < NAV.length; i++) { if (!NAV[i].group && NAV[i][0] === "employees") { at = i; break; } } }
-    NAV.splice.apply(NAV, [at + 1, 0].concat(missing));
+    if (D.addNav) D.addNav("leaves", [["leave_requests", "طلبات الإجازة"], ["leave_balances", "الأرصدة"],
+      ["leave_policy", "سياسة الإجازات"], ["holidays", "العطلات الرسمية"]]);
   })();
 
   window.LeaveViews = VIEWS;
