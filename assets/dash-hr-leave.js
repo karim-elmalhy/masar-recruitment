@@ -543,6 +543,8 @@
         "<td>" + (num(t.carryoverMax) ? num(t.carryoverMax) + (num(t.carryoverExpiryMonths) ? " · " + num(t.carryoverExpiryMonths) + " شهر" : "") : "—") + "</td>" +
         "<td>" + (num(t.maxTimes) ? num(t.maxTimes) + " مرات" : String(t.oncePerService) === "true" ? "مرة واحدة" : "—") + "</td>" +
         "<td>" + (String(t.requiresDoc) === "true" ? "مطلوب" : "—") + "</td>" +
+        "<td>" + (String(t.deductFrom) === "annual" ? '<span class="badge warn">من السنوي</span>' : "—") + "</td>" +
+        "<td>" + (num(t.postDeliveryMinDays) ? num(t.postDeliveryMinDays) + " يوم بعد الولادة" : "—") + "</td>" +
         "<td>" + (String(t.active) === "false" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">شغال</span>') + "</td>" +
         '<td><button class="btn small" data-act="edit-leave-type" data-id="' + esc(t.id) + '">تعديل</button> ' +
           '<button class="btn small danger" data-act="del-leave-type" data-id="' + esc(t.id) + '">حذف</button></td></tr>';
@@ -591,12 +593,14 @@
       title: "سياسة الإجازات",
       crumb: "الأنواع والأرصدة والمسار — كل رقم قابل للتعديل",
       html: guard() +
-        '<div class="notice" style="margin-bottom:14px"><b>الأرقام دي محتاجة مراجعة من محاسب.</b> ' +
-          "القيم الافتراضية مبنية على قانون العمل المصري 12/2003، لكنها مش استشارة قانونية. راجعها مع محاسب الشركة قبل ما تعتمد عليها في الرواتب، وعدّلها من الجدول اللي تحت.</div>" +
+        '<div class="notice" style="margin-bottom:14px"><b>القواعد مبنية على قانون العمل 14/2025 (نافذ من 1 سبتمبر 2025).</b> ' +
+          "السنوية: 15 يومًا أول سنة (بتناسب بعد 6 شهور)، 21 من السنة التانية، 30 من 10 سنين أو سن 50، 45 لأصحاب الإعاقة/القزامة، +7 للأعمال الخطرة. " +
+          "كل الأرقام دي تحت في «إعدادات الإجازات» وقابلة للتعديل — لو الشركة بتدي أكتر من الحد القانوني، غيّرها من هنا ومش محتاج كود. " +
+          "راجعها مع محاسب الشركة، فالنص ده مش استشارة قانونية.</div>" +
         groupsCard +
         '<div class="card"><div class="card-head"><h2>أنواع الإجازات</h2><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="new-leave-type">نوع جديد</button></div>' +
-          (types.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>مدفوعة؟</th><th>أيام السنة</th><th>الاستحقاق</th><th>ترحيل</th><th>حد المرات</th><th>مستند</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+          (types.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>مدفوعة؟</th><th>أيام السنة</th><th>الاستحقاق</th><th>ترحيل</th><th>حد المرات</th><th>مستند</th><th>بيتخصم من</th><th>شرط خاص</th><th>الحالة</th><th></th></tr></thead><tbody>' +
             typeRows + "</tbody></table></div>" : "") +
           (types.length ? '<div class="mobile-cards">' + types.map(function (t) {
             return '<div class="mobile-card">' +
