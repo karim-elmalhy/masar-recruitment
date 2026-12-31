@@ -525,6 +525,11 @@
       ["شهداء", function (l) { return l.martyrsFund; }, "num"],
       ["سلفة", function (l) { return l.loanDeduction; }, "num"],
       ["خصم آخر", function (l) { return l.otherDeductions; }, "num"],
+      /* مجموع الخصومات: الإجمالي − المجموع = الصافي، والمحاسب يقدر يجمع بالورقة */
+      ["إجمالي الخصومات", function (l) {
+        return num(l.absenceDeduction) + num(l.lateDeduction) + num(l.employeeInsurance || l.insurance) +
+          num(l.tax) + num(l.martyrsFund) + num(l.loanDeduction) + num(l.otherDeductions);
+      }, "num"],
       ["الصافي", function (l) { return l.net; }, "num"]
     ];
     var totals = {};
@@ -548,13 +553,15 @@
       "<title>كشف رواتب — " + esc(monthLabel(m)) + "</title><style>" +
       "@page{size:A4 landscape;margin:12mm}" +
       "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff;font-size: 12px}" +
-      ".sheet{max-width:1050px;margin:0 auto}" +
+      ".sheet{max-width:100%;margin:0 auto}" +
       ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:10px;margin-bottom:12px}" +
       ".brand{display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;border-radius:9px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
       ".brand b{font-size:15px}.brand span{display:block;font-size: 12px;color:#6b7c79}" +
       ".title{font-size:14px;font-weight:800;color:#0b5e52}" +
-      "table{width:100%;border-collapse:collapse}th{background:#f1f7f5;text-align:right;padding:6px 5px;border:1px solid #dbe7e4;font-size: 12px}" +
-      "td{padding:5px;border:1px solid #dbe7e4;font-size: 12px}td.n{text-align:left;white-space:nowrap}" +
+      /* الريجستر 16 عمود: عرض الورقة الأفقي 273مم، فالجداول بتاخد 10.5px
+         وحشو 4px عشان ما يطلعش عمود بره الورقة */
+      "table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#f1f7f5;text-align:right;padding:4px 2px;border:1px solid #dbe7e4;font-size:10px;font-weight:700;line-height:1.25}" +
+      "td{padding:4px 2px;border:1px solid #dbe7e4;font-size:10px;line-height:1.3}td.n{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}" +
       "tr.tot td{font-weight:800;background:#f8fbfa}" +
       ".sign{margin-top:22px;display:flex;justify-content:space-between;font-size: 12px;color:#41524f}" +
       ".sign div{width:30%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
