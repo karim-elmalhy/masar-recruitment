@@ -108,7 +108,7 @@
         return s.length >= 7 ? MN[Number(s.slice(5, 7)) - 1] + " " + s.slice(0, 4) : s;
       })(),
       html: '<div class="page-head"><div>' +
-        '<p class="small muted">كل رقم هنا محسوب من نفس بيانات الشاشة اللي بتخصه، مش رقم متحفوظ. التصدير تحت بيطلّع نفس الجدول Excel أو PDF.</p></div></div>' +
+        '<p class="small muted">كل رقم في اللوحة بيتحسب من بيانات الشاشة اللي بتخصه وقت الفتح، ومفيش أرقام محفوظة. وزر «تصدير» بيطلع نفس الجدول ملف Excel أو PDF.</p></div></div>' +
         '<p class="approval-count">' + D.pl(k.emps, "موظف") + " على رأس العمل</p>" +
         '<div class="grid desk-only" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">' +
           tile("على رأس العمل", String(k.emps), "موظف نشط") +

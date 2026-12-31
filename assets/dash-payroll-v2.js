@@ -16,6 +16,8 @@
   function arr(k) { var v = hr()[k]; return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
   function today() { return new Date().toISOString().slice(0, 10); }
   function month() { return String(S.payMonth || today().slice(0, 7)); }
+  /* الكارت لازم يعرض قيمة دايماً — الصفر بيتكتب «0 ج.م» مش خلية فاضية */
+  function m0(v) { return money(v) || "0 ج.م"; }
   function monthLabel(m) {
     var s = String(m || "");
     if (s.length < 7) return s;
@@ -88,7 +90,7 @@
         return '<button class="btn small' + (tab === x[0] ? " active" : "") + '" data-act="pay-tab" data-id="' + x[0] + '">' + x[1] + "</button>";
       }).join("") + "</div>";
 
-    var head = '<div class="card"><div class="card-head"><h2>' + esc(monthLabel(m)) + '</h2><span class="spacer"></span>' +
+    var head = '<div class="card"><div class="card-head"><h2>مسير الرواتب</h2><span class="spacer"></span>' +
       '<select class="select" id="payMonth" style="max-width:190px" aria-label="شهر الرواتب">' +
         (function () {
           var out = "", d0 = new Date();
@@ -107,12 +109,12 @@
         (missing.length ? '<span class="badge warn">' + D.pl(missing.length, "موظف") + " لسه ملوش سطر</span>" : "") +
       "</div>" +
       '<div class="grid kpis" style="margin-top:12px">' +
-        kpi("إجمالي المستحقات", money(t.gross), "") +
-        kpi("تأمينات (حصة العامل)", money(t.insurance), "subtle") +
-        kpi("ضريبة الدخل", money(t.tax), "subtle") +
-        kpi("صندوق الشهداء", money(t.martyrs), "subtle") +
-        kpi("سلف", money(t.loan), "subtle") +
-        kpi("الصافي للصرف", money(t.net), "ok") +
+        kpi("إجمالي المستحقات", m0(t.gross), "") +
+        kpi("تأمينات (حصة العامل)", m0(t.insurance), "subtle") +
+        kpi("ضريبة الدخل", m0(t.tax), "subtle") +
+        kpi("صندوق الشهداء", m0(t.martyrs), "subtle") +
+        kpi("سلف", m0(t.loan), "subtle") +
+        kpi("الصافي للصرف", m0(t.net), "ok") +
       "</div>" +
       '<p class="small muted" style="margin-top:10px">العملة: <bdi dir="ltr">' + esc(currency()) + '</bdi> · الحساب على السيرفر: تأمينات على الأجر التأميني المحصور، ضريبة بشرائح سنوية بعد الإعفاء، وخصم الغياب من أيام العمل.</p>' +
       "</div>";
