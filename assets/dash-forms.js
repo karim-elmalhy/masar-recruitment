@@ -33,6 +33,28 @@
     return n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " ج.م";
   }
   function today() { return new Date().toISOString().slice(0, 10); }
+  /* اليوم اللي بعد تاريخ معيّن، بالتوقيت المحلي (toISOString كان بيرجّع اليوم اللي قبله في القاهرة) */
+  function nextDay(iso) {
+    if (!iso) return "";
+    var d = new Date(String(iso) + "T00:00:00");
+    if (isNaN(d)) return "";
+    d.setDate(d.getDate() + 1);
+    var m = String(d.getMonth() + 1), dd = String(d.getDate());
+    return d.getFullYear() + "-" + (m.length < 2 ? "0" + m : m) + "-" + (dd.length < 2 ? "0" + dd : dd);
+  }
+
+  /* عدد أيام الإجازة بين تاريخين، شامل الطرفين، بدون الجمعة والسبت */
+  function leaveDays(from, to) {
+    if (!from || !to) return 0;
+    var a = new Date(String(from) + "T00:00:00"), b = new Date(String(to) + "T00:00:00");
+    if (isNaN(a) || isNaN(b) || b < a) return 0;
+    var n = 0;
+    for (var d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
+      var w = d.getDay();
+      if (w !== 5 && w !== 6) n++;
+    }
+    return n;
+  }
   function empFromEvent(ev) {
     try {
       var el = ev && ev.target && ev.target.closest ? ev.target.closest("[data-emp]") : null;
@@ -96,9 +118,12 @@
       id: "leave", title: "طلب إجازة", group: "الإجازات", record: "leaves",
       note: "يُملأ ويُسلَّم إلى الموارد البشرية قبل 7 أيام على الأقل من تاريخ بداية الإجازة، مع تحديد من ينوب عنك في العمل.",
       sections: function (e, r) {
-        var bal = arr("leaveBalances").filter(function (b) { return e && String(b.employeeId) === String(e.id); })[0] || {};
-        var used = num(bal.used) || 0, ent = num(bal.entitled || bal.total) || 0;
-        var days = r ? num(r.days) || 0 : 0;
+        var empId = e ? e.id : (r ? r.employeeId : "");
+        var bal = arr("leaveBalances").filter(function (b) { return empId && String(b.employeeId) === String(empId); })[0] || {};
+        var used = num(bal.used) || 0;
+        var ent = num(bal.entitled || bal.total || bal.annual || bal.balance) || 0;
+        /* الأيام: من السجل لو متسجلة، وإلا من المدى (من/إلى) بدون الجمعة والسبت */
+        var days = r ? num(r.days) || leaveDays(r.fromDate, r.toDate) : 0;
         return [
           { title: "بيانات الموظف", rows: employeeLine(e) },
           { title: "بيانات الطلب", rows: [
@@ -106,7 +131,7 @@
             ["من تاريخ", r ? dt(r.fromDate) : ""],
             ["إلى تاريخ", r ? dt(r.toDate) : ""],
             ["عدد الأيام", r ? String(days) : ""],
-            ["تاريخ العودة للعمل", r && r.toDate ? dt(new Date(new Date(r.toDate + "T00:00:00").getTime() + 86400000).toISOString()) : ""],
+            ["تاريخ العودة للعمل", r && r.toDate ? dt(nextDay(r.toDate)) : ""],
             ["الرصيد قبل الطلب", ent ? String(ent) + " يوم" : ""],
             ["الرصيد بعد الطلب", ent ? String(Math.max(0, ent - used - days)) + " يوم" : ""],
             ["من ينوب عني في العمل", ""],

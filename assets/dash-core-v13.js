@@ -397,7 +397,8 @@
       penalties: [], grievances: [], trainings: [], trainingEnrollments: [], custody: [], onboardingTasks: [],
       leaves: leaves, payroll: payroll, reviews: reviews, requests: requests, objectives: [],
       leaveTypes: [{ code: "annual", name: "سنوية" }, { code: "sick", name: "مرضية" }],
-      leaveBalances: [], holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
+      leaveBalances: (employees || []).map(function (e, i) { return { id: "bal_" + e.id, employeeId: e.id, employeeName: e.name, entitled: 21, used: [3, 5, 2, 7, 4, 6, 1, 3][i % 8], carry: 0 }; }),
+      holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
       reviewCycles: [],
       settings: [{ key: "company.name", value: "Virginia Olive", label: "اسم الشركة في ترويسة النماذج" }, { key: "company.legalLine", value: "", label: "السطر القانوني" }],
       capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, auth: true }
