@@ -394,6 +394,7 @@
     return {
       ok: true, schemaVersion: 9, employees: employees, departments: depts, attendance: attendance,
       shifts: shifts, permissions: permissions, missions: missions, documents: documents,
+      penalties: [], grievances: [], trainings: [], trainingEnrollments: [], custody: [], onboardingTasks: [],
       leaves: leaves, payroll: payroll, reviews: reviews, requests: requests, objectives: [],
       leaveTypes: [{ code: "annual", name: "سنوية" }, { code: "sick", name: "مرضية" }],
       leaveBalances: [], holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
@@ -427,6 +428,36 @@
           }
           demoHrSave(hr);
           resolve({ ok: true, employee: emp });
+          return;
+        }
+        if (p.action === "savePenalty") {
+          var hp = demoHrLoad();
+          var pen = p.penalty || {};
+          if (!pen.employeeId) { resolve({ ok: false, error: "الموظف مطلوب" }); return; }
+          if (!pen.reason) { resolve({ ok: false, error: "سبب الجزاء مطلوب" }); return; }
+          var empP = (hp.employees || []).filter(function (x) { return String(x.id) === String(pen.employeeId); })[0];
+          if (!empP) { resolve({ ok: false, error: "الموظف مش موجود" }); return; }
+          pen.employeeName = empP.name || "";
+          pen.amount = Number(pen.amount || 0);
+          pen.updatedAt = nowISO();
+          hp.penalties = hp.penalties || [];
+          if (pen.id) {
+            hp.penalties = hp.penalties.map(function (x) { return String(x.id) === String(pen.id) ? pen : x; });
+          } else {
+            pen.id = "pen_" + Date.now().toString(36);
+            pen.createdAt = pen.updatedAt;
+            pen.issuedBy = pen.issuedBy || "المالك";
+            hp.penalties.unshift(pen);
+          }
+          demoHrSave(hp);
+          resolve({ ok: true, penalty: pen });
+          return;
+        }
+        if (p.action === "deletePenalty") {
+          var hp2 = demoHrLoad();
+          hp2.penalties = (hp2.penalties || []).filter(function (x) { return String(x.id) !== String(p.id); });
+          demoHrSave(hp2);
+          resolve({ ok: true });
           return;
         }
         if (p.action === "saveDocument") {
