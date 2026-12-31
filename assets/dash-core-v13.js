@@ -1146,7 +1146,7 @@
               var g = (hw.leaveGroups || []).filter(function (x) { return String(x.id) === String(p.id); })[0];
               return g && String(e.leaveGroupCode) === String(g.code);
             }).length;
-            if (lgUsed) { resolve({ ok: false, error: "المجموعة مستخدمة عند " + lgUsed + " موظف — انقلهم الأول." }); return; }
+            if (lgUsed) { resolve({ ok: false, error: "المجموعة مستخدمة عند " + D.pl(lgUsed, "موظف") + " — انقلهم الأول." }); return; }
             hw.leaveGroups = (hw.leaveGroups || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true }); return;
           }

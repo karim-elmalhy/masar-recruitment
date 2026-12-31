@@ -81,7 +81,7 @@
         activeEmps().forEach(function (e) {
           var h = hoursPerWeek(e);
           if (h !== null) withShift++;
-          if (h && h > 48) hits.push({ employee: e.name, detail: "الساعات الأسبوعية " + h + " ساعة" });
+          if (h && h > 48) hits.push({ employee: e.name, detail: "الساعات الأسبوعية " + D.pl(h, "ساعة") });
           if (e.weeklyOff === "" || e.weeklyOff === undefined || e.weeklyOff === null) noRest++;
         });
         var missing = [];

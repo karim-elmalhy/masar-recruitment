@@ -173,5 +173,25 @@ ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.
   ok('D.money موجود وبيبني على Intl.NumberFormat', /function money\(v\)/.test(core) && /Intl\.NumberFormat/.test(core));
 })();
 
+/* ---- مفيش عدد مبني بالإيد: أي جمع لازم يمر على MasarCount ---- */
+(function testNoHandBuiltCounts() {
+  console.log('\n[العدد المبني بالإيد]');
+  var nouns = 'يوم|أيام|ساعة|ساعات|موظف|موظفين|طلب|طلبات|عهدة|عهد|مستند|مستندات|خطاب|جزاء|جزاءات|تظلم|تظلمات|برنامج|برامج|مرشح|مرشحين|ملف|ملفات|تنبيه|تنبيهات|حساب|حسابات|قرار|قرارات|هدف|أهداف';
+  /* \\b مش بيشتغل مع العربي (الحروف العربية مش word chars) — بنستخدم «مش متبوع بحرف عربي» */
+  var re = new RegExp('\\+\\s*[A-Za-z_$][\\w$.]*\\s*\\+\\s*"\\s*(' + nouns + ')(?![\\u0600-\\u06FF])');
+  var bad = [];
+  files.forEach(function (f) {
+    var rel = path.relative(ROOT, f).split(path.sep).join('/');
+    if (!/^assets\/.*\.js$/.test(rel)) return;
+    var src = fs.readFileSync(f, 'utf8');
+    src.split('\n').forEach(function (line, i) {
+      if (/MasarCount|D\.pl\(/.test(line)) return;
+      var m = line.match(re);
+      if (m) bad.push(rel + ':' + (i + 1) + ' → ' + m[0].slice(0, 60));
+    });
+  });
+  ok('مفيش رقم ملزوق جنب اسم جمع من غير D.pl', bad.length === 0, bad.slice(0, 6).join(' | '));
+})();
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);
