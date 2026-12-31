@@ -51,7 +51,7 @@
             "<td>" + esc(TYPES[p.type] || p.type || "—") + "</td>" +
             "<td>" + esc(p.reason || "—") + "</td>" +
             "<td>" + (num(p.amount) ? money(p.amount) : "—") + "</td>" +
-            "<td>" + esc(p.effectiveDate || "—") + "</td>" +
+            "<td>" + esc(p.effectiveDate ? D.fmtDate(p.effectiveDate) : "—") + "</td>" +
             '<td><span class="badge ' + (BADGE[p.status] || "") + '">' + esc(STATUS[p.status] || p.status || "—") + "</span></td>" +
             "<td>" + esc(p.issuedBy || "—") + "</td>" +
             '<td class="nowrap"><button class="btn small" data-act="penalty-edit" data-id="' + esc(p.id) + '">تعديل</button> ' +
@@ -64,9 +64,9 @@
       var e = empById(p.employeeId);
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(p.employeeName || (e && e.name) || "—") + '</div><span class="spacer"></span>' +
         '<span class="badge ' + (BADGE[p.status] || "") + '">' + esc(STATUS[p.status] || p.status || "—") + "</span></div>" +
-        '<div class="cell-sub">' + esc(TYPES[p.type] || p.type || "—") + " · " + esc(p.reason || "—") + "</div>" +
-        '<div class="mc-meta"><span>' + (num(p.amount) ? money(p.amount) + " جنيه" : "بدون خصم") + "</span>" +
-          "<span>" + esc(p.effectiveDate || "—") + "</span></div>" +
+        '<div class="cell-sub">' + esc(TYPES[p.type] || p.type || "جزاء") + (p.reason ? " · " + esc(p.reason) : "") + "</div>" +
+        '<div class="mc-meta"><span>' + (num(p.amount) ? money(p.amount) : "بدون خصم") + "</span>" +
+          "<span>" + (p.effectiveDate ? "ساري من " + esc(D.fmtDate(p.effectiveDate)) : "من غير تاريخ سريان") + "</span></div>" +
         '<div class="approval-actions">' +
           '<button class="btn small" data-act="penalty-edit" data-id="' + esc(p.id) + '">تعديل</button>' +
           '<button class="btn small" data-act="form-for" data-id="penalty|' + esc(p.id) + '|' + esc(p.employeeId) + '">نموذج</button>' +
@@ -77,7 +77,7 @@
       crumb: "سجل الجزاءات والخصومات",
       html: '<div class="page-head"><div>' +
         '<p class="small muted">الجزاء المعتمد بس هو اللي بيتخصم في مسير الرواتب. الإجمالي المعتمد: <b>' +
-        money(total) + "</b> جنيه.</p></div>" +
+        money(total) + "</b>.</p></div>" +
         '<div class="file-actions"><button class="btn primary" data-act="penalty-edit">تسجيل جزاء</button></div></div>' +
         (rows.length ? '<p class="approval-count">' + D.pl(rows.length, "جزاء") + "</p>" : "") +
         (rows.length ? '<div class="mobile-cards">' + cards + "</div>" : "") +

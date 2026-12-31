@@ -81,7 +81,7 @@
     var endedCards = ended.map(function (e) {
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(e.name || "—") + '</div><span class="spacer"></span>' +
         '<span class="badge">منتهي</span></div>' +
-        '<div class="cell-sub">' + esc(e.jobTitle || "—") + " · أُرشف " + esc(String(e.archivedAt || "").slice(0, 10) || "—") + "</div>" +
+        '<div class="cell-sub">' + esc(e.jobTitle || "من غير مسمى وظيفي") + (e.archivedAt ? " · أُرشف " + esc(D.fmtDate(e.archivedAt)) : "") + "</div>" +
         '<div class="approval-actions"><button class="btn small" data-act="offboard-restore" data-id="' + esc(e.id) + '">رجّعه للعمل</button></div>' +
         "</div>";
     }).join("");
@@ -91,8 +91,12 @@
       html: '<div class="page-head"><div>' +
         '<p class="small muted">الإنهاء بيتقفل لما العهد ترجع والسلف والطلبات تتقفل. الأرشفة مش بتمسح الملف، بتخرجه من القوائم الحية.</p></div>' +
         "</div>" +
-        '<p class="approval-count">' + D.pl(rows.length, "موظف") + " على رأس العمل · جاهز للإنهاء: " + ready.length +
-          (ended.length ? " · مؤرشف: " + ended.length : "") + "</p>" +
+        '<p class="approval-count">' + D.pl(rows.length, "موظف") + " على رأس العمل · " +
+          (ready.length === 0 ? "مفيش حد جاهز للإنهاء دلوقتي"
+            : ready.length === 1 ? "موظف واحد جاهز للإنهاء"
+            : ready.length === 2 ? "موظفان جاهزان للإنهاء"
+            : ready.length + " موظفين جاهزين للإنهاء") +
+          (ended.length ? " · مؤرشف: " + D.pl(ended.length, "ملف") : "") + "</p>" +
         '<div class="mobile-cards">' + (cards || '<p class="small muted">مفيش موظفين على رأس العمل.</p>') + "</div>" +
         (ended.length ? '<h3 style="margin:18px 0 8px">ملفات مؤرشفة</h3><div class="mobile-cards">' + endedCards + "</div>" : "")
     };
