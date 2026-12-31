@@ -98,7 +98,7 @@ function makeEnv() {
     Utilities: {
       sleep: function () {}, getUuid: function () { return 'uuid-' + Math.random().toString(36).slice(2, 10); },
       computeDigest: function (a, t) { return Array.prototype.map.call(crypto.createHash('sha256').update(String(t)).digest(), function (b) { return b > 127 ? b - 256 : b; }); },
-      formatDate: function () { return '2026010112'; },
+      formatDate: function (d) { return new Date(d || Date.now()).toISOString(); },
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }
     },
     SpreadsheetApp: fake.SpreadsheetApp
@@ -116,7 +116,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
-    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, runPayroll_: runPayroll_,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, saveTraining_: saveTraining_, enrollTraining_: enrollTraining_, setEnrollmentStatus_: setEnrollmentStatus_, saveCustody_: saveCustody_, returnCustody_: returnCustody_, saveOnboardingTask_: saveOnboardingTask_, onboardingData_: onboardingData_, runPayroll_: runPayroll_,' +
     ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -450,6 +450,62 @@ function load(env) {
   }
   bad('من غير موضوع مرفوض', { token: mgrTok, grievance: { details: 'x' } }, 'موضوع التظلم مطلوب');
   bad('من غير تفاصيل مرفوض', { token: mgrTok, grievance: { subject: 'x' } }, 'تفاصيل التظلم');
+})();
+
+/* ---- 10) التدريب والعهد والتأهيل ---- */
+(function testTrainingCustodyOnboarding() {
+  console.log('\n[10] التدريب والعهد والتأهيل');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var es = ss.insertSheet('Employees');
+  es.appendRow(T.SHEETS.Employees);
+  es.appendRow(T.SHEETS.Employees.map(function (c) { return ({ id: 'emp_1', name: 'سلمى فتحي', status: 'active' })[c] || ''; }));
+  var us = ss.insertSheet('Users');
+  us.appendRow(T.SHEETS.Users);
+  us.appendRow(T.SHEETS.Users.map(function (c) { return ({ id: 'usr_1', name: 'هدى', role: 'hr_manager', active: 'true', employeeId: 'emp_9' })[c] || ''; }));
+  env.PropertiesService.getScriptProperties().setProperty('ADMIN_PIN', '12345678');
+  var ctx = T.requireAction_({ token: T.makeToken_('usr_1', 'hr_manager') }, 'saveTraining');
+
+  var tr = T.saveTraining_(ctx, { title: 'أساسيات الأمن السيبراني', provider: 'ITI', cost: '3000', hours: '12', mode: 'online' });
+  ok('البرنامج اتحفظ', !!tr.id && tr.status === 'planned', tr.status);
+  ok('التكلفة رقم', tr.cost === 3000, String(tr.cost));
+  ok('مين أنشأه اتسجل', tr.createdBy === 'هدى', tr.createdBy);
+  ok('اسم البرنامج مطلوب', (function () { try { T.saveTraining_(ctx, {}); return false; } catch (e) { return String(e.message).indexOf('اسم البرنامج') >= 0; } })());
+
+  var en = T.enrollTraining_(ctx, { trainingId: tr.id, employeeId: 'emp_1' });
+  ok('الترشيح اتحفظ', !!en.id && en.status === 'nominated', en.status);
+  ok('اسم الموظف اتنسخ', en.employeeName === 'سلمى فتحي', en.employeeName);
+  ok('مفيش ترشيح مكرر', (function () { try { T.enrollTraining_(ctx, { trainingId: tr.id, employeeId: 'emp_1' }); return false; } catch (e) { return String(e.message).indexOf('بالفعل') >= 0; } })());
+  ok('برنامج مش موجود مرفوض', (function () { try { T.enrollTraining_(ctx, { trainingId: 'trn_x', employeeId: 'emp_1' }); return false; } catch (e) { return String(e.message).indexOf('البرنامج مش موجود') >= 0; } })());
+
+  var done = T.setEnrollmentStatus_(ctx, en.id, 'completed', 92, 'https://example.invalid/cert.pdf');
+  ok('الحالة اتحدثت', done.status === 'completed', done.status);
+  ok('الدرجة اتسجلت', done.score === 92, String(done.score));
+  ok('تاريخ الإتمام اتسجل', !!done.completedAt);
+  ok('درجة بره النطاق مرفوضة', (function () { try { T.setEnrollmentStatus_(ctx, en.id, 'completed', 140); return false; } catch (e) { return String(e.message).indexOf('من 0 لـ 100') >= 0; } })());
+
+  var cu = T.saveCustody_(ctx, { employeeId: 'emp_1', itemType: 'laptop', itemName: 'لابتوب Dell', value: '25000', serial: 'SN-1' });
+  ok('العهدة اتحفظت', !!cu.id && cu.status === 'handed', cu.status);
+  ok('تاريخ التسليم افتراضي', /^\d{4}-\d{2}-\d{2}$/.test(String(cu.handedAt)), String(cu.handedAt));
+  var ret = T.returnCustody_(ctx, cu.id, 'اتسلمت بحالة كويسة');
+  ok('الاسترداد غيّر الحالة', ret.status === 'returned', ret.status);
+  ok('تاريخ الاسترداد اتسجل', !!ret.returnedAt);
+  ok('مفيش استرداد مرتين', (function () { try { T.returnCustody_(ctx, cu.id); return false; } catch (e) { return String(e.message).indexOf('بالفعل') >= 0; } })());
+
+  var ot = T.saveOnboardingTask_(ctx, { employeeId: 'emp_1', task: 'توقيع العقد', owner: 'HR', dueDate: '2026-12-31' });
+  ok('مهمة التأهيل اتحفظت', !!ot.id && ot.done === false);
+  var ot2 = T.saveOnboardingTask_(ctx, { id: ot.id, employeeId: 'emp_1', task: 'توقيع العقد', done: 'true' });
+  ok('المهمة اتقفلت', ot2.done === true && !!ot2.doneAt, String(ot2.done));
+  var od = T.onboardingData_(ctx);
+  ok('ملخص التأهيل بيعدّ صح', od.summary.open === 0 && od.summary.done === 1, JSON.stringify(od.summary));
+
+  /* الصلاحيات */
+  ok('مسؤول الرواتب ممنوع من التدريب', (function () {
+    us.appendRow(T.SHEETS.Users.map(function (c) { return ({ id: 'usr_2', name: 'منى', role: 'payroll_officer', active: 'true', employeeId: 'emp_8' })[c] || ''; }));
+    try { T.requireAction_({ token: T.makeToken_('usr_2', 'payroll_officer') }, 'saveTraining'); return false; }
+    catch (e) { return true; }
+  })());
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

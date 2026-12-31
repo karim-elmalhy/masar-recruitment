@@ -207,6 +207,15 @@ function doPost(e) {
       /* ===== v10: التظلمات — الموظف بقدّم لنفسه، وHR بيقرر ===== */
       case 'saveGrievance':   return json_(saveGrievance_(body));
       case 'decideGrievance': return json_(decideGrievance_(requireAction_(body, 'decideGrievance'), body.id || '', body.decision || '', body.note || ''));
+      /* ===== v10: التدريب والعهد والتأهيل ===== */
+      case 'saveTraining':    return json_(saveTraining_(requireAction_(body, 'saveTraining'), body.training || {}));
+      case 'deleteTraining':  requireAction_(body, 'deleteTraining'); if (!deleteRow_('Trainings', body.id)) throw new Error('البرنامج مش موجود'); return json_({ ok: true });
+      case 'enrollTraining':  return json_(enrollTraining_(requireAction_(body, 'enrollTraining'), body.enrollment || {}));
+      case 'setEnrollmentStatus': return json_(setEnrollmentStatus_(requireAction_(body, 'setEnrollmentStatus'), body.id || '', body.status || '', body.score, body.certificateUrl || ''));
+      case 'saveCustody':     return json_(saveCustody_(requireAction_(body, 'saveCustody'), body.custody || {}));
+      case 'returnCustody':   return json_(returnCustody_(requireAction_(body, 'returnCustody'), body.id || '', body.note || ''));
+      case 'saveOnboardingTask': return json_(saveOnboardingTask_(requireAction_(body, 'saveOnboardingTask'), body.task || {}));
+      case 'onboardingData':  return json_(onboardingData_(requireAction_(body, 'onboardingData')));
       case 'saveRequest':     requireAction_(body, 'saveRequest'); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
       case 'deleteRequest':   requireAction_(body, 'deleteRequest'); if (!deleteRow_('Requests', body.id)) throw new Error('الطلب غير موجود'); return json_({ ok: true });
       /* ===== المرحلة التاسعة: سجل التغييرات والإشعارات ===== */
@@ -611,6 +620,156 @@ function decideGrievance_(ctx, id, decision, note) {
   return { ok: true, grievance: rec };
 }
 
+/* ---------- v10: التدريب والعهد والتأهيل ---------- */
+var TRAINING_STATUS = ['planned', 'open', 'running', 'done', 'cancelled'];
+var ENROLL_STATUS = ['nominated', 'enrolled', 'attended', 'completed', 'dropped'];
+var CUSTODY_STATUS = ['handed', 'returned', 'lost'];
+
+function findEmp_(id) {
+  return readAll_('Employees').filter(function (e) { return String(e.id) === String(id); })[0] || null;
+}
+
+function saveTraining_(ctx, t) {
+  var rec = merge_({}, t);
+  if (!rec.title) throw new Error('اسم البرنامج مطلوب');
+  if (rec.status && TRAINING_STATUS.indexOf(rec.status) < 0) throw new Error('حالة برنامج غير معروفة');
+  rec.status = rec.status || 'planned';
+  rec.cost = numOr0_(rec.cost);
+  rec.hours = numOr0_(rec.hours);
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Trainings', rec.id);
+    if (!cur) throw new Error('البرنامج مش موجود');
+    rec = merge_(cur, rec);
+    updateRow_('Trainings', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    rec.createdBy = (ctx && ctx.user && (ctx.user.name || ctx.user.id)) || 'المالك';
+    appendRow_('Trainings', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function enrollTraining_(ctx, e) {
+  if (!e.trainingId) throw new Error('البرنامج مطلوب');
+  if (!e.employeeId) throw new Error('الموظف مطلوب');
+  var tr = readAll_('Trainings').filter(function (x) { return String(x.id) === String(e.trainingId); })[0];
+  if (!tr) throw new Error('البرنامج مش موجود');
+  var emp = findEmp_(e.employeeId);
+  if (!emp) throw new Error('الموظف مش موجود');
+  var dup = readAll_('TrainingEnrollments').filter(function (x) {
+    return String(x.trainingId) === String(e.trainingId) && String(x.employeeId) === String(e.employeeId);
+  })[0];
+  if (dup) throw new Error('الموظف مرحّل على البرنامج ده بالفعل');
+  var rec = merge_({}, e);
+  rec.id = uid_();
+  rec.employeeName = emp.name || '';
+  rec.status = ENROLL_STATUS.indexOf(rec.status) >= 0 ? rec.status : 'nominated';
+  rec.createdAt = rec.updatedAt = nowIso_();
+  appendRow_('TrainingEnrollments', rec);
+  cacheClear_();
+  return rec;
+}
+
+function setEnrollmentStatus_(ctx, id, status, score, certUrl) {
+  if (!id) throw new Error('الترشيح مطلوب');
+  if (ENROLL_STATUS.indexOf(String(status)) < 0) throw new Error('حالة ترشيح غير معروفة');
+  var rec = findRow_('TrainingEnrollments', id);
+  if (!rec) throw new Error('الترشيح مش موجود');
+  rec.status = String(status);
+  if (score !== undefined && score !== null && score !== '') {
+    var sc = Number(score);
+    if (isNaN(sc) || sc < 0 || sc > 100) throw new Error('الدرجة لازم تكون من 0 لـ 100');
+    rec.score = sc;
+  }
+  if (certUrl) rec.certificateUrl = String(certUrl);
+  if (String(status) === 'completed') rec.completedAt = nowIso_();
+  rec.updatedAt = nowIso_();
+  updateRow_('TrainingEnrollments', rec);
+  cacheClear_();
+  return rec;
+}
+
+function saveCustody_(ctx, c) {
+  var rec = merge_({}, c);
+  if (!rec.employeeId) throw new Error('الموظف مطلوب');
+  if (!rec.itemName) throw new Error('اسم العهدة مطلوب');
+  var emp = findEmp_(rec.employeeId);
+  if (!emp) throw new Error('الموظف مش موجود');
+  rec.employeeName = emp.name || '';
+  rec.value = numOr0_(rec.value);
+  if (rec.status && CUSTODY_STATUS.indexOf(rec.status) < 0) throw new Error('حالة عهدة غير معروفة');
+  rec.status = rec.status || 'handed';
+  rec.handedAt = rec.handedAt || nowIso_().slice(0, 10);
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Custody', rec.id);
+    if (!cur) throw new Error('العهدة مش موجودة');
+    rec = merge_(cur, rec);
+    updateRow_('Custody', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Custody', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function returnCustody_(ctx, id, note) {
+  if (!id) throw new Error('العهدة مطلوبة');
+  var rec = findRow_('Custody', id);
+  if (!rec) throw new Error('العهدة مش موجودة');
+  if (String(rec.status) === 'returned') throw new Error('العهدة مستردة بالفعل');
+  rec.status = 'returned';
+  rec.returnedAt = nowIso_().slice(0, 10);
+  if (note) rec.note = String(note).slice(0, 1000);
+  rec.updatedAt = nowIso_();
+  updateRow_('Custody', rec);
+  cacheClear_();
+  return rec;
+}
+
+function saveOnboardingTask_(ctx, t) {
+  var rec = merge_({}, t);
+  if (!rec.employeeId) throw new Error('الموظف مطلوب');
+  if (!rec.task) throw new Error('اسم المهمة مطلوب');
+  var emp = findEmp_(rec.employeeId);
+  if (!emp) throw new Error('الموظف مش موجود');
+  rec.employeeName = emp.name || '';
+  rec.done = String(rec.done) === 'true' || rec.done === true;
+  if (rec.done) rec.doneAt = rec.doneAt || nowIso_().slice(0, 10);
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('OnboardingTasks', rec.id);
+    if (!cur) throw new Error('المهمة مش موجودة');
+    rec = merge_(cur, rec);
+    updateRow_('OnboardingTasks', rec);
+  } else {
+    rec.id = uid_();
+    rec.createdAt = rec.updatedAt;
+    appendRow_('OnboardingTasks', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function onboardingData_(ctx) {
+  var tasks = readAll_('OnboardingTasks');
+  var emps = readAll_('Employees').filter(function (e) { return String(e.status) === 'active'; });
+  return {
+    ok: true,
+    tasks: tasks,
+    employees: emps.map(function (e) { return { id: e.id, code: e.code, name: e.name, jobTitle: e.jobTitle, hireDate: e.hireDate }; }),
+    summary: {
+      open: tasks.filter(function (t) { return !t.done; }).length,
+      done: tasks.filter(function (t) { return !!t.done; }).length
+    }
+  };
+}
+
 function hrData_(ctx) {
   var data = hrDataAll_();
   if (!ctx || !ctx.role || ctx.owner) return data;
@@ -707,6 +866,9 @@ var ACTION_DOMAIN = {
   saveReview: 'performance',
   deleteReview: 'performance',
   savePenalty: 'relations', deletePenalty: 'relations', decideGrievance: 'relations', saveGrievance: 'relations',
+  saveTraining: 'training', deleteTraining: 'training', enrollTraining: 'training', setEnrollmentStatus: 'training',
+  saveCustody: 'assets', returnCustody: 'assets',
+  saveOnboardingTask: 'onboarding', onboardingData: 'onboarding',
   saveRequest: 'requests',
   deleteRequest: 'requests',
   auditList: 'audit',
@@ -747,7 +909,7 @@ var ACTION_DOMAIN = {
 var ROLE_DOMAINS = {
   hr_admin: ['*'],
   hr_manager: ['core', 'recruitment', 'employees', 'departments', 'attendance', 'leaves',
-    'documents', 'requests', 'performance', 'letters', 'relations'],
+    'documents', 'requests', 'performance', 'letters', 'relations', 'training', 'assets', 'onboarding'],
   payroll_officer: ['core', 'payroll'],
   recruiter: ['core', 'recruitment'],
   manager: [],
