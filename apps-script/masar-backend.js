@@ -63,7 +63,7 @@ var SHEETS = {
     'basicSalary','allowances','insuranceNo','bankAccount','leaveGroupCode',
     'phonePunchAllowed','phonePunchLocationId','phonePunchDeviceId',
     'status','documents','notes','createdAt','updatedAt',
-    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths'],
+    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths','endDate'],
   /* ===== v10: جداول إضافية ===== */
   Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','appliedMonth','appliedRunId','createdAt','updatedAt'],
   Grievances: ['id','employeeId','employeeName','subject','details','against','status','decision','decidedBy','decidedAt','createdAt','updatedAt'],
@@ -81,7 +81,9 @@ var SHEETS = {
   Payroll: ['id','month','employeeId','employeeName','basic','allowances','overtime','bonus',
     'absenceDeduction','insurance','tax','otherDeductions','net','status','note','runId','createdAt','updatedAt',
     'gross','insuranceBase','employeeInsurance','employerInsurance','taxBase','martyrsFund',
-    'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt','costToCompany','itemsJson'],
+    'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt','costToCompany','itemsJson',
+    /* خصم التأخير كان بيتحسب في الصافي ومش بيتخزن — يعني القسيمة بتقل من غير سطر يفسرها */
+    'lateMinutes','lateDeduction','lateBracket'],
   Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments',
     'remaining','startMonth','status','note','createdAt','updatedAt'],
   Reviews: ['id','employeeId','employeeName','cycleId','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
@@ -200,6 +202,8 @@ function doPost(e) {
       case 'deleteDocument':  requireAction_(body, 'deleteDocument'); if (!deleteRow_('Documents', body.id)) throw new Error('المستند غير موجود'); return json_({ ok: true });
       case 'myDocuments':     return json_(myDocuments_(body.token || ''));
       case 'employeeDocuments': requireAction_(body, 'employeeDocuments'); return json_(documentsFor_(body.employeeId || ''));
+      /* تسوية نهاية الخدمة: كل الأرقام بتتحسب هنا، والشاشة بتعرضها زي ما هي */
+      case 'settlement':      requireAction_(body, 'settlement'); return json_(settlementFor_(body.employeeId || '', body.endDate || ''));
       case 'saveShift':       requireAction_(body, 'saveShift'); return json_({ ok: true, shift: saveShift_(body.shift || {}) });
       case 'deleteShift':     requireAction_(body, 'deleteShift'); if (!deleteRow_('Shifts', body.id)) throw new Error('الوردية غير موجودة'); return json_({ ok: true });
       case 'savePermission':  requireAction_(body, 'savePermission'); return json_({ ok: true, permission: savePermission_(body.permission || {}) });
@@ -1194,6 +1198,7 @@ var ACTION_DOMAIN = {
   saveDocument: 'documents',
   deleteDocument: 'documents',
   employeeDocuments: 'employees',
+  settlement: 'employees',
   saveShift: 'attendance',
   deleteShift: 'attendance',
   savePermission: 'attendance',
@@ -1297,7 +1302,8 @@ var GROUP_OVERRIDE = {
   deleteEmployee: 'employees.archive', archiveEmployee: 'employees.archive', restoreEmployee: 'employees.archive',
   approvePayroll: 'payroll.approve', runPayroll: 'payroll.run', bankFile: 'payroll.bank', payrollSettings: 'payroll.settings',
   saveSetting: 'settings.write', saveSettings: 'settings.write', uploadLogo: 'settings.write', expiryAlerts: 'settings.read',
-  leavePolicy: 'leaves.read', lettersData: 'letters.read', cyclesData: 'performance.read'
+  leavePolicy: 'leaves.read', lettersData: 'letters.read', cyclesData: 'performance.read',
+  settlement: 'employees.read'
 };
 Object.keys(ACTION_DOMAIN).forEach(function (a) {
   ACTION_GROUP[a] = GROUP_OVERRIDE[a] || (ACTION_DOMAIN[a] + '.write');
@@ -1568,6 +1574,91 @@ function cacheClear_() { CACHE_ = {}; }
 /* ===== مسار — الموظفين والإدارات والحضور + بيانات الموظف وفريق المدير =====
    ملف من مجموعة ملفات الباك-إند. كل الملفات بتتحط في نفس مشروع
    Apps Script وبتشارك نفس النطاق العام، فترتيب اللصق مش مهم. */
+
+/* ===== تسوية نهاية الخدمة =====
+   الأرقام كلها من الإعدادات: مكافأة (شهور × أجر شهري) + بدل إجازات متبقية
+   + مرتب الشهر الأخير بالتناسب − السلف المتبقية. الشاشة بتعرض البنود زي ما هي. */
+function settlementFor_(employeeId, endDate) {
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(employeeId); })[0];
+  if (!emp) throw new Error('الموظف غير موجود');
+  var end = String(endDate || emp.endDate || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new Error('تاريخ نهاية الخدمة مطلوب بصيغة YYYY-MM-DD');
+  var hire = String(emp.hireDate || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hire)) throw new Error('تاريخ التعيين مش مسجل — من غيره مفيش خدمة تتحسب');
+  if (end < hire) throw new Error('تاريخ نهاية الخدمة قبل تاريخ التعيين');
+
+  function r2(n) { return Math.round(n * 100) / 100; }
+
+  /* الأجر الشهري: من بنود المرتب لو فيها بند أساسي، وإلا من ملف الموظف */
+  var items = salaryItemsFor_(employeeId);
+  var hasBasic = items.some(function (it) { return String(it.kind) === 'basic'; });
+  var totals = hasBasic ? salaryTotalsFromItems_(items) : null;
+  var basic = hasBasic ? totals.basic : numOr0_(emp.basicSalary);
+  var allowances = hasBasic ? totals.allowances : numOr0_(emp.allowances);
+  var monthly = r2(basic + allowances);
+
+  /* الخدمة: سنين كاملة (الكسر مش بيدخل في المكافأة) */
+  var years = (new Date(end + 'T00:00:00Z') - new Date(hire + 'T00:00:00Z')) / (365.25 * 86400000);
+  var fullYears = Math.floor(years);
+
+  var first5 = settingNum_('settlement.gratuity.first5Months', 1);
+  var after5 = settingNum_('settlement.gratuity.after5Months', 1.5);
+  var minYears = settingNum_('settlement.gratuity.minYears', 1);
+  var gratuityMonths = 0;
+  if (fullYears >= minYears) {
+    gratuityMonths = Math.min(fullYears, 5) * first5 + Math.max(0, fullYears - 5) * after5;
+  }
+  var gratuity = r2(gratuityMonths * monthly);
+
+  /* بدل الإجازات المتبقية (السنوي) بأجر اليوم */
+  var year = end.slice(0, 4);
+  var bal = balanceFor_(employeeId, year, 'annual') || {};
+  var leaveDays = numOr0_(bal.remaining);
+  var basis = settingNum_('settlement.dailyWageBasis', 30) || 30;
+  var dailyWage = r2(monthly / basis);
+  var leavePayout = r2(leaveDays * monthly / basis);
+
+  /* السلف المتبقية */
+  var loanOutstanding = 0, loanIds = [];
+  readAll_('Loans').filter(function (l) {
+    return String(l.employeeId) === String(employeeId) && String(l.status) === 'active';
+  }).forEach(function (l) {
+    var amount = numOr0_(l.amount);
+    var count = numOr0_(l.installments);
+    var paid = numOr0_(l.paidInstallments);
+    var monthlyInst = numOr0_(l.monthlyDeduction) || (count ? amount / count : 0);
+    var left = Math.max(0, amount - (paid * monthlyInst));
+    if (left > 0) { loanOutstanding += left; loanIds.push(l.id); }
+  });
+  loanOutstanding = r2(loanOutstanding);
+
+  /* مرتب الشهر الأخير بالتناسب: لو نهاية الخدمة في نص الشهر */
+  var month = end.slice(0, 7);
+  var monthEnd = (function (m) {
+    var p = m.split('-');
+    var d = new Date(Date.UTC(Number(p[0]), Number(p[1]), 0));
+    return Utilities.formatDate(d, 'UTC', 'yyyy-MM-dd');
+  })(month);
+  var workDaysPerMonth = payrollNum_('payroll.workDaysPerMonth', 26) || 26;
+  var partial = end < monthEnd;
+  var workedDays = partial ? workingDays_(month + '-01', end).days : workDaysPerMonth;
+  var partialSalary = partial ? r2(monthly * workedDays / workDaysPerMonth) : 0;
+
+  var total = r2(gratuity + leavePayout + partialSalary - loanOutstanding);
+  return {
+    ok: true, employeeId: emp.id, employeeName: emp.name, employeeCode: emp.code || '',
+    hireDate: hire, endDate: end,
+    serviceYears: Math.round(years * 100) / 100, fullYears: fullYears,
+    monthlyWage: monthly, basic: r2(basic), allowances: r2(allowances), dailyWage: dailyWage,
+    gratuityMonths: gratuityMonths, gratuity: gratuity,
+    leaveDays: leaveDays, leavePayout: leavePayout,
+    partialMonth: partial ? month : '', workedDays: partial ? workedDays : 0,
+    workDaysPerMonth: workDaysPerMonth, partialSalary: partialSalary,
+    loanOutstanding: loanOutstanding, loanIds: loanIds,
+    total: total,
+    note: partial ? 'مرتب الشهر الأخير محسوب على ' + workedDays + ' يوم عمل من ' + workDaysPerMonth : 'الشهر الأخير كامل — مفيش مرتب جزئي'
+  };
+}
 
 function saveEmployee_(employee) {
   if (!employee.name) throw new Error('اسم الموظف مطلوب');
@@ -3118,7 +3209,12 @@ var PAYROLL_SETTING_DEFAULTS = [
   { key: 'payroll.overtime.rate', value: 1.5, label: 'معامل الأجر الإضافي', note: 'محتاج مراجعة من محاسب — 1.5× أجر الساعة.' },
   { key: 'payroll.loan.maxPercent', value: 20, label: 'أقصى خصم سلفة من الراتب %', note: 'سياسة داخلية.' },
   { key: 'payroll.workDaysPerMonth', value: 26, label: 'أيام العمل في الشهر (لحساب خصم الغياب)', note: 'سياسة داخلية — عرف السوق 26 يومًا، عدّلها لو شركتك 22.' },
-  { key: 'payroll.currency', value: 'EGP', label: 'العملة', note: 'تظهر في كشف الراتب وملف البنك.' }
+  { key: 'payroll.currency', value: 'EGP', label: 'العملة', note: 'تظهر في كشف الراتب وملف البنك.' },
+  /* تسوية نهاية الخدمة — الأرقام دي سياسة داخلية محتاجة تأكيد محاسب، مش فتوى قانونية */
+  { key: 'settlement.gratuity.first5Months', value: 1, label: 'مكافأة نهاية الخدمة: شهور عن كل سنة (أول 5 سنين)', note: 'محتاج مراجعة من محاسب — الافتراضي شهر عن كل سنة من أول 5 سنين.' },
+  { key: 'settlement.gratuity.after5Months', value: 1.5, label: 'مكافأة نهاية الخدمة: شهور عن كل سنة (بعد 5 سنين)', note: 'محتاج مراجعة من محاسب — الافتراضي شهر ونص عن كل سنة بعد الخمسة.' },
+  { key: 'settlement.gratuity.minYears', value: 1, label: 'أقل مدة خدمة لاستحقاق المكافأة (سنين)', note: 'أقل من كده مفيش مكافأة.' },
+  { key: 'settlement.dailyWageBasis', value: 30, label: 'أساس أجر اليوم (يوم/شهر)', note: 'بيستخدم في بدل الإجازات المتبقية — 30 يوم.' }
 ];
 
 function seedPayrollSettings_() {
