@@ -820,6 +820,7 @@
       '<div class="stack" style="gap:8px">' +
         '<button class="btn" data-act="print-emp-file" data-id="' + esc(e.id) + '">طباعة الملف</button>' +
         '<button class="btn" data-act="emp-export" data-id="' + esc(e.id) + '">تصدير الملف (Excel)</button>' +
+        '<button class="btn" data-act="emp-settle" data-id="' + esc(e.id) + '">تسوية نهاية الخدمة</button>' +
         '<button class="btn" data-act="go" data-id="employees">رجوع للقائمة</button>' +
         '<button class="btn" data-act="forms-for-emp" data-emp="' + esc(e.id) + '">نماذج وطباعة</button>' +
         '<button class="btn" data-act="emp-goto" data-id="documents" data-emp="' + esc(e.id) + '">مستندات الموظف</button>' +
@@ -832,6 +833,71 @@
           : "") +
         '<button class="btn" data-act="close-modal">إغلاق</button>' +
       "</div>");
+  };
+
+  /* تسوية نهاية الخدمة: الأرقام كلها من إجراء settlement في السيرفر — الشاشة
+     بتعرض البنود زي ما هي، والطباعة بتطلع نفس الأرقام */
+  A["emp-settle"] = function (id) {
+    var e = empById(id || S.sel);
+    if (!e) return;
+    var today = new Date().toISOString().slice(0, 10);
+    D.modal("<h2>تسوية نهاية الخدمة — " + esc(e.name || "") + "</h2>" +
+      '<div class="field"><label for="stEnd">آخر يوم عمل</label><input class="input ltr" id="stEnd" type="date" value="' + esc(e.endDate || today) + '"></div>' +
+      '<div class="stack" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="emp-settle-run" data-id="' + esc(e.id) + '">احسب التسوية</button>' +
+      '<button class="btn" data-act="close-modal">إغلاق</button></div>' +
+      '<div id="stOut" style="margin-top:12px"></div>');
+  };
+
+  A["emp-settle-run"] = function (id) {
+    var e = empById(id || S.sel);
+    if (!e) return;
+    var endEl = document.getElementById("stEnd");
+    var end = endEl ? endEl.value : "";
+    if (!end) { D.toast("اختار آخر يوم عمل", true); return; }
+    D.api({ action: "settlement", pin: S.pin, employeeId: e.id, endDate: end }).then(function (r) {
+      var out = document.getElementById("stOut");
+      if (!out) return;
+      function row(label, value, sub) {
+        return '<tr><td>' + esc(label) + (sub ? '<div class="cell-sub">' + esc(sub) + "</div>" : "") +
+          '</td><td class="money"><b>' + esc(D.money(value)) + "</b></td></tr>";
+      }
+      out.innerHTML = '<div class="card"><div class="card-head"><h3>كشف التسوية</h3><span class="spacer"></span>' +
+          '<button class="btn small" data-act="emp-settle-print" data-id="' + esc(e.id) + '">طباعة</button></div>' +
+        '<div class="table-wrap"><table class="data"><tbody>' +
+          row("مكافأة نهاية الخدمة", r.gratuity, D.pl(r.fullYears, "سنة") + " خدمة × " + r.gratuityMonths + " شهر") +
+          row("بدل الإجازات المتبقية", r.leavePayout, D.pl(r.leaveDays, "يوم") + " × " + D.money(r.dailyWage)) +
+          (r.partialSalary ? row("مرتب الشهر الأخير بالتناسب", r.partialSalary, D.pl(r.workedDays, "يوم عمل") + " من " + D.pl(r.workDaysPerMonth, "يوم")) : "") +
+          (r.loanOutstanding ? row("السلف المتبقية (خصم)", -r.loanOutstanding, "") : "") +
+          '<tr><td><b>الإجمالي المستحق</b></td><td class="money"><b>' + esc(D.money(r.total)) + "</b></td></tr>" +
+        "</tbody></table></div>" +
+        '<p class="small muted" style="margin-top:8px">' + esc(r.note || "") + "</p></div>";
+      S.lastSettle = r;
+    }).catch(function (err) {
+      D.toast((err && err.message) || "تعذّر حساب التسوية", true);
+    });
+  };
+
+  A["emp-settle-print"] = function () {
+    var r = S.lastSettle;
+    if (!r) { D.toast("احسب التسوية الأول", true); return; }
+    var w = window.open("", "_blank");
+    if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
+    var rows = [
+      ["مكافأة نهاية الخدمة", r.gratuity],
+      ["بدل الإجازات المتبقية", r.leavePayout]
+    ];
+    if (r.partialSalary) rows.push(["مرتب الشهر الأخير بالتناسب", r.partialSalary]);
+    if (r.loanOutstanding) rows.push(["السلف المتبقية", -r.loanOutstanding]);
+    w.document.open();
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تسوية نهاية الخدمة</title>' +
+      "<style>body{font-family:Arial;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px;text-align:right}</style></head><body>" +
+      "<h2>تسوية نهاية الخدمة</h2><p>" + esc(r.employeeName) + " — " + esc(r.employeeCode) + " · من " + esc(r.hireDate) + " إلى " + esc(r.endDate) + "</p>" +
+      "<table><tbody>" + rows.map(function (x) { return "<tr><td>" + esc(x[0]) + "</td><td>" + esc(D.money(x[1])) + "</td></tr>"; }).join("") +
+      "<tr><td><b>الإجمالي المستحق</b></td><td><b>" + esc(D.money(r.total)) + "</b></td></tr></tbody></table>" +
+      "<p style='font-size:12px;color:#666'>" + esc(r.note || "") + "</p></body></html>");
+    w.document.close();
+    w.focus();
+    setTimeout(function () { try { w.print(); } catch (err) {} }, 400);
   };
 
   /* تصدير ملف الموظف: البيانات + بنود المرتب + الإجازات والأرصدة في جدول واحد.
