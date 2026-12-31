@@ -364,3 +364,20 @@ table.data thead th { padding-inline: 12px; padding-block: 0; }
 }
 .pager .btn { min-height: 36px; padding-inline: 12px; }
 .pager .small { margin-inline-start: auto; }
+
+/* ---------- 19) هيدر الموقع على الموبايل: اللينكات تحت البراند مش برا الشاشة ---------- */
+@media (max-width: 760px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 8px; }
+  .topnav {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 14px;
+    padding-bottom: 2px;
+  }
+  .topnav::-webkit-scrollbar { display: none; }
+  .topnav a, .topnav .nav-ghost { white-space: nowrap; flex: 0 0 auto; }
+  .brand-sub { display: none; }
+}
