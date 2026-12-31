@@ -1364,6 +1364,8 @@
     var wraps = root.querySelectorAll(".table-wrap");
     Array.prototype.forEach.call(wraps, function (wrap) {
       if (wrap.getAttribute("data-carded") === "1") return;
+      /* الجداول اللي الشاشة قالت عليها «للديسكتوب بس» عندها كروت مكتوبة بنفسها */
+      if (wrap.closest && wrap.closest(".desk-only")) return;
       var table = wrap.querySelector("table");
       if (!table) return;
       var heads = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) { return (th.textContent || "").trim(); });
@@ -1426,6 +1428,23 @@
     });
   }
 
+  /* زر «تصدير» جوه الشاشة: يظهر بس لو فيه جدول فيه صفوف، وبيتحط مع أزرار الشاشة */
+  function mountExportInScreen() {
+    var content = $("content");
+    if (!content) return;
+    var t = content.querySelector("table.data, table");
+    var hasRows = t && t.querySelectorAll("tbody tr").length > 0;
+    if (!hasRows) return;
+    if (content.querySelector("[data-act=\"export-menu\"]")) return;
+    var host = content.querySelector(".file-actions") || content.querySelector(".page-head");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn small";
+    btn.setAttribute("data-act", "export-menu");
+    btn.textContent = "تصدير";
+    if (host) host.appendChild(btn);
+  }
+
   function render() {
     /* مفتاح الدخول: PIN للمالك أو توكن مستخدم مسمّى — الاتنين بيفتحوا اللوحة */
     if (!S.pin && !S.token) { $("appView").hidden = true; $("loginView").hidden = false; return; }
@@ -1458,6 +1477,7 @@
     $("content").innerHTML = focusBar + out.html;
     if (out.after) out.after();
     tablesToCards($("content"));
+    mountExportInScreen();
     $("sideNote").textContent = DEMO ? "وضع تجريبي — بيانات وهمية" : "متصل بالباك-إند";
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
@@ -1739,19 +1759,19 @@
       toast(kind === "excel" ? "اتصدّر Excel" : "اتفتح ملف الطباعة/PDF");
     }
     window.DashActions = window.DashActions || {};
-    window.DashActions["export-excel"] = function () { exportCurrent("excel"); };
-    window.DashActions["export-pdf"] = function () { exportCurrent("pdf"); };
-    /* زرارين تصدير في الشريط العلوي — بيشتغلوا على جدول الشاشة الحالية */
-    (function mountExport() {
-      var bar = document.querySelector(".topbar");
-      if (!bar || document.getElementById("exportBar")) return;
-      var wrap = document.createElement("div");
-      wrap.id = "exportBar";
-      wrap.style.cssText = "display:flex;gap:6px;margin-inline-start:8px";
-      wrap.innerHTML = '<button class="btn small" type="button" data-act="export-excel" title="تصدير Excel">Excel</button>' +
-        '<button class="btn small" type="button" data-act="export-pdf" title="طباعة / PDF">PDF</button>';
-      bar.appendChild(wrap);
-    })();
+    window.DashActions["export-excel"] = function () { closeModal(); exportCurrent("excel"); };
+    window.DashActions["export-pdf"] = function () { closeModal(); exportCurrent("pdf"); };
+    /* التصدير بقى سياقي: بيتحط جوه الشاشة اللي فيها جدول فعلاً (شوف mountExportInScreen) */
+    window.DashActions["export-menu"] = function () {
+      var t = currentTable();
+      if (!t) { toast("الشاشة دي مفيش فيها حاجة تتصدّر", true); return; }
+      modal("<h2>تصدير</h2>" +
+        '<div class="stack" style="gap:8px">' +
+          '<button class="btn primary" data-act="export-excel">Excel</button>' +
+          '<button class="btn" data-act="export-pdf">PDF / طباعة</button>' +
+          '<button class="btn" data-act="close-modal">إلغاء</button>' +
+        "</div>");
+    };
 
     document.addEventListener("change", function (ev) {
       var el = ev.target.closest ? ev.target.closest("select[data-act]") : null;

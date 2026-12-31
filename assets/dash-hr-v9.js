@@ -593,9 +593,9 @@
       perf: revCard + objCard,
       onb: onbCard
     };
-    var tabsBar = '<div class="file-actions" style="flex-wrap:wrap;gap:6px;margin:14px 0">' +
+    var tabsBar = '<div class="tab-strip" role="tablist" aria-label="أقسام ملف الموظف">' +
       EMP_TABS.map(function (t) {
-        return '<button class="btn small' + (tab === t[0] ? " primary" : "") + '" type="button" data-act="emp-tab" data-id="' + t[0] + '">' + esc(t[1]) + "</button>";
+        return '<button class="btn small tab' + (tab === t[0] ? " primary" : "") + '" type="button" role="tab" aria-selected="' + (tab === t[0] ? "true" : "false") + '" data-act="emp-tab" data-id="' + t[0] + '">' + esc(t[1]) + "</button>";
       }).join("") + "</div>";
 
     return {
@@ -604,18 +604,11 @@
       html: '<div class="file-head">' +
           '<button class="btn small" type="button" data-act="go" data-id="employees">رجوع</button>' +
           '<div class="avatar" aria-hidden="true">' + esc((e.name || "؟").trim().charAt(0)) + "</div>" +
-          "<div><h2>" + esc(e.name) + "</h2><div class=\"meta\">" +
-            [e.jobTitle, deptName(e.department), e.code].filter(Boolean).map(esc).join(" · ") + "</div></div>" +
           '<span class="badge ' + (e.status === "active" ? "ok" : "warn") + '">' + esc(EMP_STATUS[e.status] || "—") + "</span>" +
           '<div class="file-actions">' +
+            '<button class="btn small primary" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
             '<button class="btn small" data-act="print-emp-file" data-id="' + esc(e.id) + '">طباعة الملف</button>' +
-            '<button class="btn small" data-act="forms-for-emp" data-emp="' + esc(e.id) + '">نموذج</button>' +
-            '<button class="btn small" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل</button>' +
-            (canDo("employees.archive")
-              ? (e.status === "ended"
-                ? '<button class="btn small primary" data-act="restore-employee" data-id="' + esc(e.id) + '">استرجاع الملف</button>'
-                : '<button class="btn small danger" data-act="delete-employee" data-id="' + esc(e.id) + '">أرشفة</button>')
-              : "") +
+            '<button class="btn small" data-act="emp-more" data-id="' + esc(e.id) + '">المزيد</button>' +
           "</div></div>" +
         tabsBar +
         '<div class="file-layout"><div class="file-col">' + (contentByTab[tab] || summary) + "</div></div>"
@@ -727,6 +720,24 @@
     w.document.close();
     w.focus();
     setTimeout(function () { try { w.print(); } catch (err) {} }, 500);
+  };
+
+  A["emp-more"] = function (id) {
+    var e = empById(id || S.sel);
+    if (!e) return;
+    D.modal("<h2>المزيد — " + esc(e.name || "") + "</h2>" +
+      '<div class="stack" style="gap:8px">' +
+        '<button class="btn" data-act="forms-for-emp" data-emp="' + esc(e.id) + '">نماذج وطباعة</button>' +
+        '<button class="btn" data-act="emp-goto" data-id="documents" data-emp="' + esc(e.id) + '">مستندات الموظف</button>' +
+        '<button class="btn" data-act="emp-goto" data-id="leave_requests" data-emp="' + esc(e.id) + '">إجازات الموظف</button>' +
+        '<button class="btn" data-act="emp-goto" data-id="payslips" data-emp="' + esc(e.id) + '">قسائم الرواتب</button>' +
+        (canDo("employees.archive")
+          ? (e.status === "ended"
+            ? '<button class="btn primary" data-act="restore-employee" data-id="' + esc(e.id) + '">استرجاع الملف</button>'
+            : '<button class="btn danger" data-act="delete-employee" data-id="' + esc(e.id) + '">أرشفة الملف</button>')
+          : "") +
+        '<button class="btn" data-act="close-modal">إغلاق</button>' +
+      "</div>");
   };
 
   A["emp-tab"] = function (id) { S.empTab = id || "data"; D.render(); };

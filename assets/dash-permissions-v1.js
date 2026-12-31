@@ -96,19 +96,27 @@
 
     var apprCards = APPROVALS.map(function (a) {
       var yes = roleKeys.filter(function (r) { return has(roles[r] || [], a[1]); });
-      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(a[0]) + '</div><span class="spacer"></span>' +
-        '<span class="badge ' + (yes.length ? "ok" : "bad") + '">' + (yes.length ? "مفعّلة" : "مقفولة") + "</span></div>" +
-        '<div class="cell-sub">' + esc(yes.length ? yes.map(function (r) { return labels[r] || r; }).join(" · ") : "مفيش دور بيقدر يوافق") + "</div></div>";
+      var no = roleKeys.length - yes.length;
+      return '<div class="mobile-card perm-card"><div class="mc-top"><div class="mc-name">' + esc(a[0]) + "</div></div>" +
+        (yes.length
+          ? '<div class="chip-row">' + yes.map(function (r) {
+              return '<span class="chip ok">' + esc(labels[r] || r) + "</span>";
+            }).join("") + "</div>"
+          : '<p class="small muted" style="margin:6px 0 0">مفيش دور بيقدر يوافق على النوع ده</p>') +
+        (no ? '<p class="perm-rest">و' + no + " " + (no === 1 ? "دور" : no === 2 ? "دورين" : "أدوار") + " لأ</p>" : "") +
+        "</div>";
     }).join("");
 
     var roleCards = roleKeys.map(function (r) {
       var gs = roles[r] || [];
-      return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(labels[r] || r) + '</div><span class="spacer"></span>' +
-        '<span class="badge">' + (gs.indexOf("*") >= 0 ? "كل الصلاحيات" : D.pl(gs.length, "مجموعة").replace("مجموعة", "مجموعة")) + "</span></div>" +
-        '<div class="mc-meta" style="flex-direction:column;align-items:flex-start;gap:4px">' +
-          (gs.length ? gs.map(function (g) { return "<span>• " + esc(g === "*" ? "كل الصلاحيات" : gLabel(g)) + "</span>"; }).join("")
-                     : '<span style="color:#8a5a00">مفيش صلاحيات ممنوحة للدور ده</span>') +
-        "</div></div>";
+      var all = gs.indexOf("*") >= 0;
+      return '<div class="mobile-card perm-card"><div class="mc-top"><div class="mc-name">' + esc(labels[r] || r) + '</div><span class="spacer"></span>' +
+        '<span class="badge">' + (all ? "كل الصلاحيات" : D.pl(gs.length, "مجموعة")) + "</span></div>" +
+        (gs.length
+          ? '<div class="chip-row">' + (all ? '<span class="chip ok">كل الصلاحيات</span>'
+              : gs.map(function (g) { return '<span class="chip">' + esc(gLabel(g)) + "</span>"; }).join("")) + "</div>"
+          : '<p class="small muted" style="margin:6px 0 0">مفيش صلاحيات ممنوحة للدور ده</p>') +
+        "</div>";
     }).join("");
 
     return {
