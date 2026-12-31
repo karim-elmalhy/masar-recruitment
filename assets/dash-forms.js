@@ -124,6 +124,10 @@
         var ent = num(bal.entitled || bal.total || bal.annual || bal.balance) || 0;
         /* الأيام: من السجل لو متسجلة، وإلا من المدى (من/إلى) بدون الجمعة والسبت */
         var days = r ? num(r.days) || leaveDays(r.fromDate, r.toDate) : 0;
+        var hasBal = !!(bal && bal.employeeId);
+        var lb = (window.LeaveMath || {}).rows
+          ? window.LeaveMath.rows(hasBal ? ent : null, hasBal ? used : null, days)
+          : { before: "—", after: "—" };
         return [
           { title: "بيانات الموظف", rows: employeeLine(e) },
           { title: "بيانات الطلب", rows: [
@@ -132,9 +136,9 @@
             ["إلى تاريخ", r ? dt(r.toDate) : ""],
             ["عدد الأيام", r ? String(days) : ""],
             ["تاريخ العودة للعمل", r && r.toDate ? dt(nextDay(r.toDate)) : ""],
-            ["الرصيد قبل الطلب", ent ? String(ent) + " يوم" : ""],
-            ["الرصيد بعد الطلب", ent ? String(Math.max(0, ent - used - days)) + " يوم" : ""],
-            ["من ينوب عني في العمل", ""],
+            ["الرصيد قبل الطلب", lb.before],
+            ["الرصيد بعد الطلب", lb.after],
+            ["من ينوب عني في العمل", r ? (r.substituteName || r.substitute || "") : ""],
             ["رقم التواصل أثناء الإجازة", e ? (e.phone || "") : ""],
             ["السبب", r ? (r.reason || "") : ""]
           ] }

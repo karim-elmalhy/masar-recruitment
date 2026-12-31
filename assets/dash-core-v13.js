@@ -330,7 +330,7 @@
       });
     }
     var leaves = [
-      { id: "lv_demo_1", employeeId: "emp_demo_1", type: "annual", fromDate: month + "-20", toDate: month + "-24", days: 5, status: "pending", createdAt: month + "-12" },
+      { id: "lv_demo_1", employeeId: "emp_demo_1", type: "annual", fromDate: month + "-20", toDate: month + "-24", days: 5, status: "pending", substituteName: "مريم سعيد", createdAt: month + "-12" },
       { id: "lv_demo_2", employeeId: "emp_demo_3", type: "sick", fromDate: month + "-15", toDate: month + "-16", days: 2, status: "pending", createdAt: month + "-14" },
       { id: "lv_demo_3", employeeId: "emp_demo_4", type: "casual", fromDate: month + "-08", toDate: month + "-08", days: 1, status: "approved", createdAt: month + "-06" },
       { id: "lv_demo_4", employeeId: "emp_demo_6", type: "annual", fromDate: prev + "-25", toDate: prev + "-28", days: 4, status: "approved", createdAt: prev + "-20" }

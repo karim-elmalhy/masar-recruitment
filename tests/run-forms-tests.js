@@ -22,5 +22,20 @@ ok('1000000', A.amount(1000000), 'مليون جنيه');
 ok('1250000', A.amount(1250000), 'مليون ومائتان وخمسون ألف جنيه');
 ok('صفر', A.amount(0), 'صفر جنيه');
 ok('اسم عملة تاني', A.amount(3, { one: 'دولار واحد', two: 'دولاران', few: 'دولارات', many: 'دولارًا', single: 'دولار' }), 'ثلاثة دولارات');
+
+console.log('\n[رصيد الإجازة في النموذج]');
+var LM = require('../assets/leave-math.js');
+function bal(label, ent, used, days, wantBefore, wantAfter) {
+  var r = LM.rows(ent, used, days);
+  ok(label + ' (قبل)', r.before, wantBefore);
+  ok(label + ' (بعد)', r.after, wantAfter);
+  if (r.ok && !r.short) ok(label + ' (المعادلة)', r.beforeN - days, r.afterN);
+}
+bal('من غير استخدام', 21, 0, 5, '21 يوم', '16 يوم');
+bal('فيه استخدام', 21, 3, 5, '18 يوم', '13 يوم');
+bal('طلب أكبر من المتاح', 21, 20, 5, '1 يوم', 'الرصيد لا يكفي');
+ok('من غير استحقاق', LM.rows(null, 3, 5).before, '—');
+ok('من غير بيانات استخدام', LM.rows(21, null, 5).after, '—');
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);
