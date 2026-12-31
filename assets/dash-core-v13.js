@@ -998,6 +998,16 @@
     var t = $("toast");
     t.firstElementChild.textContent = msg;
     t.className = "toast" + (isError ? " error" : "");
+    /* على الموبايل: شريط مدمج فوق المحتوى بدل فقاعة عائمة — مش بيغطّي أي كارت */
+    var content = $("content");
+    var narrow = window.matchMedia("(max-width: 600px)").matches;
+    if (narrow && content && content.parentElement) {
+      t.classList.add("inline");
+      if (t.nextElementSibling !== content) content.parentElement.insertBefore(t, content);
+    } else if (t.parentElement !== document.body) {
+      t.classList.remove("inline");
+      document.body.appendChild(t);
+    }
     t.hidden = false;
     clearTimeout(toast._t);
     toast._t = setTimeout(function () { t.hidden = true; }, 4200);
