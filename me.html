@@ -484,15 +484,54 @@
     });
   }
 
+  function loadProfile() {
+    var s = session();
+    if (!s || !s.token) return;
+    api({ action: "myProfile", token: s.token }).then(function (r) {
+      S.profile = r && r.ok ? r : { ok: false, error: (r && r.error) || "تعذّر تحميل بياناتك" };
+      render();
+    }).catch(function (e) { S.profile = { ok: false, error: e.message || "تعذّر تحميل بياناتك" }; render(); });
+  }
+
+  var STATUS_LABEL = { pending: "مستني قرار", in_progress: "قيد المراجعة", approved: "موافقة", done: "اتنفّذ", rejected: "مرفوض" };
+
   function viewProfile(d) {
     var e = d.employee || {};
-    function row(l, v) { return '<div class="me-row"><span class="muted">' + esc(l) + "</span><b>" + esc(v || "—") + "</b></div>"; }
-    return '<div class="me-card"><h2>بياناتي</h2>' +
-      row("الاسم", e.name) + row("الكود", e.code) + row("المسمى", e.jobTitle) +
-      row("الموبايل", e.phone) + row("الإيميل", e.email) + row("تاريخ التعيين", e.hireDate ? fmtDate(e.hireDate) : "") +
-      row("نوع العقد", e.contractType) + row("نهاية العقد", e.contractEnd ? fmtDate(e.contractEnd) : "") +
-      '<p class="small muted" style="margin-top:10px">لتعديل أي بيانات، اطلب من HR — التعديل بيتسجل باسم اللي عمله.</p></div>';
+    var p = S.profile;
+    var head = '<div class="me-card"><h2>بياناتي</h2>' +
+      rowLine("الاسم", e.name) + rowLine("الكود", e.code) + rowLine("المسمى", e.jobTitle) +
+      rowLine("الموبايل", e.phone) + rowLine("الإيميل", e.email) +
+      rowLine("تاريخ التعيين", e.hireDate ? fmtDate(e.hireDate) : "") +
+      rowLine("نوع العقد", e.contractType) + rowLine("نهاية العقد", e.contractEnd ? fmtDate(e.contractEnd) : "") +
+      '<p class="small muted" style="margin-top:10px">الاسم والمسمى وتاريخ التعيين بيتعدلوا من HR بس. الباقي تقدر تطلبه من هنا والموافقة بتوصل HR.</p></div>';
+    if (!p) return head + '<div class="me-card"><h2>طلب تعديل بيانات</h2><div class="me-empty">جاري التحميل…</div></div>';
+    if (!p.ok) return head + '<div class="me-card"><h2>طلب تعديل بيانات</h2><div class="me-empty">' + esc(p.error || "تعذّر التحميل") + "</div></div>";
+
+    var fields = p.fields || {}, labels = p.labels || {};
+    var inputs = Object.keys(labels).map(function (k) {
+      var ltr = (k === "phone" || k === "email" || k === "bankAccount") ? ' dir="ltr" style="text-align:right"' : "";
+      return '<div class="field"><label for="dc_' + k + '">' + esc(labels[k]) + "</label>" +
+        '<input class="input" id="dc_' + k + '" value="' + esc(fields[k] || "") + '"' + ltr + "></div>";
+    }).join("");
+    var list = (p.requests || []).map(function (r) {
+      var names = Object.keys(r.fields || {}).map(function (k) { return labels[k] || k; }).join("، ");
+      return '<div class="me-row"><div><b>' + esc(names || "تعديل") + "</b>" +
+        '<div class="small muted">' + esc(r.createdAt ? fmtDate(String(r.createdAt).slice(0, 10)) : "") +
+        (r.response ? " · رد HR: " + esc(r.response) : "") + "</div></div>" +
+        badge(STATUS_LABEL[r.status] || r.status, r.status === "rejected" ? "bad" : r.status === "done" ? "ok" : "warn") + "</div>";
+    }).join("");
+    return head +
+      '<div class="me-card"><h2>طلب تعديل بيانات</h2>' +
+        '<p class="small muted">عدّل اللي محتاجه وسيبه فاضي للباقي. الطلب بيروح HR، ومفيش حقل بيتغيّر على ملفك قبل الموافقة.</p>' +
+        inputs +
+        '<div class="field"><label for="dcNote">سبب التعديل (اختياري)</label><input class="input" id="dcNote" placeholder="رقم موبايل جديد"></div>' +
+        '<button class="btn" type="button" data-act="send-data-change">إرسال الطلب</button>' +
+        '<div id="dcMsg" class="small" style="margin-top:8px"></div>' +
+      "</div>" +
+      '<div class="me-card"><h2>طلبات التعديل السابقة</h2>' + (list || '<div class="me-empty">مفيش طلبات لسه.</div>') + "</div>";
   }
+
+  function rowLine(l, v) { return '<div class="me-row"><span class="muted">' + esc(l) + "</span><b>" + esc(v || "—") + "</b></div>"; }
 
   function render() {
     renderTabs();
@@ -501,11 +540,34 @@
     var map = { home: viewHome, new: viewNew, requests: viewRequests, leaves: viewLeaves, attendance: viewAttendance,
       payslips: viewPayslips, docs: viewDocs, reviews: viewReviews, profile: viewProfile };
     $("view").innerHTML = (map[S.tab] || viewHome)(d);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="send-data-change"]'), function (b) {
+      b.addEventListener("click", function () {
+        var ss = session(); if (!ss || !ss.token) return;
+        var fields = {};
+        Object.keys((S.profile && S.profile.labels) || {}).forEach(function (k) {
+          var el = document.getElementById("dc_" + k);
+          if (el) fields[k] = el.value;
+        });
+        var noteEl = document.getElementById("dcNote");
+        var msg = document.getElementById("dcMsg");
+        b.disabled = true;
+        api({ action: "requestDataChange", token: ss.token, fields: fields, note: noteEl ? noteEl.value : "" }).then(function (r) {
+          b.disabled = false;
+          if (msg) msg.innerHTML = r && r.ok ? '<span style="color:#0b5e52">تم إرسال الطلب — هتشوف حالته تحت.</span>'
+            : '<span style="color:#b42318">' + esc((r && r.error) || "تعذّر الإرسال") + "</span>";
+          if (r && r.ok) loadProfile();
+        }).catch(function (e2) {
+          b.disabled = false;
+          if (msg) msg.innerHTML = '<span style="color:#b42318">' + esc(e2.message || "تعذّر الإرسال") + "</span>";
+        });
+      });
+    });
     Array.prototype.forEach.call(document.querySelectorAll("[data-att-nav]"), function (b) {
       b.addEventListener("click", function () {
         loadAttendance(shiftMonth(S.attMonth || new Date().toISOString().slice(0, 7), b.getAttribute("data-att-nav") === "next" ? 1 : -1));
       });
     });
+    if (S.tab === "profile" && !S.profile) loadProfile();
     if (S.tab === "attendance" && (!S.att || S.att.month !== S.attMonth)) {
       loadAttendance(S.attMonth || new Date().toISOString().slice(0, 7));
     }

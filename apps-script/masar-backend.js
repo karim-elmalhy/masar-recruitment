@@ -256,6 +256,8 @@ function doPost(e) {
       case 'onboardingData':  return json_(onboardingData_(requireAction_(body, 'onboardingData')));
       /* ===== v10: الخدمة الذاتية والشجرة التنظيمية ===== */
       case 'myAttendance':   return json_(myAttendance_(body.token || '', body.month || ''));
+      case 'myProfile':      return json_(myProfile_(body.token || ''));
+      case 'requestDataChange': return json_(requestDataChange_(body.token || '', body.fields || {}, body.note || ''));
       case 'mySpace':         return json_(mySpace_(body.token || ''));
       case 'orgTree':         return json_(orgTree_(body));
       case 'saveRequest':     requireAction_(body, 'saveRequest'); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
@@ -847,6 +849,84 @@ function onboardingData_(ctx) {
 /* ---------- v10: الخدمة الذاتية ----------
    كل حاجة هنا بتاعة صاحب التوكن بس — مفيش أي employeeId من الطلب. */
 /* حضور الموظف نفسه — بيتقفل على employeeId من الجلسة، مش من الطلب */
+/* ===== بياناتي: الموظف بيطلب تعديل، وHR بتوافق، والتعديل بيتطبق من السيرفر ===== */
+var DATA_CHANGE_FIELDS = { phone: 'الموبايل', email: 'الإيميل', address: 'العنوان', bankAccount: 'الحساب البنكي', birthDate: 'تاريخ الميلاد' };
+
+function myProfile_(token) {
+  var ctx = requireUser_(token, ['employee', 'manager', 'hr_admin']);
+  var empId = String((ctx.user && ctx.user.employeeId) || '');
+  if (!empId) throw new Error('حسابك مش مربوط بملف موظف. كلّم HR.');
+  var emp = findEmp_(empId);
+  if (!emp) throw new Error('ملف الموظف مش موجود');
+  var mine = readAll_('Requests').filter(function (r) {
+    return String(r.employeeId) === empId && String(r.type) === 'data_change';
+  }).sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
+  var fields = {};
+  Object.keys(DATA_CHANGE_FIELDS).forEach(function (k) { fields[k] = String(emp[k] === undefined || emp[k] === null ? '' : emp[k]); });
+  return {
+    ok: true,
+    employeeId: empId,
+    name: emp.name || '', code: emp.code || '',
+    fields: fields,
+    labels: DATA_CHANGE_FIELDS,
+    requests: mine.slice(0, 20).map(function (r) {
+      var asked = {};
+      try { asked = JSON.parse(r.details || '{}'); } catch (e) { asked = {}; }
+      return { id: r.id, status: r.status, createdAt: r.createdAt, note: r.note || '', response: r.response || '', fields: asked };
+    })
+  };
+}
+
+function requestDataChange_(token, fields, note) {
+  var ctx = requireUser_(token, ['employee', 'manager', 'hr_admin']);
+  var empId = String((ctx.user && ctx.user.employeeId) || '');
+  if (!empId) throw new Error('حسابك مش مربوط بملف موظف. كلّم HR.');
+  var emp = findEmp_(empId);
+  if (!emp) throw new Error('ملف الموظف مش موجود');
+  var asked = {};
+  Object.keys(fields || {}).forEach(function (k) {
+    if (!DATA_CHANGE_FIELDS[k]) return;
+    var v = String(fields[k] === undefined || fields[k] === null ? '' : fields[k]).trim();
+    if (!v) return;
+    if (String(emp[k] || '') === v) return; /* مفيش تغيير فعلي */
+    asked[k] = v;
+  });
+  if (!Object.keys(asked).length) throw new Error('مفيش تغيير في البيانات — عدّل حقل واحد على الأقل');
+  var pending = readAll_('Requests').filter(function (r) {
+    return String(r.employeeId) === empId && String(r.type) === 'data_change' && r.status !== 'done' && r.status !== 'rejected';
+  });
+  if (pending.length) throw new Error('عندك طلب تعديل بيانات لسه مفتوح — استنى قراره');
+  var now = new Date().toISOString();
+  var rec = {
+    id: uid_(), employeeId: empId, employeeName: emp.name, type: 'data_change',
+    subject: 'تعديل بيانات: ' + Object.keys(asked).map(function (k) { return DATA_CHANGE_FIELDS[k]; }).join('، '),
+    details: JSON.stringify(asked), status: 'pending', priority: 'normal',
+    currentStep: 'hr_admin', note: String(note || '').slice(0, 500),
+    visibility: 'hr', createdAt: now, updatedAt: now
+  };
+  appendRow_('Requests', rec);
+  cacheClear_();
+  return { ok: true, request: rec };
+}
+
+/* بيتنادى من قرار HR: بيطبّق التعديل على ملف الموظف */
+function applyDataChange_(rec) {
+  if (!rec || String(rec.type) !== 'data_change') return null;
+  var asked = {};
+  try { asked = JSON.parse(rec.details || '{}'); } catch (e) { return null; }
+  var emp = findRow_('Employees', rec.employeeId);
+  if (!emp) throw new Error('ملف الموظف مش موجود');
+  var patch = {};
+  Object.keys(asked).forEach(function (k) {
+    if (!DATA_CHANGE_FIELDS[k]) return;
+    patch[k] = asked[k];
+  });
+  patch.updatedAt = new Date().toISOString();
+  updateRow_('Employees', merge_(emp, patch));
+  cacheClear_();
+  return patch;
+}
+
 function myAttendance_(token, month) {
   var ctx = requireUser_(token, ['employee', 'manager', 'hr_admin']);
   var empId = String((ctx.user && ctx.user.employeeId) || '');
@@ -3887,6 +3967,10 @@ function caseDecision_(token, id, decision, note) {
   } else if (decision === 'done') {
     rec.status = 'done';
     rec.closedAt = new Date().toISOString();
+    /* تعديل بيانات: بيتطبق على الملف وقت التنفيذ بس */
+    if (String(rec.type) === 'data_change') {
+      try { applyDataChange_(rec); rec.appliedAt = new Date().toISOString(); } catch (e) {}
+    }
   } else {
     rec.status = 'in_progress';
   }
