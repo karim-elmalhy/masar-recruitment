@@ -442,7 +442,24 @@
       holidays: [], approvalSteps: [], loans: [], letters: [], letterTemplates: [],
       reviewCycles: [],
       settings: [{ key: "company.name", value: "شركة الفيافي للصناعات الغذائية", label: "الاسم القانوني" }, { key: "company.nameEn", value: "Virginia Olive", label: "الاسم بالإنجليزي" }, { key: "company.brandName", value: "Virginia Olive", label: "البراند" }, { key: "company.address", value: "", label: "العنوان" }, { key: "company.phone", value: "", label: "التليفون" }, { key: "company.commercialRegister", value: "", label: "السجل التجاري" }, { key: "company.taxId", value: "", label: "الرقم الضريبي" }, { key: "company.insuranceNo", value: "", label: "الرقم التأميني" }, { key: "company.logoUrl", value: "", label: "اللوجو" }, { key: "company.legalLine", value: "", label: "سطر إضافي" }],
-      capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, auth: true }
+      capabilities: { hr: true, payroll: true, performance: true, requests: true, reports: true, auth: true },
+      /* نسخة تجريبية من مصفوفة الأدوار اللي الباك-إند بيرجعها في hrData — للعرض بس،
+         والشاشة على النسخة المتصلة بتقرا اللي جاي من السيرفر */
+      myPermissions: ["*"],
+      roleMatrix: {
+        myRole: "hr_admin",
+        labels: { hr_admin: "المالك", hr_manager: "مدير موارد بشرية", payroll_officer: "مسؤول رواتب", recruiter: "مسؤول توظيف", manager: "مدير مباشر", employee: "موظف" },
+        roles: {
+          hr_admin: ["*"],
+          hr_manager: ["core.read", "recruitment.write", "employees.read", "employees.write", "departments.write",
+            "attendance.write", "leaves.write", "leaves.read", "documents.write", "requests.write",
+            "performance.write", "performance.read", "letters.write", "letters.read",
+            "relations.write", "training.write", "assets.write", "onboarding.write"],
+          payroll_officer: ["core.read", "employees.read", "payroll.write", "payroll.run", "payroll.bank", "letters.read"],
+          recruiter: ["core.read", "recruitment.write", "employees.read"],
+          manager: [], employee: []
+        }
+      }
     };
   }
 
