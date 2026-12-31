@@ -115,7 +115,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { SHEETS: SHEETS, readAll_: readAll_, sheet_: sheet_,' +
     ' archiveEmployee_: archiveEmployee_, saveEmployee_: saveEmployee_, deleteRow_: deleteRow_,' +
-    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, runPayroll_: runPayroll_,' +
+    ' requireAction_: requireAction_, makeToken_: makeToken_, ACTION_DOMAIN: ACTION_DOMAIN, hrData_: hrData_, hrDataAll_: hrDataAll_, savePenalty_: savePenalty_, penaltyDeductionFor_: penaltyDeductionFor_, saveGrievance_: saveGrievance_, decideGrievance_: decideGrievance_, runPayroll_: runPayroll_,' +
     ' ROLE_DOMAINS: ROLE_DOMAINS, ROLE_EXTRA_ACTIONS: ROLE_EXTRA_ACTIONS, ROLE_LABEL_AR: ROLE_LABEL_AR, auditActor: function () { return AUDIT_ACTOR_; } };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
@@ -369,6 +369,66 @@ function load(env) {
   ok('الخصم دخل في السطر', Number(line.otherDeductions) === 350, String(line.otherDeductions));
   ok('ملاحظة الخصم مكتوبة', String(line.note || '').indexOf('جزاء') >= 0, String(line.note));
   ok('الصافي أقل من الأساسي', Number(line.net) < 14500, String(line.net));
+})();
+
+/* ---- 9) التظلمات ---- */
+(function testGrievances() {
+  console.log('\n[9] التظلمات');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var es = ss.insertSheet('Employees');
+  es.appendRow(T.SHEETS.Employees);
+  [['emp_1', 'سلمى فتحي'], ['emp_2', 'حسن علي']].forEach(function (e) {
+    es.appendRow(T.SHEETS.Employees.map(function (c) { return ({ id: e[0], name: e[1], status: 'active' })[c] || ''; }));
+  });
+  var us = ss.insertSheet('Users');
+  us.appendRow(T.SHEETS.Users);
+  [['usr_1', 'هدى', 'hr_manager', 'emp_9'], ['usr_2', 'سامي', 'manager', 'emp_2'], ['usr_3', 'منى', 'payroll_officer', 'emp_8']].forEach(function (u) {
+    us.appendRow(T.SHEETS.Users.map(function (c) { return ({ id: u[0], name: u[1], role: u[2], active: 'true', employeeId: u[3] })[c] || ''; }));
+  });
+  env.PropertiesService.getScriptProperties().setProperty('ADMIN_PIN', '12345678');
+  var hrTok = T.makeToken_('usr_1', 'hr_manager');
+  var mgrTok = T.makeToken_('usr_2', 'manager');
+
+  /* الموظف/المدير بيقدّم لنفسه */
+  var g = T.saveGrievance_({ token: mgrTok, grievance: { subject: 'اعتراض على جزاء', details: 'الجزاء مش مبرر' } });
+  ok('التظلم اتحفظ', !!g.grievance.id && g.grievance.status === 'open', g.grievance.status);
+  ok('الملف اتربط بصاحب التوكن', g.grievance.employeeId === 'emp_2', g.grievance.employeeId);
+  ok('اسم الموظف اتنسخ', g.grievance.employeeName === 'حسن علي', g.grievance.employeeName);
+
+  /* محاولة تقديم تظلم على ملف حد تاني */
+  var blocked = false;
+  try { T.saveGrievance_({ token: mgrTok, grievance: { employeeId: 'emp_1', subject: 'x', details: 'y' } }); }
+  catch (e) { blocked = String(e.message).indexOf('ملفك انت') >= 0; }
+  ok('مش بيقدر يقدّم باسم حد تاني', blocked);
+
+  /* HR بيقرر */
+  var dec = T.decideGrievance_(T.requireAction_({ pin: '12345678' }, 'decideGrievance'), g.grievance.id, 'accepted', 'اتلغى الجزاء');
+  ok('القرار اتسجل', dec.grievance.status === 'accepted', dec.grievance.status);
+  ok('مين قرر اتسجل', dec.grievance.decidedBy === 'المالك', dec.grievance.decidedBy);
+
+  /* مين ممنوع من القرار */
+  ok('مسؤول الرواتب ممنوع من القرار', (function () {
+    try { T.requireAction_({ token: T.makeToken_('usr_3', 'payroll_officer') }, 'decideGrievance'); return false; }
+    catch (e) { return true; }
+  })());
+  ok('من غير جلسة مرفوض', (function () {
+    try { T.saveGrievance_({ grievance: { subject: 'x', details: 'y' } }); return false; }
+    catch (e) { return String(e.message).indexOf('الجلسة') >= 0; }
+  })());
+
+  /* الموظف مايغيّرش حالة تظلمه */
+  var edit = T.saveGrievance_({ token: mgrTok, grievance: { id: g.grievance.id, subject: 'اعتراض على جزاء', details: 'تفاصيل محدثة', status: 'accepted' } });
+  ok('تعديل الموظف مايغيّرش القرار', edit.grievance.status === 'accepted', edit.grievance.status);
+  ok('التفاصيل اتحدثت', edit.grievance.details === 'تفاصيل محدثة', edit.grievance.details);
+
+  function bad(label, payload, match) {
+    try { T.saveGrievance_(payload); ok(label, false, 'مفيش خطأ'); }
+    catch (e) { ok(label, String(e.message).indexOf(match) >= 0, String(e.message)); }
+  }
+  bad('من غير موضوع مرفوض', { token: mgrTok, grievance: { details: 'x' } }, 'موضوع التظلم مطلوب');
+  bad('من غير تفاصيل مرفوض', { token: mgrTok, grievance: { subject: 'x' } }, 'تفاصيل التظلم');
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

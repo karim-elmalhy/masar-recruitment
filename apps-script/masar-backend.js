@@ -204,6 +204,9 @@ function doPost(e) {
       /* ===== v10: الجزاءات ===== */
       case 'savePenalty':     return json_({ ok: true, penalty: savePenalty_(requireAction_(body, 'savePenalty'), body.penalty || {}) });
       case 'deletePenalty':   requireAction_(body, 'deletePenalty'); if (!deleteRow_('Penalties', body.id)) throw new Error('الجزاء غير موجود'); return json_({ ok: true });
+      /* ===== v10: التظلمات — الموظف بقدّم لنفسه، وHR بيقرر ===== */
+      case 'saveGrievance':   return json_(saveGrievance_(body));
+      case 'decideGrievance': return json_(decideGrievance_(requireAction_(body, 'decideGrievance'), body.id || '', body.decision || '', body.note || ''));
       case 'saveRequest':     requireAction_(body, 'saveRequest'); return json_({ ok: true, request: saveRequest_(body.request || {}, body.decision || '') });
       case 'deleteRequest':   requireAction_(body, 'deleteRequest'); if (!deleteRow_('Requests', body.id)) throw new Error('الطلب غير موجود'); return json_({ ok: true });
       /* ===== المرحلة التاسعة: سجل التغييرات والإشعارات ===== */
@@ -547,6 +550,67 @@ function savePenalty_(ctx, p) {
   return rec;
 }
 
+/* تظلم: الموظف بقدّمه لنفسه (توكن)، وHR بيقدّمه لأي حد أو يقرر فيه.
+   الحالة: open | under_review | accepted | rejected */
+var GRIEVANCE_STATUS = ['open', 'under_review', 'accepted', 'rejected'];
+
+function saveGrievance_(body) {
+  var g = merge_({}, body.grievance || {});
+  var ctx = null;
+  if (body.pin) {
+    ctx = requireAction_(body, 'saveGrievance');
+  } else {
+    ctx = requireUser_(body.token || '', ['employee', 'manager', 'hr_admin']);
+    /* الموظف/المدير بيقدّم لنفسه بس — أي employeeId تاني بيترفض */
+    var me = String((ctx.user && ctx.user.employeeId) || '');
+    if (ctx.role !== 'hr_admin') {
+      if (!me) throw new Error('حسابك مش مربوط بملف موظف. كلّم HR.');
+      if (g.employeeId && String(g.employeeId) !== me) throw new Error('تقدر تقدّم تظلم على ملفك انت بس');
+      g.employeeId = me;
+    }
+  }
+  if (!g.employeeId) throw new Error('الموظف مطلوب');
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(g.employeeId); })[0];
+  if (!emp) throw new Error('الموظف مش موجود');
+  if (!g.subject) throw new Error('موضوع التظلم مطلوب');
+  if (!g.details) throw new Error('اكتب تفاصيل التظلم');
+  if (g.status && GRIEVANCE_STATUS.indexOf(g.status) < 0) throw new Error('حالة غير معروفة');
+  var rec = g;
+  rec.employeeName = emp.name || g.employeeName || '';
+  rec.details = String(g.details).slice(0, 4000);
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Grievances', rec.id);
+    if (!cur) throw new Error('التظلم مش موجود');
+    /* الموظف مايغيّرش حالة تظلمه بنفسه */
+    if (ctx.role !== 'hr_admin' && String(rec.status || '') !== String(cur.status || '')) rec.status = cur.status;
+    rec = merge_(cur, rec);
+    updateRow_('Grievances', rec);
+  } else {
+    rec.id = uid_();
+    rec.status = ctx.role === 'hr_admin' && rec.status ? rec.status : 'open';
+    rec.createdAt = rec.updatedAt;
+    appendRow_('Grievances', rec);
+  }
+  cacheClear_();
+  return { ok: true, grievance: rec };
+}
+
+function decideGrievance_(ctx, id, decision, note) {
+  if (!id) throw new Error('التظلم مطلوب');
+  if (['under_review', 'accepted', 'rejected'].indexOf(String(decision)) < 0) throw new Error('قرار غير معروف');
+  var rec = findRow_('Grievances', id);
+  if (!rec) throw new Error('التظلم مش موجود');
+  rec.status = String(decision);
+  rec.decision = String(note || '').slice(0, 2000);
+  rec.decidedBy = (ctx && ctx.user && (ctx.user.name || ctx.user.id)) || 'المالك';
+  rec.decidedAt = nowIso_();
+  rec.updatedAt = rec.decidedAt;
+  updateRow_('Grievances', rec);
+  cacheClear_();
+  return { ok: true, grievance: rec };
+}
+
 function hrData_(ctx) {
   var data = hrDataAll_();
   if (!ctx || !ctx.role || ctx.owner) return data;
@@ -642,7 +706,7 @@ var ACTION_DOMAIN = {
   deleteLoan: 'payroll',
   saveReview: 'performance',
   deleteReview: 'performance',
-  savePenalty: 'relations', deletePenalty: 'relations',
+  savePenalty: 'relations', deletePenalty: 'relations', decideGrievance: 'relations', saveGrievance: 'relations',
   saveRequest: 'requests',
   deleteRequest: 'requests',
   auditList: 'audit',
