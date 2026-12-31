@@ -100,7 +100,7 @@ var SHEETS = {
     'assignedTo','response','createdAt','updatedAt',
     'serviceCode','currentStep','slaDue','closedAt','satisfaction','visibility','fields'],
   /* ===== المرحلة الرابعة: سياسات الإجازات ===== */
-  LeaveTypes: ['id','code','name','paid','daysPerYear','carryoverMax','requiresDoc','minServiceMonths',
+  LeaveTypes: ['id','code','name','paid','daysPerYear','accrual','carryoverMax','carryoverExpiryMonths','requiresDoc','minServiceMonths',
     'noticeDays','maxTimes','oncePerService','active','sortOrder','note','createdAt','updatedAt'],
   LeaveBalances: ['id','employeeId','year','typeCode','entitled','carried','adjusted','note','createdAt','updatedAt'],
   Holidays: ['id','name','date','type','recurring','note','createdAt'],

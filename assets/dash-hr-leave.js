@@ -330,7 +330,8 @@
         '<td><div style="font-weight:700">' + esc(t.name) + '</div><div class="cell-sub"><bdi dir="ltr">' + esc(t.code) + "</bdi></div></td>" +
         "<td>" + (String(t.paid) === "true" ? '<span class="badge ok">مدفوعة</span>' : '<span class="badge">بدون راتب</span>') + "</td>" +
         "<td>" + num(t.daysPerYear) + "</td>" +
-        "<td>" + (num(t.carryoverMax) || "—") + "</td>" +
+        "<td>" + esc(t.accrual === "monthly" ? "شهري" : t.accrual === "none" ? "يدوي" : "سنوي") + "</td>" +
+        "<td>" + (num(t.carryoverMax) ? num(t.carryoverMax) + (num(t.carryoverExpiryMonths) ? " · " + num(t.carryoverExpiryMonths) + " شهر" : "") : "—") + "</td>" +
         "<td>" + (num(t.maxTimes) ? num(t.maxTimes) + " مرات" : String(t.oncePerService) === "true" ? "مرة واحدة" : "—") + "</td>" +
         "<td>" + (String(t.requiresDoc) === "true" ? "مطلوب" : "—") + "</td>" +
         "<td>" + (String(t.active) === "false" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">مفعّل</span>') + "</td>" +
@@ -362,7 +363,7 @@
           "القيم الافتراضية مبنية على قانون العمل المصري 12/2003، لكنها مش استشارة قانونية. راجعها مع محاسب الشركة قبل ما تعتمد عليها في الرواتب، وعدّلها من الجدول اللي تحت.</div>" +
         '<div class="card"><div class="card-head"><h2>أنواع الإجازات</h2><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="new-leave-type">نوع جديد</button></div>' +
-          (types.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>مدفوعة؟</th><th>أيام السنة</th><th>ترحيل</th><th>حد المرات</th><th>مستند</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+          (types.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النوع</th><th>مدفوعة؟</th><th>أيام السنة</th><th>الاستحقاق</th><th>ترحيل</th><th>حد المرات</th><th>مستند</th><th>الحالة</th><th></th></tr></thead><tbody>' +
             typeRows + "</tbody></table></div>" : "") +
           (types.length ? '<div class="mobile-cards">' + types.map(function (t) {
             return '<div class="mobile-card">' +
@@ -402,6 +403,11 @@
     D.modal("<h2>" + (t ? "تعديل نوع إجازة" : "نوع إجازة جديد") + "</h2>" +
       '<div class="grid two">' + f("الاسم *", "ltName", "text", x.name) + f("الكود (إنجليزي) *", "ltCode", "text", x.code) +
         f("أيام في السنة", "ltDays", "number", x.daysPerYear) + f("أقصى ترحيل", "ltCarry", "number", x.carryoverMax) +
+        '<div class="field"><label for="ltAccrual">طريقة الاستحقاق</label><select class="select" id="ltAccrual">' +
+          [["annual", "سنوي (دفعة واحدة)"], ["monthly", "شهري (1/12 كل شهر)"], ["none", "بدون استحقاق تلقائي"]].map(function (o) {
+            return '<option value="' + o[0] + '"' + ((x.accrual || "annual") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+          }).join("") + "</select></div>" +
+        f("صلاحية الترحيل (شهور)", "ltCarryExp", "number", x.carryoverExpiryMonths) +
         f("حد المرات في الخدمة", "ltMax", "number", x.maxTimes) + f("أقل مدة إخطار (يوم)", "ltNotice", "number", x.noticeDays) + "</div>" +
       '<div class="grid two" style="margin-top:10px">' +
         '<div class="field"><label for="ltPaid">مدفوعة؟</label><select class="select" id="ltPaid">' +
@@ -423,6 +429,7 @@
     if (!v("ltCode")) { D.toast("اكتب كود النوع بالإنجليزي", true); return; }
     var payload = {
       name: v("ltName"), code: v("ltCode"), daysPerYear: v("ltDays"), carryoverMax: v("ltCarry"),
+      accrual: v("ltAccrual") || "annual", carryoverExpiryMonths: v("ltCarryExp"),
       maxTimes: v("ltMax"), noticeDays: v("ltNotice"), paid: v("ltPaid"), requiresDoc: v("ltDoc"),
       active: v("ltActive"), note: v("ltNote")
     };

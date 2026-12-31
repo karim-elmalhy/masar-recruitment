@@ -1,0 +1,76 @@
+/* ============================================================
+   مسار — موافقاتي (للمدير، وبتشتغل على الموبايل)
+   قائمة واحدة بكل اللي مستني قرار: إجازات، أذونات، مأموريات، طلبات.
+   قرار + سبب اختياري، والأكشنز الموجودة هي اللي بتنفّذ — مفيش أكشن جديد.
+   ============================================================ */
+(function () {
+  "use strict";
+  var D = window.D;
+  if (!D) return;
+  var S = D.S, esc = D.esc, num = D.num;
+  var VIEWS = D.VIEWS, A = window.DashActions;
+
+  function arr(k) {
+    var v = (S.hr || {})[k];
+    return Object.prototype.toString.call(v) === "[object Array]" ? v : [];
+  }
+  function dt(v) { var s = String(v || "").slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : (s || "—"); }
+
+  function pending() {
+    var out = [];
+    arr("leaves").filter(function (l) { return String(l.status) === "pending"; }).forEach(function (l) {
+      out.push({ kind: "leave", id: l.id, who: l.employeeName || empName(l.employeeId), what: "طلب إجازة " + dt(l.fromDate) + " → " + dt(l.toDate), detail: (num(l.days) || "") + " يوم", type: "إجازة" });
+    });
+    arr("permissions").filter(function (p) { return String(p.status) === "pending"; }).forEach(function (p) {
+      out.push({ kind: "permission", id: p.id, who: p.employeeName || empName(p.employeeId), what: "إذن " + dt(p.date) + " " + (p.fromTime || "") + "–" + (p.toTime || ""), detail: p.reason || "", type: "إذن" });
+    });
+    arr("missions").filter(function (m) { return String(m.status) === "pending"; }).forEach(function (m) {
+      out.push({ kind: "mission", id: m.id, who: m.employeeName || empName(m.employeeId), what: "مأمورية " + (m.destination || "") + " · " + dt(m.fromDate), detail: m.purpose || "", type: "مأمورية" });
+    });
+    arr("requests").filter(function (r) { return String(r.status) === "pending"; }).forEach(function (r) {
+      out.push({ kind: "request", id: r.id, who: r.employeeName || empName(r.employeeId), what: r.subject || "طلب", detail: r.note || "", type: "طلب" });
+    });
+    return out;
+  }
+  function empName(id) {
+    var e = arr("employees").filter(function (x) { return String(x.id) === String(id); })[0];
+    return e ? e.name : "—";
+  }
+
+  VIEWS.approvals = function () {
+    var list = pending();
+    var cards = list.map(function (it) {
+      return '<div class="card" style="margin-bottom:10px"><div class="card-head"><h2>' + esc(it.type) + ' — ' + esc(it.who) + "</h2>" +
+        '<span class="spacer"></span><span class="badge">' + esc(it.what) + "</span></div>" +
+        (it.detail ? '<p class="small muted">' + esc(it.detail) + "</p>" : "") +
+        '<div class="field" style="margin-top:8px"><label for="rsn_' + esc(it.id) + '">سبب القرار (اختياري)</label>' +
+          '<input class="input" id="rsn_' + esc(it.id) + '" placeholder="مثال: تغطية الفريق"></div>' +
+        '<div class="file-actions" style="margin-top:10px;justify-content:flex-start">' +
+          '<button class="btn primary" data-act="approval-yes" data-id="' + esc(it.id) + '" data-kind="' + esc(it.kind) + '">موافقة</button>' +
+          '<button class="btn danger" data-act="approval-no" data-id="' + esc(it.id) + '" data-kind="' + esc(it.kind) + '">رفض</button>' +
+        "</div></div>";
+    }).join("");
+    return {
+      title: "موافقاتي", crumb: list.length + " طلب مستني قرار",
+      html: list.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">' + cards + "</div>"
+        : '<div class="card"><div class="empty"><strong>مفيش طلبات مستنية منك</strong>كل الطلبات اللي عليك اتقررت.</div></div>'
+    };
+  };
+
+  function decide(kind, id, decision) {
+    var reason = (document.getElementById("rsn_" + id) || {}).value || "";
+    var req;
+    if (kind === "leave") req = { action: "saveLeave", pin: S.pin, leave: { id: id }, decision: decision === "approved" ? "approved" : "rejected", note: reason };
+    else if (kind === "permission") req = { action: "decidePermission", pin: S.pin, id: id, decision: decision, note: reason };
+    else if (kind === "mission") req = { action: "decideMission", pin: S.pin, id: id, decision: decision, note: reason };
+    else req = { action: "saveRequest", pin: S.pin, request: { id: id, status: decision, note: reason } };
+    D.api(req).then(function () {
+      D.toast(decision === "approved" ? "اتعمد الطلب" : "اترفض الطلب");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر تسجيل القرار", true); });
+  }
+  A["approval-yes"] = function (id, el) { decide(el.getAttribute("data-kind"), id, "approved"); };
+  A["approval-no"] = function (id, el) { decide(el.getAttribute("data-kind"), id, "rejected"); };
+
+  if (D.addNav) D.addNav("home", [["approvals", "موافقاتي"]]);
+})();
