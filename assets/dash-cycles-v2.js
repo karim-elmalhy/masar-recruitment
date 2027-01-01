@@ -198,7 +198,10 @@
   A["edit-cycle"] = function (id) {
     var c = cycles().filter(function (x) { return String(x.id) === String(id); })[0] || {};
     function f(label, key, type, val) {
-      return '<div class="field"><label for="cy_' + key + '">' + label + "</label>" +
+      /* حقل التاريخ بيتعرض بصيغة المتصفح (mm/dd/yyyy)، فبنكتب الترتيب العربي جانبه
+         عشان المستخدم ما يقراهاش كإنها إنجليزية */
+      var hint = type === "date" ? ' <span class="muted" style="font-size:12px">(يوم/شهر/سنة)</span>' : "";
+      return '<div class="field"><label for="cy_' + key + '">' + label + hint + "</label>" +
         '<input class="input" id="cy_' + key + '" type="' + (type || "text") + '" value="' + esc(val || "") + '"></div>';
     }
     D.modal("<h2>" + (c.id ? "تعديل دورة" : "دورة تقييم جديدة") + "</h2>" +
