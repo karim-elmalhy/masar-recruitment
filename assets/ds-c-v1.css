@@ -529,7 +529,7 @@ table.data tr.sel { background: var(--lime-soft); }
 /* KPI: تثبيت نهائي (أعمدة، محاذاة بداية السطر، بدون تمدد) */
 .kpi, button.kpi { display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; gap: 0 !important; text-align: start !important; min-height: 0; }
 .kpi > div, .kpi > span { width: auto !important; text-align: start !important; }
-.kpi .num, .kpi .kpi-value { font-family: var(--mono) !important; font-size: var(--fs-20) !important; font-weight: 700 !important; line-height: 1.25 !important; color: var(--ink) !important; }
+.kpi .num, .kpi .kpi-value { font-family: var(--mono) !important; font-size: var(--fs-20); font-weight: 700 !important; line-height: 1.25; color: var(--ink) !important; }
 .kpi .lbl, .kpi .kpi-label { font-size: var(--fs-11) !important; color: var(--muted) !important; font-weight: 600 !important; margin-top: 2px !important; }
 .kpi .hint, .kpi .h { font-size: var(--fs-10) !important; color: var(--muted) !important; margin-top: 4px !important; }
 
