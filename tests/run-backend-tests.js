@@ -525,6 +525,22 @@ function load(env) {
   ok('المرضية 360 يوم في السنة (شرائح)', Number(t('sick').daysPerYear) === 360);
 })();
 
+/* ---- الإعدادات ما بتلمسش المسير: تغيير إعداد مش المفروض يمسح أو يغيّر سطور رواتب ---- */
+(function testSettingsDontTouchPayroll() {
+  console.log('\n[الإعدادات والمسير]');
+  var src = fs.readFileSync(FILE, 'utf8');
+  var start = src.indexOf('function saveSetting_(');
+  var end = src.indexOf('/* ---------- أنواع الإجازات ---------- */', start);
+  var body = src.slice(start, end);
+  ok('saveSetting_ مش بيكتب على Payroll', body.indexOf('Payroll') < 0);
+  ok('saveSetting_ مش بينادي runPayroll', !/runPayroll/.test(body));
+  var disp = src.slice(src.indexOf("case 'saveSettings'"), src.indexOf("case 'saveSettings'") + 400);
+  ok('saveSettings مش بينادي runPayroll', !/runPayroll/.test(disp));
+  var comp = fs.readFileSync(path.join(__dirname, '..', 'assets', 'dash-compliance-v1.js'), 'utf8');
+  var minRule = comp.slice(comp.indexOf('id: "min_wage"'), comp.indexOf('id: "weekly_hours"'));
+  ok('قاعدة الحد الأدنى بتقرا الإعداد مش بتكتبه', /setting\("payroll\.minWage"/.test(minRule) && !/saveSetting/.test(minRule));
+})();
+
 /* ---- ملف البنك: أي صف بحساب مش سليم بيتستثنى بدل ما يتبعت فاضي ---- */
 (function testBankAccount() {
   console.log('\n[ملف البنك]');
