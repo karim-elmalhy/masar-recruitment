@@ -171,15 +171,49 @@
     },
     /* ===== بنود من تصحيح المراجع (قانون 14/2025) — كلها «بيانات ناقصة» لحد ما الحقول تبقى موجودة ===== */
     missingRule("contract_copies", "عقد العمل مكتوب بالعربية في 4 نسخ", "قانون العمل 14/2025 م.89", "حقل نسخ العقد المحفوظة"),
-    missingRule("file_retention", "حفظ ملف العامل 5 سنوات من انتهاء العلاقة", "قانون العمل 14/2025 م.92", "تاريخ حفظ ملف العامل"),
+    { id: "file_retention", name: "حفظ ملف العامل 5 سنوات من انتهاء العلاقة", severity: "warn", article: "قانون العمل 14/2025 م.92",
+      run: function () {
+        var ended = arr("employees").filter(function (e) { return String(e.status) === "ended" && e.endDate; });
+        var cutoff = new Date(); cutoff.setFullYear(cutoff.getFullYear() - 5);
+        var due = ended.filter(function (e) { return new Date(e.endDate) < cutoff; });
+        if (!due.length) return { hits: [], missing: [] };
+        return { hits: [], missing: [due.length + " ملف مستحق الإتلاف أو الأرشيف (مفيش حقل أرشيف)"] };
+      } },
     missingRule("penalty_log", "سجل الجزاءات المالية وحساب الحصيلة", "قانون العمل 14/2025 م.153", "سجل الجزاءات المالية"),
     missingRule("overtime_rates", "الإضافي 35% نهاري / 70% ليلي وإخطار 7 أيام و≤12 ساعة", "قانون العمل 14/2025 م.121", "نسب الإضافي المعتمدة في الإعدادات"),
     missingRule("rest_day_work", "العمل في يوم الراحة = مثلَي الأجر أو يوم بديل", "قانون العمل 14/2025 م.129", "سجل العمل في أيام الراحة"),
-    missingRule("maternity", "وضع 4 شهور ورضاعة فترتين نصف ساعة", "قانون العمل 14/2025 م.54 و م.56", "بيانات إجازة الوضع والرضاعة"),
-    missingRule("exam_leave", "إجازة امتحانات مدفوعة لا تُخصم من السنوي", "قانون العمل 14/2025 م.126", "سجل إجازات الامتحانات"),
-    missingRule("casual_leave", "إجازة عارضة ≤7 أيام في السنة", "قانون العمل 14/2025 م.128", "رصيد الإجازة العارضة"),
+    { id: "maternity", name: "وضع 4 شهور ورضاعة فترتين نصف ساعة", severity: "warn", article: "قانون العمل 14/2025 م.54 و م.56",
+      run: function () {
+        var t = arr("leaveTypes").filter(function (x) { return String(x.code) === "maternity"; })[0];
+        if (!t) return { hits: [], missing: ["نوع إجازة الوضع في سياسة الإجازات"] };
+        var days = num(t.daysPerYear);
+        if (days && days < 120) return { hits: [{ detail: "إجازة الوضع " + D.pl(days, "يوم") + " — أقل من 4 شهور", severity: "critical" }], missing: [] };
+        return { hits: [], missing: [] };
+      } },
+    { id: "exam_leave", name: "إجازة امتحانات مدفوعة لا تُخصم من السنوي", severity: "warn", article: "قانون العمل 14/2025 م.126",
+      run: function () {
+        var t = arr("leaveTypes").filter(function (x) { return String(x.code) === "exam"; })[0];
+        if (!t) return { hits: [], missing: ["نوع إجازة الامتحانات في سياسة الإجازات"] };
+        if (String(t.paid) === "false") return { hits: [{ detail: "إجازة الامتحانات مسجّلة غير مدفوعة", severity: "critical" }], missing: [] };
+        return { hits: [], missing: [] };
+      } },
+    { id: "casual_leave", name: "إجازة عارضة ≤7 أيام في السنة", severity: "warn", article: "قانون العمل 14/2025 م.128",
+      run: function () {
+        var t = arr("leaveTypes").filter(function (x) { return String(x.code) === "casual"; })[0];
+        if (!t) return { hits: [], missing: ["نوع الإجازة العارضة في سياسة الإجازات"] };
+        var days = num(t.daysPerYear);
+        if (days > 7) return { hits: [{ detail: "الإجازة العارضة " + D.pl(days, "يوم") + " — أكتر من 7", severity: "warn" }], missing: [] };
+        return { hits: [], missing: [] };
+      } },
     missingRule("deemed_resignation", "إنذار كتابي قبل الاستقالة الحكمية", "قانون العمل 14/2025 م.166", "سجل الإنذارات الكتابية"),
-    missingRule("nursery", "حضانة للمنشأة اللي فيها 100 عاملة فأكثر", "قانون العمل 14/2025 م.60", "عدد العاملات ووجود حضانة")
+    { id: "nursery", name: "حضانة للمنشأة اللي فيها 100 عاملة فأكثر", severity: "warn", article: "قانون العمل 14/2025 م.60",
+      run: function () {
+        var anyGender = activeEmps().some(function (e) { return String(e.gender || "").trim() !== ""; });
+        if (!anyGender) return { hits: [], missing: ["نوع الموظف (ذكر/أنثى)"] };
+        var women = activeEmps().filter(function (e) { return String(e.gender) === "female"; }).length;
+        if (women < 100) return { hits: [], missing: [] };   /* الشرط مش منطبق */
+        return { hits: [], missing: ["وجود حضانة (المنشأة فيها " + women + " عاملة)"] };
+      } }
   ];
 
   /* المراجع بتيجي من ملف بيانات واحد (compliance-refs-v1.js) بدل ما تكون
