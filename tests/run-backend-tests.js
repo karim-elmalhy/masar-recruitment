@@ -525,6 +525,66 @@ function load(env) {
   ok('المرضية 360 يوم في السنة (شرائح)', Number(t('sick').daysPerYear) === 360);
 })();
 
+/* ---- كل إجراء لازم يكون محمي: عدّاد على كل case + قائمة عامة صريحة ---- */
+(function testEveryActionGuarded() {
+  console.log('\n[حماية كل الإجراءات]');
+  var src = fs.readFileSync(FILE, 'utf8');
+  var start = src.indexOf('function doPost(');
+  var sw = src.slice(start, src.indexOf('/* ---------- الأمان ---------- */', start));
+  /* العامة: الوظائف والترشيح والدخول والديمو.
+     والتقييم الذاتي بيتم بـ«توكن الرابط» بتاع التقييم نفسه (publicReview/submitSelfReview)
+     — بيتأكد من التوكن جوه الدالة، ومش بيدخل من غير توكن صالح. */
+  var PUBLIC = ['publicJobs', 'apply', 'login', 'requestDemo', 'publicReview', 'submitSelfReview'];
+  var cases = [];
+  var re = /case '([A-Za-z0-9_]+)'\s*:/g, m;
+  while ((m = re.exec(sw))) cases.push({ name: m[1], at: m.index });
+  ok('عدد الإجراءات 130+', cases.length >= 130, cases.length);
+  /* الإجراء محمي لو: فيه فحص في السطر نفسه، أو بينادي دالة جواها الفحص
+     (زي meData_(body.token) اللي جواها requireUser_) */
+  function fnBody(name) {
+    var i = src.indexOf('function ' + name + '(');
+    if (i < 0) return '';
+    var j = src.indexOf('\nfunction ', i + 10);
+    return src.slice(i, j > 0 ? j : i + 6000);
+  }
+  function guarded(text) {
+    if (/requireAction_|requireUser_|requireSession_|requirePin_/.test(text)) return true;
+    var ids = (text.match(/([A-Za-z_][A-Za-z0-9_]*)\s*\(/g) || []).map(function (x) { return x.replace(/\s*\($/, ''); });
+    return ids.some(function (id) {
+      var b = fnBody(id);
+      if (!b) return false;
+      if (/requireUser_|requirePin_|requireSession_|requireAction_/.test(b)) return true;
+      /* مستوى تاني: الدالة بتنادي دالة تانية جواها الفحص (createCase_ ← createCaseInner_) */
+      var inner = (b.match(/([A-Za-z_][A-Za-z0-9_]*)\s*\(/g) || []).map(function (x) { return x.replace(/\s*\($/, ''); });
+      return inner.some(function (n2) {
+        var b2 = fnBody(n2);
+        return b2 && /requireUser_|requirePin_|requireSession_|requireAction_/.test(b2);
+      });
+    });
+  }
+  var unguarded = [];
+  cases.forEach(function (c, i) {
+    if (PUBLIC.indexOf(c.name) >= 0) return;
+    var end = i + 1 < cases.length ? cases[i + 1].at : sw.length;
+    if (!guarded(sw.slice(c.at, end))) unguarded.push(c.name);
+  });
+  ok('كل الإجراءات غير العامة محمية', unguarded.length === 0, unguarded.join(', '));
+  ok('قائمة الإجراءات العامة صريحة ومحدودة', PUBLIC.length === 6);
+  /* البيانات الحساسة بالتحديد */
+  ['salaryItems', 'leaveMovements', 'leaveGroups', 'lateBrackets', 'punchLocations', 'hrData', 'payroll', 'payslip'].forEach(function (a) {
+    var hit = cases.filter(function (c) { return c.name === a; })[0];
+    if (!hit) return;
+    var i = cases.indexOf(hit);
+    var end = i + 1 < cases.length ? cases[i + 1].at : sw.length;
+    var body = sw.slice(hit.at, end);
+    ok('الإجراء الحساس «' + a + '» محمي', /requireAction_|requireUser_|requireSession_|requirePin_/.test(body));
+  });
+  ok('salaryItems بيقيّد الموظف على بنوده', /ownEmp/.test(sw) && /بنود موظف تاني/.test(sw));
+  ok('الإشعارات بتقرا me.user.id', /me\.user && me\.user\.id/.test(src));
+  ok('الـ PIN القديم لأول دخول بس', /firstLogin = user\.role === 'hr_admin' && !user\.passHash && !user\.lastLoginAt/.test(src));
+  ok('عدّاد الـ PIN مشترك', /function pinFailOnce_\(/.test(src) && /pinFailOnce_\(\)/.test(src.slice(src.indexOf('function login_('), src.indexOf('function login_(') + 3000)));
+})();
+
 /* ---- الإعدادات ما بتلمسش المسير: تغيير إعداد مش المفروض يمسح أو يغيّر سطور رواتب ---- */
 (function testSettingsDontTouchPayroll() {
   console.log('\n[الإعدادات والمسير]');

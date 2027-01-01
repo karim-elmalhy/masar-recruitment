@@ -193,7 +193,7 @@ function doPost(e) {
       case 'teamData':        return json_(teamData_(body.token || ''));
       case 'saveUser':        requireAction_(body, 'saveUser'); return json_({ ok: true, user: saveUser_(body.user || {}) });
       case 'decideLeave':     return json_(decideLeave_(body.token || '', body.id || '', body.decision || '', body.level || 'manager'));
-      case 'serviceCatalog':  return json_(serviceCatalog_(body.token || ''));
+      case 'serviceCatalog':  requireSession_(body); return json_(serviceCatalog_(body.token || ''));
       case 'createCase':      return json_(createCase_(body.token || '', body.serviceCode || '', body.fields || {}));
       case 'caseList':        return json_(caseList_(body.token || '', body.scope || 'mine'));
       case 'caseDecision':    return json_(caseDecision_(body.token || '', body.id || '', body.decision || '', body.note || ''));
@@ -236,7 +236,19 @@ function doPost(e) {
       }
       case 'bankFile':        requireAction_(body, 'bankFile'); return json_(bankFileFor_(body.month || ''));
       /* ===== بنود المرتب ===== */
-      case 'salaryItems':     return json_(salaryItemsPayload_(body.employeeId || ''));
+      case 'salaryItems': {
+        /* بنود مرتبات موظف واحد: لازم صلاحية، والموظف العادي بيشوف بنود نفسه بس */
+        var ctxSal = requireAction_(body, 'salaryItems');
+        var wantEmp = String(body.employeeId || '');
+        var isAdmin = !!(ctxSal && ctxSal.owner) || String((ctxSal && ctxSal.role) || '') === 'hr_admin';
+        if (!isAdmin) {
+          var ownEmp = String((ctxSal && ctxSal.user && ctxSal.user.employeeId) || '');
+          if (!ownEmp) throw new Error('مالكش صلاحية تشوف بنود المرتبات');
+          if (wantEmp && wantEmp !== ownEmp) throw new Error('مالكش صلاحية تشوف بنود موظف تاني');
+          wantEmp = ownEmp;
+        }
+        return json_(salaryItemsPayload_(wantEmp));
+      }
       case 'saveSalaryItem':  requireAction_(body, 'saveSalaryItem'); return json_({ ok: true, item: saveSalaryItem_(body.item || {}) });
       case 'deleteSalaryItem': requireAction_(body, 'deleteSalaryItem'); return json_(deleteSalaryItem_(body.id || ''));
       case 'seedSalaryItems': requireAction_(body, 'seedSalaryItems'); return json_(seedSalaryItems_());
@@ -283,15 +295,15 @@ function doPost(e) {
       case 'leavePolicy':     requireAction_(body, 'leavePolicy'); return json_(leavePolicy_(body.year || ''));
       case 'saveLeaveType':   requireAction_(body, 'saveLeaveType'); return json_({ ok: true, type: saveLeaveType_(body.type || {}) });
       case 'deleteLeaveType': requireAction_(body, 'deleteLeaveType'); if (!deleteRow_('LeaveTypes', body.id)) throw new Error('النوع غير موجود'); cacheClear_(); return json_({ ok: true });
-      case 'leaveGroups':     return json_(leaveGroupsData_());
+      case 'leaveGroups':     requireSession_(body); return json_(leaveGroupsData_());
       case 'assignLeaveGroup': requireAction_(body, 'assignLeaveGroup'); return json_(assignLeaveGroup_(body.employeeIds || [], body.groupCode || '', body.changeDate || ''));
-      case 'lateBrackets':    return json_({ ok: true, brackets: lateBracketRows_(), period: payrollPeriod_(body.month || '') });
-      case 'punchLocations':  return json_({ ok: true, locations: punchLocationRows_(), defaultRadius: PUNCH_DEFAULT_RADIUS });
+      case 'lateBrackets':    requireSession_(body); return json_({ ok: true, brackets: lateBracketRows_(), period: payrollPeriod_(body.month || '') });
+      case 'punchLocations':  requireSession_(body); return json_({ ok: true, locations: punchLocationRows_(), defaultRadius: PUNCH_DEFAULT_RADIUS });
       case 'savePunchLocation': return json_({ ok: true, location: savePunchLocation_(requireAction_(body, 'savePunchLocation'), body.location || {}) });
       case 'deletePunchLocation': requireAction_(body, 'deletePunchLocation'); return json_(deletePunchLocation_(body.id || ''));
       case 'saveLateBracket': return json_({ ok: true, bracket: saveLateBracket_(requireAction_(body, 'saveLateBracket'), body.bracket || {}) });
       case 'deleteLateBracket': requireAction_(body, 'deleteLateBracket'); return json_(deleteLateBracket_(body.id || ''));
-      case 'leaveMovements':  return json_({ ok: true, movements: readAll_('LeaveMovements'), kinds: LEAVE_MOVE_KINDS });
+      case 'leaveMovements':  requireAction_(body, 'leaveMovements'); return json_({ ok: true, movements: readAll_('LeaveMovements'), kinds: LEAVE_MOVE_KINDS });
       case 'saveLeaveMovement': return json_({ ok: true, movement: saveLeaveMovement_(requireAction_(body, 'saveLeaveMovement'), body.movement || {}) });
       case 'deleteLeaveMovement': requireAction_(body, 'deleteLeaveMovement'); return json_(deleteLeaveMovement_(body.id || ''));
       case 'balanceStatement': requireAction_(body, 'balanceStatement'); return json_(balanceStatement_(body.employeeId || '', body.year || '', body.typeCode || 'annual'));
@@ -366,6 +378,20 @@ function pinLockLeftMs_() {
   return left > 0 ? left : 0;
 }
 
+/* عدّاد محاولات الـ PIN مشترك بين بوابة اللوحة ومسار الدخول،
+   عشان مسار الدخول ما يبقاش باب خلفي يعدّي المحاولات من غير عدّ */
+function pinFailOnce_() {
+  var props = pinProps_();
+  var fails = Number(props.getProperty('PIN_FAILS') || 0) + 1;
+  if (fails >= PIN_MAX_TRIES) {
+    props.setProperty('PIN_FAILS', '0');
+    props.setProperty('PIN_LOCK_UNTIL', String(Date.now() + PIN_LOCK_MINUTES * 60000));
+    return -1;
+  }
+  props.setProperty('PIN_FAILS', String(fails));
+  return fails;
+}
+
 function requirePin_(pin) {
   var props = pinProps_();
   var expected = props.getProperty('ADMIN_PIN');
@@ -379,14 +405,11 @@ function requirePin_(pin) {
   }
 
   if (String(pin || '') !== String(expected)) {
-    var fails = Number(props.getProperty('PIN_FAILS') || 0) + 1;
-    if (fails >= PIN_MAX_TRIES) {
-      props.setProperty('PIN_FAILS', '0');
-      props.setProperty('PIN_LOCK_UNTIL', String(Date.now() + PIN_LOCK_MINUTES * 60000));
+    var fails = pinFailOnce_();
+    if (fails === -1) {
       Utilities.sleep(1500); // إبطاء محاولات التخمين المتتالية
       throw new Error('الدخول اتقفل ' + PIN_LOCK_MINUTES + ' دقيقة بعد ' + PIN_MAX_TRIES + ' محاولات خاطئة.');
     }
-    props.setProperty('PIN_FAILS', String(fails));
     Utilities.sleep(1500);
     var rem = PIN_MAX_TRIES - fails;
     var remTxt = rem === 1 ? 'باقي محاولة واحدة' : rem === 2 ? 'باقي محاولتان' : 'باقي ' + rem + ' محاولات';
@@ -1211,6 +1234,7 @@ var ACTION_DOMAIN = {
   deleteLeave: 'leaves',
   savePayroll: 'payroll',
   saveSalaryItem: 'payroll',
+  salaryItems: 'payroll',
   deleteSalaryItem: 'payroll',
   seedSalaryItems: 'payroll',
   deletePayroll: 'payroll',
@@ -1248,6 +1272,7 @@ var ACTION_DOMAIN = {
   deleteLateBracket: 'payroll',
   leaveMovements: 'leaves',
   saveLeaveMovement: 'leaves',
+  leaveMovements: 'leaves',
   deleteLeaveMovement: 'leaves',
   balanceStatement: 'leaves',
   seedLeaveMovements: 'leaves',
@@ -1303,7 +1328,8 @@ var GROUP_OVERRIDE = {
   approvePayroll: 'payroll.approve', runPayroll: 'payroll.run', bankFile: 'payroll.bank', payrollSettings: 'payroll.settings',
   saveSetting: 'settings.write', saveSettings: 'settings.write', uploadLogo: 'settings.write', expiryAlerts: 'settings.read',
   leavePolicy: 'leaves.read', lettersData: 'letters.read', cyclesData: 'performance.read',
-  settlement: 'employees.read'
+  settlement: 'employees.read',
+  salaryItems: 'payroll.read', leaveMovements: 'leaves.read'
 };
 Object.keys(ACTION_DOMAIN).forEach(function (a) {
   ACTION_GROUP[a] = GROUP_OVERRIDE[a] || (ACTION_DOMAIN[a] + '.write');
@@ -1405,6 +1431,15 @@ function requireUser_(token, roles) {
   return ctx;
 }
 
+/* قراءات محتاجة «أي جلسة»: PIN المالك أو توكن مستخدم مسجّل — الزائر لأ */
+function requireSession_(body) {
+  if (body && body.pin) {
+    requirePin_(body.pin);
+    return { owner: true, role: 'hr_admin', user: { id: 'owner', name: 'المالك' } };
+  }
+  return requireUser_(body && body.token || '');
+}
+
 /* بوابة الأكشنز الإدارية: PIN المالك أو توكن مستخدم بنطاق يسمح بالإجراء.
    وبتسجّل الفاعل عشان سجل التغييرات يعرف مين عمل إيه. */
 function requireAction_(body, action) {
@@ -1485,14 +1520,18 @@ function login_(identity, password) {
   if (String(user.active) === 'false' || user.active === false) return { ok: false, error: 'الحساب موقوف. كلّم HR' };
   var ok = hashPass_(password, user.salt) === user.passHash;
   if (!ok) {
-    /* توافق خلفي: أول دخول لحساب HR ممكن يكون بالـ PIN القديم */
-    if (user.role === 'hr_admin') {
+    /* توافق خلفي محدود: الـ PIN القديم بيفتح **أول دخول بس** لحساب HR اللي لسه
+       ملوش كلمة سر أو ما دخلش قبل كده. بعد كده الحساب بيتقفل على كلمة السر. */
+    var firstLogin = user.role === 'hr_admin' && !user.passHash && !user.lastLoginAt;
+    if (firstLogin) {
       var pin = PropertiesService.getScriptProperties().getProperty('ADMIN_PIN') || '';
-      if (pin && String(password) === pin) {
-        /* نفس قفل كلمة مرور اللوحة ينطبق هنا: مفيش دخول بـ PIN وقت القفل */
+      if (pin) {
         var lockLeft = pinLockLeftMs_();
         if (lockLeft > 0) return { ok: false, error: 'الدخول مقفول مؤقتًا بعد محاولات خاطئة متكررة. جرّب تاني بعد ' + Math.ceil(lockLeft / 60000) + ' دقيقة.' };
-        ok = true;
+        if (String(password) === pin) ok = true;
+        else if (pinFailOnce_() === -1) {
+          return { ok: false, error: 'الدخول اتقفل ' + PIN_LOCK_MINUTES + ' دقيقة بعد ' + PIN_MAX_TRIES + ' محاولات خاطئة.' };
+        }
       }
     }
   }
@@ -5602,7 +5641,8 @@ function notifyMany_(employeeIds, opts) {
 function myNotifications_(token, opts) {
   opts = opts || {};
   var me = requireUser_(token);
-  var user = findRow_('Users', me.userId) || {};
+  var uid = String((me.user && me.user.id) || '');
+  var user = findRow_('Users', uid) || {};
   var empId = String(user.employeeId || '');
   var role = String(user.role || '');
   var unreadOnly = !!opts.unreadOnly;
@@ -5610,7 +5650,7 @@ function myNotifications_(token, opts) {
     var aud = String(n.audience || 'employee');
     var mine = (aud === 'all') ||
       (aud === 'employee' && empId && String(n.employeeId) === empId) ||
-      (aud === 'employee' && String(n.userId) === String(me.userId)) ||
+      (aud === 'employee' && uid && String(n.userId) === uid) ||
       (aud === 'role' && String(n.userId) === 'role:' + role);
     if (!mine) return false;
     if (unreadOnly && n.readAt) return false;
@@ -5638,7 +5678,7 @@ function markNotificationRead_(token, id) {
   var me = requireUser_(token);
   var n = findRow_('Notifications', id);
   if (!n) throw new Error('الإشعار غير موجود');
-  var user = findRow_('Users', me.userId) || {};
+  var user = findRow_('Users', String((me.user && me.user.id) || '')) || {};
   var aud = String(n.audience || 'employee');
   var empId = String(user.employeeId || '');
   var mine = (aud === 'all') ||
