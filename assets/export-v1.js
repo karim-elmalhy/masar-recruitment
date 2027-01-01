@@ -16,7 +16,27 @@
       }).join("") + "</tbody></table>";
   }
 
+  /* ملف Excel حقيقي (xlsx) بـSheetJS اللي متحمّل مع الداشبورد.
+     قبل كده كان بيطلع HTML بلاحقة .xls — إكسل بيفتحه بتحذير «الصيغة مش مطابقة»،
+     وده مش ملف شغل حقيقي. لو المكتبة مش موجودة بنرجع للطريقة القديمة. */
   function excel(name, title, head, rows) {
+    var XLSX = root.XLSX;
+    if (XLSX && XLSX.utils && XLSX.write) {
+      var aoa = [[title], []].concat([head], rows);
+      var ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws["!dir"] = "rtl";
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "تقرير");
+      /* الورقة تتفتح من اليمين للشمال زي باقي النظام */
+      wb.Workbook = { Views: [{ RTL: true }] };
+      var out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+      var blobX = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      var aX = document.createElement("a");
+      aX.href = URL.createObjectURL(blobX);
+      aX.download = name + ".xlsx";
+      aX.click();
+      return;
+    }
     var html = '<html dir="rtl"><head><meta charset="utf-8"><style>td,th{font-family:Arial;font-size:11pt;padding:4px}</style></head><body>' +
       "<h3>" + esc(title) + "</h3>" + tableHtml(title, head, rows) + "</body></html>";
     var blob = new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8" });
