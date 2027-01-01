@@ -14,6 +14,12 @@
     scoreInitiative: "المبادرة", scoreDiscipline: "الالتزام"
   };
   var CYCLE_STATUS = { draft: "مسودة", open: "مفتوحة", closed: "مقفولة" };
+  /* نوع الدورة: شهري / ربع سنوي / نصف سنوي / سنوي — بيتخزن في عمود type الموجود */
+  var CYCLE_TYPES = [["monthly", "شهري"], ["quarterly", "ربع سنوي"], ["half", "نصف سنوي"], ["annual", "سنوي"]];
+  function typeLabel(t) {
+    var hit = CYCLE_TYPES.filter(function (x) { return x[0] === String(t || ""); })[0];
+    return hit ? hit[1] : "سنوي";
+  }
   /* مقياس التقدير: الدرجة من 5 → تقدير مفهوم للمدير والموظف */
   function ratingLabel(v) {
     var x = num(v);
@@ -71,7 +77,7 @@
     var cycleRows = list.map(function (c) {
       var p = progressOf(c.id);
       return '<tr' + (cur && c.id === cur.id ? ' style="background:#f5fbf9"' : "") + ">" +
-        '<td><div style="font-weight:700">' + esc(c.name) + '</div><div class="cell-sub">' + esc(c.year) + " · " + esc(CYCLE_STATUS[c.status] || c.status) + "</div></td>" +
+        '<td><div style="font-weight:700">' + esc(c.name) + '</div><div class="cell-sub">' + esc(c.year) + " · " + esc(typeLabel(c.type)) + " · " + esc(CYCLE_STATUS[c.status] || c.status) + "</div></td>" +
         '<td class="nowrap">' + esc(c.selfFrom || "—") + " → " + esc(c.selfTo || "—") + "</td>" +
         '<td class="nowrap">' + esc(c.managerFrom || "—") + " → " + esc(c.managerTo || "—") + "</td>" +
         "<td>" + p.selfDone + "/" + p.total + "</td>" +
@@ -97,7 +103,8 @@
             "<td>" + st + "</td>" +
             "<td>" + (r.acknowledgedAt ? '<span class="badge ok">أقر</span>' : '<span class="badge">—</span>') + "</td>" +
             '<td class="nowrap"><button class="btn small primary" data-act="manager-review" data-id="' + esc(r.id) + '">تقييم المدير</button> ' +
-            '<button class="btn small" data-act="self-link" data-id="' + esc(r.id) + '">رابط التقييم الذاتي</button></td></tr>';
+            '<button class="btn small" data-act="self-link" data-id="' + esc(r.id) + '">رابط التقييم الذاتي</button> ' +
+            '<button class="btn small" data-act="review-report" data-id="' + esc(r.id) + '">تقرير الموظف</button></td></tr>';
         }).join("") + "</tbody></table></div>"
         : '<div class="empty"><strong>مفيش تقييمات في الدورة دي</strong>اضغط «فتح الدورة» عشان تتولّد لكل الموظفين.</div>';
 
@@ -175,6 +182,10 @@
     }
     D.modal("<h2>" + (c.id ? "تعديل دورة" : "دورة تقييم جديدة") + "</h2>" +
       '<div class="grid two">' + f("اسم الدورة *", "name", "text", c.name) + f("السنة", "year", "number", c.year || today().slice(0, 4)) +
+        '<div class="field"><label for="cy_type">نوع الدورة</label><select class="select" id="cy_type">' +
+          CYCLE_TYPES.map(function (t) {
+            return '<option value="' + t[0] + '"' + (String(c.type || "annual") === t[0] ? " selected" : "") + ">" + t[1] + "</option>";
+          }).join("") + "</select></div>" +
         f("بداية الفترة", "startDate", "date", c.startDate) + f("نهاية الفترة", "endDate", "date", c.endDate) +
         f("تقييم ذاتي من", "selfFrom", "date", c.selfFrom) + f("تقييم ذاتي إلى", "selfTo", "date", c.selfTo) +
         f("تقييم المدير من", "managerFrom", "date", c.managerFrom) + f("تقييم المدير إلى", "managerTo", "date", c.managerTo) + "</div>" +
@@ -187,7 +198,7 @@
     if (!v("name")) { D.toast("اكتب اسم الدورة", true); return; }
     var c = { name: v("name"), year: v("year"), startDate: v("startDate"), endDate: v("endDate"),
       selfFrom: v("selfFrom"), selfTo: v("selfTo"), managerFrom: v("managerFrom"), managerTo: v("managerTo"),
-      note: v("note"), type: "annual" };
+      note: v("note"), type: (document.getElementById("cy_type") || {}).value || "annual" };
     if (id) c.id = id;
     D.api({ action: "saveReviewCycle", pin: S.pin, cycle: c }).then(function (res) {
       D.closeModal(); D.toast("اتحفظت الدورة");
@@ -238,6 +249,50 @@
     if (!el) return;
     el.select();
     try { document.execCommand("copy"); D.toast("اتنسخ الرابط"); } catch (e) { D.toast("انسخه بإيدك", true); }
+  };
+
+  /* تقرير الموظف: بند بند، ذاتي مقابل المدير، والدرجة النهائية والتقدير —
+     ده اللي بيتسلّم للموظف، فيلازم يقول من فين جت كل درجة */
+  A["review-report"] = function (id) {
+    var r = allReviews().filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!r) return;
+    var e = empById(r.employeeId) || {};
+    var c = cycles().filter(function (x) { return String(x.id) === String(r.cycleId); })[0] || {};
+    var name = r.employeeName || e.name || "";
+    var rows = SCORE_KEYS.map(function (k) {
+      var self = r["self" + k.charAt(0).toUpperCase() + k.slice(1)];
+      return [SCORE_LABELS[k], self === undefined || self === "" ? "—" : self, r[k] === undefined || r[k] === "" ? "—" : r[k]];
+    });
+    var w = window.open("", "_blank");
+    if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
+    w.document.open();
+    w.document.write("<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
+      "<title>تقرير تقييم — " + esc(name) + "</title><style>@page{size:A4;margin:16mm}" +
+      "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0}" +
+      "h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 8px;color:#0b5e52}" +
+      ".muted{color:#6b7c79;font-size:12px}" +
+      "table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #dbe7e4;padding:7px;text-align:right;font-size:13px}" +
+      "th{background:#f1f7f5}.tot{font-weight:800;background:#f8fbfa}" +
+      ".note{border:1px solid #dbe7e4;border-radius:8px;padding:10px;margin-top:10px;font-size:13px;line-height:1.7}" +
+      ".sign{margin-top:28px;display:flex;justify-content:space-between;font-size:12px;color:#41524f}" +
+      ".sign div{width:30%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}</style></head><body>" +
+      "<h1>تقرير تقييم الأداء</h1>" +
+      "<div class='muted'>" + esc(name) + (e.code ? " · " + esc(e.code) : "") + (e.jobTitle ? " · " + esc(e.jobTitle) : "") + "</div>" +
+      "<div class='muted'>" + esc(c.name || "دورة تقييم") + " · " + esc(c.year || "") + " · " + esc(typeLabel(c.type)) +
+        (c.startDate && c.endDate ? " · الفترة " + esc(c.startDate) + " → " + esc(c.endDate) : "") + "</div>" +
+      "<h2>البنود</h2><table><thead><tr><th>البند</th><th>تقييم الموظف الذاتي</th><th>تقييم المدير</th></tr></thead><tbody>" +
+        rows.map(function (x) { return "<tr><td>" + esc(x[0]) + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td></tr>"; }).join("") +
+        "<tr class='tot'><td>المتوسط من 5</td><td>" + esc(r.selfTotal || "—") + "</td><td>" + esc(r.total || "—") + "</td></tr>" +
+      "</tbody></table>" +
+      "<p style='font-size:13px'>التقدير النهائي: <b>" + esc(ratingLabel(r.total)) + "</b>" +
+        (r.reviewer ? " · المقيّم: " + esc(r.reviewer) : "") + "</p>" +
+      (r.managerNote ? "<div class='note'><b>ملاحظة المدير:</b> " + esc(r.managerNote) + "</div>" : "") +
+      (r.employeeComment ? "<div class='note'><b>تعليق الموظف:</b> " + esc(r.employeeComment) + "</div>" : "") +
+      "<div class='sign'><div>توقيع الموظف</div><div>المدير المباشر</div><div>الموارد البشرية</div></div>" +
+      "</body></html>");
+    w.document.close();
+    w.focus();
+    setTimeout(function () { try { w.print(); } catch (err) {} }, 400);
   };
 
   A["cycles-print"] = function () { window.print(); };
