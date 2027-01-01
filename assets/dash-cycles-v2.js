@@ -253,16 +253,15 @@
     var e = empById(r.employeeId);
     D.modal("<h2>تقييم " + esc(r.employeeName || (e ? e.name : "")) + "</h2>" +
       '<p class="small muted">من 0 لـ 5 لكل بند. لو الموظف سلّم تقييم ذاتي، شوفه في الجدول قبل ما تحكم.</p>' +
-      /* الخمس بنود في شريط واحد بيمشي من اليمين للشمال — في RTL البند الفردي
-         ما ينفعش يقع في الشبكة ناحية الشمال ويسيب فراغ على اليمين */
+      /* عمودين زي الأصل، بس الشبكة نفسها rtl عشان البند الفردي (الخامس)
+         يقع ناحية اليمين مش الشمال — والمودال جوه حاوية ltr فالاتجاه لازم يتحدد هنا */
       (function () {
         var w = weightsOf(cycles().filter(function (x) { return String(x.id) === String(r.cycleId); })[0]);
         var hasW = weightsTotal(w) > 0;
-        return '<div style="display:flex;gap:8px;flex-wrap:wrap">' + SCORE_KEYS.map(function (k) {
-          return '<div class="field" style="flex:1 1 84px;min-width:84px;margin:0">' +
-            '<label for="mr_' + k + '" style="font-size:12px;white-space:nowrap">' + SCORE_LABELS[k] +
+        return '<div class="grid two" style="direction:rtl">' + SCORE_KEYS.map(function (k) {
+          return '<div class="field"><label for="mr_' + k + '">' + SCORE_LABELS[k] +
             (hasW ? ' <span class="muted">(' + weightPct(w, k) + '%)</span>' : "") + "</label>" +
-            '<input class="input" id="mr_' + k + '" type="number" min="0" max="5" step="0.5" value="' + esc(r[k] === undefined ? "" : r[k]) + '" style="padding:6px 8px;height:34px"></div>';
+            '<input class="input" id="mr_' + k + '" type="number" min="0" max="5" step="0.5" value="' + esc(r[k] === undefined ? "" : r[k]) + '"></div>';
         }).join("") + "</div>";
       })() +
       '<div class="field" style="margin-top:10px"><label for="mr_note">ملاحظة المدير</label>' +
