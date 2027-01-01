@@ -58,17 +58,32 @@
   function hasAny(field) {
     return activeEmps().some(function (e) { return e[field] !== undefined && e[field] !== null && String(e[field]).trim() !== ""; });
   }
+  /* قاعدة بلا مصدر بيانات بعد: بتظهر «بيانات ناقصة» ومش بتتحسب مخالفة.
+     لما الحقل يبقى موجود في النظام، بتتحول لقاعدة فحص حقيقية. */
+  function missingRule(id, name, article, fieldLabel) {
+    return { id: id, name: name, severity: "warn", article: article, needsField: fieldLabel,
+      run: function () { return { hits: [], missing: [fieldLabel] }; } };
+  }
   var RULES = [
     {
       id: "min_wage", name: "أجر أقل من الحد الأدنى", severity: "critical",
       article: "قانون العمل 12/2003 م.35 + قرار المجلس القومي للأجور",
       run: function () {
+        /* الرقم مش في الكود: من إعدادات الرواتب (payroll.minWage) ومعاه تاريخ سريانه
+           (payroll.minWage.from) — القرار الوزاري بيتغير بقرار. */
+        var min = num(setting("payroll.minWage", ""));
+        var from = String(setting("payroll.minWage.from", "") || "").slice(0, 10);
+        if (!min) return { hits: [], missing: ["الحد الأدنى للأجور في إعدادات الرواتب (payroll.minWage)"] };
+        var month = (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7));
+        if (from && month < from.slice(0, 7)) {
+          return { hits: [], missing: ["حد أدنى ساري للشهر " + month + " (المسجّل ساري من " + D.fmtDate(from) + ")"] };
+        }
+        /* المقارنة على «الأجر» بتعريف م.1(4): الأساسي + البدلات، مش الأساسي لوحده */
         var missing = hasAny("basicSalary") ? [] : ["الأجر الأساسي لكل الموظفين"];
-        var min = num(setting("payroll.minWage", "6000")) || 6000;
         var hits = activeEmps().map(function (e) {
-          var wage = num(e.basicSalary);
+          var wage = num(e.basicSalary) + num(e.allowances);
           if (!wage) return null;
-          return wage < min ? { employee: e.name, detail: "الأساسي " + wage + " ج.م أقل من " + min + " ج.م" } : null;
+          return wage < min ? { employee: e.name, detail: "الأجر " + money(wage) + " أقل من الحد الأدنى " + money(min) + (from ? " (ساري من " + D.fmtDate(from) + ")" : "") } : null;
         }).filter(Boolean);
         return { hits: hits, missing: missing };
       }
@@ -151,7 +166,18 @@
         });
         return { hits: hits, missing: missing };
       }
-    }
+    },
+    /* ===== بنود من تصحيح المراجع (قانون 14/2025) — كلها «بيانات ناقصة» لحد ما الحقول تبقى موجودة ===== */
+    missingRule("contract_copies", "عقد العمل مكتوب بالعربية في 4 نسخ", "قانون العمل 14/2025 م.89", "حقل نسخ العقد المحفوظة"),
+    missingRule("file_retention", "حفظ ملف العامل 5 سنوات من انتهاء العلاقة", "قانون العمل 14/2025 م.92", "تاريخ حفظ ملف العامل"),
+    missingRule("penalty_log", "سجل الجزاءات المالية وحساب الحصيلة", "قانون العمل 14/2025 م.153", "سجل الجزاءات المالية"),
+    missingRule("overtime_rates", "الإضافي 35% نهاري / 70% ليلي وإخطار 7 أيام و≤12 ساعة", "قانون العمل 14/2025 م.121", "نسب الإضافي المعتمدة في الإعدادات"),
+    missingRule("rest_day_work", "العمل في يوم الراحة = مثلَي الأجر أو يوم بديل", "قانون العمل 14/2025 م.129", "سجل العمل في أيام الراحة"),
+    missingRule("maternity", "وضع 4 شهور ورضاعة فترتين نصف ساعة", "قانون العمل 14/2025 م.54 و م.56", "بيانات إجازة الوضع والرضاعة"),
+    missingRule("exam_leave", "إجازة امتحانات مدفوعة لا تُخصم من السنوي", "قانون العمل 14/2025 م.126", "سجل إجازات الامتحانات"),
+    missingRule("casual_leave", "إجازة عارضة ≤7 أيام في السنة", "قانون العمل 14/2025 م.128", "رصيد الإجازة العارضة"),
+    missingRule("deemed_resignation", "إنذار كتابي قبل الاستقالة الحكمية", "قانون العمل 14/2025 م.166", "سجل الإنذارات الكتابية"),
+    missingRule("nursery", "حضانة للمنشأة اللي فيها 100 عاملة فأكثر", "قانون العمل 14/2025 م.60", "عدد العاملات ووجود حضانة")
   ];
 
   /* المراجع بتيجي من ملف بيانات واحد (compliance-refs-v1.js) بدل ما تكون

@@ -15,9 +15,20 @@
       weekly_hours: { law: "قانون العمل 14/2025", article: "م.117 + م.118 + م.120", reviewedAt: "2027-01-01" },
       probation: { law: "قانون العمل 14/2025", article: "م.90", reviewedAt: "2027-01-01" },
       age: { law: "قانون العمل 14/2025", article: "م.61 + م.62 + م.65 + م.66", reviewedAt: "2027-01-01" },
-      insurance: { law: "قانون العمل 14/2025", article: "م.92", reviewedAt: "2027-01-01" },
+      insurance: { law: "قانون التأمينات الاجتماعية 148/2019 + قانون العمل 14/2025", article: "م.2 + م.4 + م.141 + م.142 + م.143 (تأمينات) + م.92 (قانون العمل)", reviewedAt: "2027-01-01" },
       /* الرصيد السالب أو نقص سجلات الحضور مش مخالفة قانونية — تنبيه جودة بيانات */
-      leave_balance: { law: "", article: "", notice: "تنبيه جودة بيانات — مش مخالفة قانونية", reviewedAt: "2027-01-01" }
+      leave_balance: { law: "", article: "", notice: "تنبيه جودة بيانات — مش مخالفة قانونية (الأساس: م.124 + م.125 + م.92)", reviewedAt: "2027-01-01" },
+      /* بنود الدرع الناقصة — مراجعها من تصحيح الجريدة الرسمية */
+      contract_copies: { law: "قانون العمل 14/2025", article: "م.89", reviewedAt: "2027-01-01" },
+      file_retention: { law: "قانون العمل 14/2025", article: "م.92", reviewedAt: "2027-01-01" },
+      penalty_log: { law: "قانون العمل 14/2025", article: "م.153", reviewedAt: "2027-01-01" },
+      overtime_rates: { law: "قانون العمل 14/2025", article: "م.121", reviewedAt: "2027-01-01" },
+      rest_day_work: { law: "قانون العمل 14/2025", article: "م.129", reviewedAt: "2027-01-01" },
+      maternity: { law: "قانون العمل 14/2025", article: "م.54 و م.56", reviewedAt: "2027-01-01" },
+      exam_leave: { law: "قانون العمل 14/2025", article: "م.126", reviewedAt: "2027-01-01" },
+      casual_leave: { law: "قانون العمل 14/2025", article: "م.128", reviewedAt: "2027-01-01" },
+      deemed_resignation: { law: "قانون العمل 14/2025", article: "م.166", reviewedAt: "2027-01-01" },
+      nursery: { law: "قانون العمل 14/2025", article: "م.60", reviewedAt: "2027-01-01" }
     }
   };
 })();
