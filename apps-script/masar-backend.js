@@ -5678,11 +5678,12 @@ function markNotificationRead_(token, id) {
   var me = requireUser_(token);
   var n = findRow_('Notifications', id);
   if (!n) throw new Error('الإشعار غير موجود');
-  var user = findRow_('Users', String((me.user && me.user.id) || '')) || {};
+  var uid = String((me.user && me.user.id) || '');
+  var user = findRow_('Users', uid) || {};
   var aud = String(n.audience || 'employee');
   var empId = String(user.employeeId || '');
   var mine = (aud === 'all') ||
-    (aud === 'employee' && ((empId && String(n.employeeId) === empId) || String(n.userId) === String(me.userId))) ||
+    (aud === 'employee' && ((empId && String(n.employeeId) === empId) || (uid && String(n.userId) === uid))) ||
     (aud === 'role' && String(n.userId) === 'role:' + String(user.role || ''));
   if (!mine) throw new Error('الإشعار مش بتاعك');
   n.readAt = n.readAt || nowIso_();

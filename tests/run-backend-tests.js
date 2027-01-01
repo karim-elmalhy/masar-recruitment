@@ -581,6 +581,8 @@ function load(env) {
   });
   ok('salaryItems بيقيّد الموظف على بنوده', /ownEmp/.test(sw) && /بنود موظف تاني/.test(sw));
   ok('الإشعارات بتقرا me.user.id', /me\.user && me\.user\.id/.test(src));
+  /* أي استخدام لـ me.userId غلط: requireUser_ بترجّع {user:{...}} */
+  ok('مفيش me.userId في الباك-إند كله', src.indexOf('me.userId') < 0, (src.match(/me\.userId/g) || []).length + ' مرة');
   ok('الـ PIN القديم لأول دخول بس', /firstLogin = user\.role === 'hr_admin' && !user\.passHash && !user\.lastLoginAt/.test(src));
   ok('عدّاد الـ PIN مشترك', /function pinFailOnce_\(/.test(src) && /pinFailOnce_\(\)/.test(src.slice(src.indexOf('function login_('), src.indexOf('function login_(') + 3000)));
 })();
