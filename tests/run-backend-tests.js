@@ -525,6 +525,35 @@ function load(env) {
   ok('المرضية 360 يوم في السنة (شرائح)', Number(t('sick').daysPerYear) === 360);
 })();
 
+/* ---- أوزان معايير التقييم ---- */
+(function testReviewWeights() {
+  console.log('\n[أوزان التقييم]');
+  var src = fs.readFileSync(FILE, 'utf8');
+  var start = src.indexOf('var REVIEW_WEIGHT_DEFAULT');
+  var body = src.slice(start, src.indexOf('function reviewTotal_(', start));
+  var prelude = "var REVIEW_KEYS = ['scoreWork','scoreQuality','scoreTeamwork','scoreInitiative','scoreDiscipline'];\n" +
+    "function numOr0_(v){var n=Number(v);return isNaN(n)?0:n;}\n";
+  var api = new Function(prelude + body + '; return { reviewWeightsOf_: reviewWeightsOf_, weightedScore_: weightedScore_, reviewWeightSum_: reviewWeightSum_ };')();
+  var def = api.reviewWeightsOf_(null);
+  ok('الافتراضي 20 لكل بند', api.reviewWeightSum_(def) === 100);
+  var scores = { scoreWork: 5, scoreQuality: 4, scoreTeamwork: 3, scoreInitiative: 2, scoreDiscipline: 1 };
+  ok('بأوزان متساوية = المتوسط (3.00)', api.weightedScore_(scores, def) === 3, api.weightedScore_(scores, def));
+  var w = api.reviewWeightsOf_({ criteriaWeights: '{"scoreWork":30,"scoreQuality":25,"scoreTeamwork":20,"scoreInitiative":15,"scoreDiscipline":10}' });
+  ok('الأوزان بتتقرأ من JSON', api.reviewWeightSum_(w) === 100);
+  ok('الدرجة الموزونة 3.50', api.weightedScore_(scores, w) === 3.5, api.weightedScore_(scores, w));
+  var w2 = api.reviewWeightsOf_({ criteriaWeights: 'scoreWork:50,scoreQuality:50' });
+  ok('صيغة key:value مقبولة (50+50+20×3 = 160)', api.reviewWeightSum_(w2) === 160, api.reviewWeightSum_(w2));
+  ok('بند ناقص بيرجع للافتراضي', w2.scoreTeamwork === 20);
+  var onlyWork = api.reviewWeightsOf_({ criteriaWeights: '{"scoreWork":100,"scoreQuality":0,"scoreTeamwork":0,"scoreInitiative":0,"scoreDiscipline":0}' });
+  ok('وزن بند واحد 100 = درجته بالظبط', api.weightedScore_({ scoreWork: 4, scoreQuality: 0, scoreTeamwork: 0, scoreInitiative: 0, scoreDiscipline: 0 }, onlyWork) === 4);
+  var zero = { scoreWork: 0, scoreQuality: 0, scoreTeamwork: 0, scoreInitiative: 0, scoreDiscipline: 0 };
+  try { api.weightedScore_(scores, zero); ok('مجموع أوزان صفر بيرفض', false); }
+  catch (e) { ok('مجموع أوزان صفر بيرفض', String(e.message).indexOf('أكبر من صفر') >= 0); }
+  var cyc = src.slice(src.indexOf('function saveReviewCycle_('), src.indexOf('/* فتح الدورة:'));
+  ok('saveReviewCycle_ بيثبت الأوزان كـJSON', /rec\.criteriaWeights = JSON\.stringify\(w\)/.test(cyc));
+  ok('saveReviewCycle_ بيرفض مجموع صفر', /مجموع أوزان المعايير لازم يكون أكبر من صفر/.test(cyc));
+})();
+
 /* ---- ملف البنك: أي صف بحساب مش سليم بيتستثنى بدل ما يتبعت فاضي ---- */
 (function testBankAccount() {
   console.log('\n[ملف البنك]');

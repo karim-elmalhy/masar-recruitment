@@ -128,7 +128,7 @@ var SHEETS = {
   /* ===== المرحلة السابعة: دورات التقييم ===== */
   DemoRequests: ['id','name','company','phone','email','employees','message','source','status','createdAt'],
   ReviewCycles: ['id','name','year','type','startDate','endDate','selfFrom','selfTo','managerFrom','managerTo',
-    'status','note','openedAt','closedAt','createdAt']
+    'status','note','openedAt','closedAt','createdAt','criteriaWeights']
 };
 
 var STAGE_LABELS = {
@@ -4173,14 +4173,14 @@ function submitSelfReview_(token, scores, note) {
   if (!rv) return { ok: false, error: 'الرابط غير صحيح أو انتهى' };
   if (rv.selfSubmittedAt) return { ok: false, error: 'التقييم الذاتي اتسلّم بالفعل' };
   var keys = ['scoreWork', 'scoreQuality', 'scoreTeamwork', 'scoreInitiative', 'scoreDiscipline'];
-  var sum = 0;
+  var selfScores = {};
   keys.forEach(function (k) {
     var v = Number(scores[k]);
     if (isNaN(v) || v < 0 || v > 5) throw new Error('كل بند لازم يكون من 0 لـ 5');
-    sum += v;
+    selfScores[k] = v;
     rv['self' + k.charAt(0).toUpperCase() + k.slice(1)] = v;
   });
-  rv.selfTotal = Math.round((sum / keys.length) * 100) / 100;
+  rv.selfTotal = weightedScore_(selfScores, reviewWeightsOf_(reviewCycleById_(rv.cycleId)));
   rv.selfNote = String(note || '').slice(0, 2000);
   rv.selfSubmittedAt = new Date().toISOString();
   updateRow_('Reviews', rv);
@@ -4191,15 +4191,61 @@ function submitSelfReview_(token, scores, note) {
    المرحلة الثانية — الرواتب، التقييم، الطلبات
    ===================================================================== */
 
-function reviewTotal_(r) {
-  var keys = ['scoreWork', 'scoreQuality', 'scoreTeamwork', 'scoreInitiative', 'scoreDiscipline'];
-  var sum = 0;
-  keys.forEach(function (k) {
-    var v = Number(r[k] || 0);
-    if (v < 0 || v > 5) throw new Error('التقييم من 0 لـ 5 في كل بند');
-    sum += v;
+/* أوزان معايير التقييم — افتراضي متساوي (20 لكل بند) عشان أي دورة قديمة
+   ما يتغيرش مجموعها. الوزن بيتخزن نص JSON على الدورة: {"scoreWork":30,...} */
+var REVIEW_WEIGHT_DEFAULT = 20;
+function reviewWeightsOf_(cycle) {
+  var out = {};
+  REVIEW_KEYS.forEach(function (k) { out[k] = REVIEW_WEIGHT_DEFAULT; });
+  var raw = cycle && cycle.criteriaWeights;
+  if (!raw) return out;
+  var obj = null;
+  if (typeof raw === 'object') obj = raw;
+  else {
+    try { obj = JSON.parse(String(raw)); } catch (e) { obj = null; }
+    if (!obj) {
+      String(raw).split(',').forEach(function (pair) {
+        var p = pair.split(':');
+        if (p.length === 2 && String(p[0]).trim()) {
+          obj = obj || {};
+          obj[String(p[0]).trim()] = Number(p[1]);
+        }
+      });
+    }
+  }
+  if (!obj) return out;
+  REVIEW_KEYS.forEach(function (k) {
+    if (obj[k] === undefined || obj[k] === null || obj[k] === '') return;
+    var v = Number(obj[k]);
+    if (!isNaN(v) && v >= 0) out[k] = v;
   });
-  return Math.round((sum / keys.length) * 100) / 100;
+  return out;
+}
+function reviewCycleById_(id) {
+  if (!id) return null;
+  return readAll_('ReviewCycles').filter(function (c) { return String(c.id) === String(id); })[0] || null;
+}
+function reviewWeightSum_(w) {
+  var s = 0;
+  REVIEW_KEYS.forEach(function (k) { s += numOr0_(w[k]); });
+  return s;
+}
+/* الدرجة النهائية على 0-5: مجموع (الدرجة × الوزن) ÷ مجموع الأوزان.
+   بأوزان متساوية الناتج = المتوسط بالظبط، فمفيش رقم قديم بيتغير. */
+function weightedScore_(scores, w) {
+  var sum = 0, ws = 0;
+  REVIEW_KEYS.forEach(function (k) {
+    var v = Number(scores[k] || 0);
+    if (isNaN(v) || v < 0 || v > 5) throw new Error('التقييم من 0 لـ 5 في كل بند');
+    sum += v * numOr0_(w[k]);
+    ws += numOr0_(w[k]);
+  });
+  if (!ws) throw new Error('مجموع أوزان المعايير لازم يكون أكبر من صفر');
+  return Math.round((sum / ws) * 100) / 100;
+}
+
+function reviewTotal_(r) {
+  return weightedScore_(r, reviewWeightsOf_(reviewCycleById_(r.cycleId)));
 }
 
 function saveReview_(review) {
@@ -4951,6 +4997,11 @@ function saveReviewCycle_(c) {
     rec = merge_(cur, c);
   }
   if (!rec.name) throw new Error('اسم الدورة مطلوب');
+  if (rec.criteriaWeights !== undefined && rec.criteriaWeights !== null && rec.criteriaWeights !== '') {
+    var w = reviewWeightsOf_(rec);
+    if (!reviewWeightSum_(w)) throw new Error('مجموع أوزان المعايير لازم يكون أكبر من صفر');
+    rec.criteriaWeights = JSON.stringify(w);
+  }
   rec.year = String(rec.year || Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy'));
   rec.status = ['draft', 'open', 'closed'].indexOf(rec.status) >= 0 ? rec.status : 'draft';
   if (rec.id) {
