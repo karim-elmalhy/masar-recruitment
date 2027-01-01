@@ -155,14 +155,27 @@ function archiveEmployee_(id, status) {
   return rec;
 }
 
+/* قراءات بحتة: مش محتاجة قفل الكتابة، وبتنفّذ بالتوازي بدل ما تصطف ورا بعضها.
+   أي إجراء مش في القائمة دي بياخد القفل — الافتراضي آمن. */
+var READ_ACTIONS_ = {
+  publicJobs: 1, hrData: 1, adminData: 1, meData: 1, teamData: 1, payslip: 1, payslipDetail: 1,
+  salaryItems: 1, leavePolicy: 1, leaveMovements: 1, leaveGroups: 1, lateBrackets: 1, punchLocations: 1,
+  balanceStatement: 1, myLeave: 1, myNotifications: 1, listNotifications: 1, myLetters: 1, lettersData: 1,
+  auditList: 1, auditTrail: 1, auditSummary: 1, auditSettings: 1, cyclesData: 1, publicReview: 1,
+  companyInfo: 1, serviceCatalog: 1, myAttendance: 1, myProfile: 1, mySpace: 1, orgTree: 1,
+  myDocuments: 1, employeeDocuments: 1, caseList: 1, onboardingData: 1, requestData: 1,
+  payrollSettings: 1, expiryAlerts: 1, listUsers: 1, payslipAllowed: 1
+};
+
 function doPost(e) {
   cacheClear_();
-  var lock = LockService.getScriptLock();
+  var body = {};
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (parseErr) { body = {}; }
+  /* القفل للكتابة بس — القراءة ما بتستناش */
+  var lock = READ_ACTIONS_[body.action] === 1 ? null : LockService.getScriptLock();
   var locked = false;
   try {
-    lock.waitLock(30000);
-    locked = true;
-    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (lock) { lock.waitLock(30000); locked = true; }
     if (typeof setAuditActor_ === 'function') setAuditActor_(actorFromBody_(body));
     switch (body.action) {
       case 'publicJobs':    return json_({ ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) });
@@ -1402,6 +1415,32 @@ function hashPass_(password, salt) {
   return raw.map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
 }
 
+/* تجزئة أقوى: SHA-256 بعدد حلقات (بديل PBKDF2 في بيئة Apps Script اللي مفيهاش bcrypt).
+   الشكل: pbkdf2$<عدد الحلقات>$<الهاش> — والحلقات محفوظة مع الهاش عشان نقدر نزوّدها بعدين
+   من غير ما نفقد كلمات السر القديمة. */
+var PASS_ITERATIONS = 2000;
+function digestHex_(txt) {
+  var raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(txt), Utilities.Charset.UTF_8);
+  return raw.map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
+}
+function hashPassV2_(password, salt, iterations) {
+  var n = Number(iterations) || PASS_ITERATIONS;
+  var h = digestHex_(String(salt) + '|' + String(password));
+  for (var i = 0; i < n; i++) h = digestHex_(h + '|' + String(salt));
+  return 'pbkdf2$' + n + '$' + h;
+}
+/* التحقق: بيقبل الهاش القديم (لفة واحدة) والجديد. ولو القديم صح بنقول للمتصل
+   يرقّي الهاش — الترقية بتحصل عند أول دخول ناجح. */
+function verifyPass_(password, user) {
+  var stored = String((user && user.passHash) || '');
+  if (!stored) return { ok: false, legacy: false };
+  if (stored.indexOf('pbkdf2$') === 0) {
+    return { ok: hashPassV2_(password, user.salt, Number(stored.split('$')[1])) === stored, legacy: false };
+  }
+  var legacyOk = hashPass_(password, user.salt) === stored;
+  return { ok: legacyOk, legacy: legacyOk };
+}
+
 function makeToken_(userId, role) {
   var exp = Date.now() + 1000 * 60 * 60 * 12; /* 12 ساعة */
   var payload = userId + '.' + role + '.' + exp;
@@ -1518,7 +1557,9 @@ function login_(identity, password) {
     return { ok: false, error: 'بيانات الدخول غير صحيحة' };
   }
   if (String(user.active) === 'false' || user.active === false) return { ok: false, error: 'الحساب موقوف. كلّم HR' };
-  var ok = hashPass_(password, user.salt) === user.passHash;
+  var verified = verifyPass_(password, user);
+  var ok = verified.ok;
+  var needsUpgrade = ok && verified.legacy;
   if (!ok) {
     /* توافق خلفي محدود: الـ PIN القديم بيفتح **أول دخول بس** لحساب HR اللي لسه
        ملوش كلمة سر أو ما دخلش قبل كده. بعد كده الحساب بيتقفل على كلمة السر. */
@@ -1540,6 +1581,8 @@ function login_(identity, password) {
     return { ok: false, error: 'بيانات الدخول غير صحيحة' };
   }
   user.lastLoginAt = new Date().toISOString();
+  /* ترقية تلقائية: أول دخول ناجح بكلمة سر قديمة بيخزّن الهاش الأقوى */
+  if (needsUpgrade) user.passHash = hashPassV2_(password, user.salt);
   updateRow_('Users', user);
   logAuthEvent_('login_ok', key, 'دخول ناجح');
   return { ok: true, token: makeToken_(user.id, user.role), user: publicUser_(user) };

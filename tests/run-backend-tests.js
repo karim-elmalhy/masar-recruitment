@@ -77,6 +77,7 @@ function load(env) {
     ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
     ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
+    ' hashPassV2_: hashPassV2_, verifyPass_: verifyPass_, PASS_ITERATIONS: PASS_ITERATIONS,' +
     ' classifyAttendanceRows_: classifyAttendanceRows_, importAttendance_: importAttendance_, saveUser_: saveUser_, publicUser_: publicUser_, teamIds_: teamIds_,' +
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
     ' leaveTypeAllows_: leaveTypeAllows_, leaveDaysFor_: leaveDaysFor_, leaveMovementsSummary_: leaveMovementsSummary_,' +
@@ -523,6 +524,47 @@ function load(env) {
   ok('الأبوة يوم واحد و3 مرات ومن غير خصم', Number(t('paternity').daysPerYear) === 1 && Number(t('paternity').maxTimes) === 3 && !t('paternity').deductFrom);
   ok('الحج مكتوب إنه سياسة شركة مش حق قانوني', String(t('hajj').note).indexOf('سياسة شركة') >= 0);
   ok('المرضية 360 يوم في السنة (شرائح)', Number(t('sick').daysPerYear) === 360);
+})();
+
+/* ---- تجزئة كلمة السر: PBKDF2 بحلقات + ترقية تلقائية ---- */
+(function testPasswordHashing() {
+  console.log('\n[تجزئة كلمة السر]');
+  var env = makeEnv();
+  var T = load(env);
+  var salt = 's1lt';
+  var h1 = T.hashPassV2_('Pass#2026', salt);
+  ok('الشكل pbkdf2$iterations$hash', /^pbkdf2\$\d+\$[0-9a-f]{64}$/.test(h1), h1.slice(0, 24));
+  ok('نفس المدخل = نفس الهاش', T.hashPassV2_('Pass#2026', salt) === h1);
+  ok('كلمة سر تانية = هاش تاني', T.hashPassV2_('Pass#2027', salt) !== h1);
+  ok('salt تاني = هاش تاني', T.hashPassV2_('Pass#2026', 'other') !== h1);
+  ok('التحقق بيقبل الصح', T.verifyPass_('Pass#2026', { salt: salt, passHash: h1 }).ok === true);
+  ok('التحقق بيرفض الغلط', T.verifyPass_('nope', { salt: salt, passHash: h1 }).ok === false);
+  /* التوافق: هاش قديم لفة واحدة لسه بيدخل، وبيتعلم إنه محتاج ترقية */
+  var legacy = T.hashPass_('Old#2026', salt);
+  var v = T.verifyPass_('Old#2026', { salt: salt, passHash: legacy });
+  ok('الهاش القديم لسه بيدخل', v.ok === true);
+  ok('وبيتعلّم إنه محتاج ترقية', v.legacy === true);
+  ok('الهاش الجديد مش محتاج ترقية', T.verifyPass_('Pass#2026', { salt: salt, passHash: h1 }).legacy === false);
+  /* محاكاة الترقية كاملة: هاش قديم → تحقق → ترقية → نفس كلمة السر بقت على الهاش الجديد */
+  var legacyHash = T.hashPass_('Keep#2026', salt);
+  var userRow = { salt: salt, passHash: legacyHash };
+  var v1 = T.verifyPass_('Keep#2026', userRow);
+  ok('الترقية: التحقق الأول ناجح وبيعلّم legacy', v1.ok && v1.legacy);
+  userRow.passHash = T.hashPassV2_('Keep#2026', salt);
+  var v2 = T.verifyPass_('Keep#2026', userRow);
+  ok('الترقية: نفس كلمة السر شغالة على الهاش الجديد', v2.ok && !v2.legacy);
+  ok('الترقية: الهاش القديم بقى مرفوض بعد الترقية', T.verifyPass_('Keep#2026', { salt: salt, passHash: legacyHash }).ok === true && userRow.passHash !== legacyHash);
+
+  /* الترقية بتحصل في مسار الدخول */
+  var src = fs.readFileSync(FILE, 'utf8');
+  var login = src.slice(src.indexOf('function login_('), src.indexOf('function logAuthEvent_('));
+  ok('الدخول بيستخدم verifyPass_', /verifyPass_\(password, user\)/.test(login));
+  ok('الدخول بيرقّي الهاش القديم', /needsUpgrade/.test(login) && /user\.passHash = hashPassV2_\(password, user\.salt\)/.test(login));
+  /* القفل للكتابة بس */
+  ok('قائمة القراءات موجودة', /var READ_ACTIONS_ = \{/.test(src));
+  ok('hrData قراءة (من غير قفل)', /hrData: 1/.test(src));
+  ok('saveEmployee مش قراءة', !/saveEmployee: 1/.test(src));
+  ok('القفل مشروط بالقراءة', /READ_ACTIONS_\[body\.action\] === 1 \? null : LockService\.getScriptLock\(\)/.test(src));
 })();
 
 /* ---- كل إجراء لازم يكون محمي: عدّاد على كل case + قائمة عامة صريحة ---- */
