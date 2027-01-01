@@ -215,9 +215,11 @@
         var w = weightsOf(c);
         return '<h3 style="margin:14px 0 6px;font-size:14px">أوزان المعايير</h3>' +
           '<p class="small muted" style="margin:0 0 6px">الوزن نسبي — الدرجة النهائية = مجموع (درجة البند × وزنه) ÷ مجموع الأوزان. سيبه 20 لكل بند لو متساوي.</p>' +
-          '<div class="grid two">' + SCORE_KEYS.map(function (k) {
-            return '<div class="field"><label for="cy_w_' + k + '">' + SCORE_LABELS[k] + ' <span class="muted">(' + weightPct(w, k) + '%)</span></label>' +
-              '<input class="input" id="cy_w_' + k + '" type="number" min="0" step="1" value="' + esc(w[k]) + '"></div>';
+          /* شريط أفقي مضغوط: خمس خانات وزن في صف واحد بدل ما النموذج يطول */
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' + SCORE_KEYS.map(function (k) {
+            return '<div class="field" style="flex:1 1 84px;min-width:84px;margin:0">' +
+              '<label for="cy_w_' + k + '" style="font-size:11px;white-space:nowrap">' + SCORE_LABELS[k] + ' <span class="muted">(' + weightPct(w, k) + '%)</span></label>' +
+              '<input class="input" id="cy_w_' + k + '" type="number" min="0" step="1" value="' + esc(w[k]) + '" style="padding:6px 8px;height:34px"></div>';
           }).join("") + "</div>";
       })() +
       '<div class="modal-foot"><button class="btn primary" data-act="save-cycle"' + (c.id ? ' data-id="' + esc(c.id) + '"' : "") + ">حفظ</button>" +
