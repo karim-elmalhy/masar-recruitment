@@ -292,8 +292,26 @@
   }
 
   function paySettingsView() {
-    var rows = payrollSettingRows();
-    return lateBracketsCard() + '<div class="card"><div class="card-head"><h2>الأرقام القانونية للرواتب</h2><span class="spacer"></span>' +
+    var rows = payrollSettingRows().filter(function (s) {
+      return s.key !== "payroll.minWage" && s.key !== "payroll.minWage.from";
+    });
+    /* الحد الأدنى للأجور: حقلين ظاهرين دايماً (القيمة + تاريخ السريان) حتى لو الإعداد
+       مش متسجل بعد، عشان المستخدم يقدر يضبطه من غير ما يكتب مفتاح إعداد بيده. */
+    function setVal(key, dflt) {
+      var hit = arr("settings").filter(function (x) { return String(x.key) === key; })[0];
+      return hit && hit.value !== undefined && hit.value !== "" ? hit.value : dflt;
+    }
+    var minWageCard = '<div class="card"><div class="card-head"><h2>الحد الأدنى للأجور</h2></div>' +
+      '<div class="grid two">' +
+        '<div class="field"><label for="minWageVal">الحد الأدنى للأجر (جنيه)</label>' +
+          '<input class="input" id="minWageVal" type="number" min="0" step="1" data-setting="payroll.minWage" value="' + esc(setVal("payroll.minWage", "8500")) + '"></div>' +
+        '<div class="field"><label for="minWageFrom">ساري من <span class="muted" style="font-size:12px">(يوم/شهر/سنة)</span></label>' +
+          '<input class="input" id="minWageFrom" type="date" data-setting="payroll.minWage.from" value="' + esc(String(setVal("payroll.minWage.from", "2027-01-01")).slice(0, 10)) + '"></div>' +
+      '</div>' +
+      '<p class="small muted" style="margin:8px 0 0">السند: قرار المجلس القومي للأجور رقم 104/2026 — الوقائع المصرية العدد 290 في 27/12/2026. ' +
+        'المقارنة بتتم على «الأجر» = الأساسي + البدلات (م.1(4) من قانون العمل 14/2025)، مش على الأساسي لوحده. ' +
+        'غيّر القيمة والتاريخ لما يصدر قرار جديد، واضغط «حفظ التعديلات» تحت.</p></div>';
+    return minWageCard + lateBracketsCard() + '<div class="card"><div class="card-head"><h2>الأرقام القانونية للرواتب</h2><span class="spacer"></span>' +
       '<button class="btn small primary" data-act="save-pay-settings">حفظ التعديلات</button></div>' +
       '<div class="notice" style="margin-bottom:12px"><b>محتاجة مراجعة من محاسب.</b> التأمينات وشرائح الضريبة والأجر التأميني بيتغيروا بقرارات وزارية — راجعهم كل يناير.</div>' +
       (rows.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الإعداد</th><th>القيمة</th><th>ملاحظة</th></tr></thead><tbody>' +
