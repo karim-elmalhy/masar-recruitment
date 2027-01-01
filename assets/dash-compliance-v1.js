@@ -49,7 +49,7 @@
     return Math.round((span / 60) * days * 10) / 10;
   }
 
-  var SEV = { critical: "حرجة", warn: "تحذير", follow: "للمتابعة", ok: "سليم", nodata: "بيانات ناقصة" };
+  var SEV = { critical: "حرجة", warn: "تحذير", follow: "للمتابعة", ok: "سليم", na: "غير منطبقة", nodata: "بيانات ناقصة" };
 
   /* ---------- القواعد ----------
      كل قاعدة بترجّع { hits, missing }:
@@ -143,6 +143,25 @@
         return { hits: hits, missing: [] };
       }
     },
+    /* م.137 — لائحة تنظيم العمل: إلزام من 10 عمال فأكثر.
+       أقل من 10 = «غير منطبقة» (مش سليم)، ومن 10 وفوق = «بيانات ناقصة» لحد ما تتسجل
+       تواريخ اللائحة والتصديق ورابط الملف. البيانات بتتحفظ من كارت اللائحة تحت الجدول
+       (إعدادات hr.workRules.*) — مفيش أي لمس للباك-إند. */
+    {
+      id: "work_rules", name: "لائحة تنظيم العمل (10 عمال فأكثر)", severity: "warn",
+      article: "قانون العمل 14/2025 م.137",
+      run: function () {
+        var n = activeEmps().length;
+        if (n < 10) return { hits: [], missing: [], na: true, naNote: "المنشأة فيها " + D.pl(n, "موظف") + " على رأس العمل — الحد 10" };
+        var missing = [];
+        if (!setting("hr.workRules.date", "")) missing.push("تاريخ اللائحة");
+        if (!setting("hr.workRules.approvedAt", "")) missing.push("تاريخ تصديق الجهة الإدارية");
+        if (!setting("hr.workRules.fileUrl", "")) missing.push("رابط ملف اللائحة");
+        if (missing.length) return { hits: [], missing: missing };
+        return { hits: [], missing: [], okNote: "لائحة معتمدة في " + D.fmtDate(setting("hr.workRules.date", "")) +
+          " ومصدَّقة في " + D.fmtDate(setting("hr.workRules.approvedAt", "")) };
+      }
+    },
     {
       id: "leave_balance", name: "رصيد إجازات سالب أو سجلات حضور ناقصة", severity: "follow",
       article: "قانون العمل م.47 و م.71",
@@ -226,6 +245,7 @@
       if (x.law) r.law = x.law;
       if (x.article) r.article = x.article;
       if (x.notice) { r.law = ""; r.article = x.notice; r.notice = true; }
+      if (x.hint) r.hint = x.hint;
       r.reviewedAt = x.reviewedAt || "";
     });
   })();
@@ -235,7 +255,9 @@
   }
   function refCell(rule) {
     var txt = (rule.law ? rule.law + " " : "") + (rule.article || "");
-    return esc(txt) + '<div class="cell-sub">آخر مراجعة: ' + (rule.reviewedAt ? esc(D.fmtDate(rule.reviewedAt)) : "—") + "</div>";
+    return esc(txt) +
+      (rule.hint ? '<div class="cell-sub">' + esc(rule.hint) + "</div>" : "") +
+      '<div class="cell-sub">آخر مراجعة: ' + (rule.reviewedAt ? esc(D.fmtDate(rule.reviewedAt)) : "—") + "</div>";
   }
 
   function runRules() {
@@ -247,40 +269,81 @@
       var severity;
       if (!hasData) severity = "nodata";
       else if (hits.length) severity = hits[0].severity || r.severity;
+      else if (out.na) severity = "na";
       else if (missing.length) severity = "nodata";
       else severity = "ok";
-      return { rule: r, hits: hits, missing: missing, count: hits.length, severity: severity };
+      return { rule: r, hits: hits, missing: missing, count: hits.length, severity: severity, naNote: out.naNote || "", okNote: out.okNote || "" };
     });
   }
 
   function sevBadge(sev) {
-    var map = { critical: "bad", warn: "warn", follow: "warn", ok: "ok", nodata: "", empty: "" };
+    var map = { critical: "bad", warn: "warn", follow: "warn", ok: "ok", na: "", nodata: "", empty: "" };
     return '<span class="badge ' + (map[sev] || "") + '">' + esc(SEV[sev] || "—") + "</span>";
+  }
+
+  /* ---------- لائحة تنظيم العمل (م.137): البيانات بتتحفظ في إعدادات hr.workRules.* ---------- */
+  var WR_FIELDS = [
+    ["hr.workRules.date", "تاريخ اعتماد اللائحة", "date", ""],
+    ["hr.workRules.approvedAt", "تاريخ تصديق الجهة الإدارية", "date", ""],
+    ["hr.workRules.fileUrl", "رابط ملف اللائحة (Drive أو رابط مباشر)", "text", "https://…"]
+  ];
+  function wrField(key, label, type, ph) {
+    var id = "wr_" + key.replace(/\./g, "_");
+    return '<div class="field"' + (type === "text" ? ' style="grid-column:1/-1"' : "") + '><label for="' + id + '">' + esc(label) + "</label>" +
+      '<input class="input" id="' + id + '" type="' + type + '" data-wr="' + esc(key) + '" value="' + esc(setting(key, "")) + '"' +
+      (ph ? ' placeholder="' + esc(ph) + '"' : "") + "></div>";
+  }
+  function wrCard() {
+    var n = activeEmps().length;
+    var on = n >= 10;
+    var state = on
+      ? "الشرط منطبق — " + D.pl(n, "موظف") + " على رأس العمل، وبيانات اللائحة لازمة."
+      : "الشرط مش منطبق — " + D.pl(n, "موظف") + " على رأس العمل (الحد 10). لو حبيت تجهّز البيانات من دلوقتي، بتتحفظ برضه.";
+    return '<div class="card" style="margin-top:12px"><div class="card-head"><h2>لائحة تنظيم العمل</h2><span class="spacer"></span>' +
+      '<button class="btn small primary" data-act="compliance-save-rules">حفظ بيانات اللائحة</button></div>' +
+      '<p class="small muted">م.137: المنشأة اللي بتشغّل 10 عمال فأكثر لازم تعدّ لائحة بقواعد تنظيم العمل — نظم الترقّي والنقل والأجور والمخالفات والجزاءات التأديبية — خلال 60 يومًا من بلوغ النصاب، وتتسلّم للجهة الإدارية للتصديق (30 يومًا وتعتبر نافذة)، وتُعلَّق في مكان ظاهر.</p>' +
+      '<p class="small muted">' + esc(state) + "</p>" +
+      '<div class="grid two">' + WR_FIELDS.map(function (f) { return wrField(f[0], f[1], f[2], f[3]); }).join("") + "</div>" +
+      '<p class="small muted">القواعد العامة للائحة صادرة بقرار وزاري 162/2026 — الرقم ده من مصدر غير رسمي و«يحتاج تأكيد».</p></div>';
+  }
+  function legalNotes() {
+    return '<div class="card" style="margin-top:12px"><div class="card-head"><h2>ملاحظات على الجزاءات والراحات</h2></div>' +
+      '<ul class="small muted" style="margin:0;padding-inline-start:20px;line-height:2">' +
+      "<li><b>الجزاءات والخصومات المالية:</b> قواعدها من لائحة تنظيم العمل المصدَّق عليها — مش من النظام (م.4 + م.153). النظام بيسجّل الجزاء اللي اتوقّع ويحسب حصيلته، لكنه مش مصدر القواعد.</li>" +
+      "<li><b>تجميع الراحات الأسبوعية (م.120):</b> المنشآت اللي فيها 10 عمال فأكثر بتمشي على اللائحة؛ والأقل من 10 ليها قواعد يقررها صاحب العمل.</li>" +
+      "</ul></div>";
   }
 
   VIEWS.compliance = function () {
     var res = runRules();
-    var totals = { critical: 0, warn: 0, follow: 0, ok: 0, nodata: 0 };
+    var totals = { critical: 0, warn: 0, follow: 0, ok: 0, na: 0, nodata: 0 };
     res.forEach(function (x) {
       if (x.severity === "nodata") totals.nodata++;
+      else if (x.severity === "na") totals.na++;
       else if (x.severity === "ok") totals.ok++;
       else totals[x.severity] = (totals[x.severity] || 0) + x.count;
     });
     var hasData = activeEmps().length > 0;
+    var SUB = { nodata: "قواعد محتاجة بيانات", na: "شرطها مش منطبق" };
     var cards = '<div class="grid kpis">' +
-      ["critical", "warn", "follow", "ok", "nodata"].map(function (k) {
+      ["critical", "warn", "follow", "ok", "na", "nodata"].map(function (k) {
         return '<div class="kpi"><div class="lbl">' + esc(SEV[k]) + '</div><div class="val">' + (hasData ? (totals[k] || 0) : "—") +
-          '</div><div class="small muted">' + (k === "nodata" ? "قواعد محتاجة بيانات" : "نتايج") + "</div></div>";
+          '</div><div class="small muted">' + esc(SUB[k] || "نتايج") + "</div></div>";
       }).join("") + "</div>";
     var rows = [];
     res.forEach(function (x) {
       if (!hasData) return;
+      if (x.severity === "na") {
+        rows.push("<tr><td>" + esc(x.rule.name) + "</td><td>" + esc(x.naNote || "الشرط مش منطبق") +
+          "</td><td>" + refCell(x.rule) + "</td><td>" + sevBadge("na") + "</td></tr>");
+        return;
+      }
       if (x.severity === "nodata") {
         rows.push('<tr><td>' + esc(x.rule.name) + "</td><td>البيانات الناقصة: " + esc(x.missing.join(" · ")) +
           "</td><td>" + refCell(x.rule) + "</td><td>" + sevBadge("nodata") + "</td></tr>");
         return;
       }
-      if (!x.count) { rows.push('<tr><td>' + esc(x.rule.name) + '</td><td>—</td><td>' + refCell(x.rule) + "</td><td>" + sevBadge("ok") + "</td></tr>"); return; }
+      if (!x.count) { rows.push("<tr><td>" + esc(x.rule.name) + "</td><td>" + esc(x.okNote || "—") + "</td><td>" + refCell(x.rule) + "</td><td>" + sevBadge("ok") + "</td></tr>"); return; }
       x.hits.forEach(function (h) {
         rows.push("<tr><td>" + esc(x.rule.name) + "</td><td>" + esc(h.employee || "—") + " · " + esc(h.detail || "") +
           "</td><td>" + refCell(x.rule) + "</td><td>" + sevBadge(h.severity || x.rule.severity) + "</td></tr>");
@@ -300,15 +363,16 @@
         '<button class="btn small" data-act="compliance-print">طباعة</button></div>' + cards +
         '<p class="small muted">الفحص على بيانات الشيت الحالية: ' + activeEmps().length + ' موظف على رأس العمل. ' +
         'الحقل الناقص بيتسجل «بيانات ناقصة» ومايتحسبش مخالفة — الحد الأدنى للأجر من إعدادات الرواتب.</p>' +
-        table + "</div>"
+        table + "</div>" + wrCard() + legalNotes()
     };
   };
 
   A["compliance-export"] = function () {
     var res = runRules(), lines = [["القاعدة", "الموظف", "التفصيل", "المرجع", "الدرجة"]];
     res.forEach(function (x) {
+      if (x.severity === "na") { lines.push([x.rule.name, "", x.naNote || "الشرط مش منطبق", refText(x.rule), SEV.na]); return; }
       if (x.severity === "nodata") { lines.push([x.rule.name, "", "البيانات الناقصة: " + x.missing.join(" · "), refText(x.rule), SEV.nodata]); return; }
-      if (!x.count) { lines.push([x.rule.name, "", "", refText(x.rule), SEV.ok]); return; }
+      if (!x.count) { lines.push([x.rule.name, "", x.okNote || "", refText(x.rule), SEV.ok]); return; }
       x.hits.forEach(function (h) { lines.push([x.rule.name, h.employee || "", h.detail || "", x.rule.article, SEV[h.severity || x.rule.severity]]); });
     });
     var csv = lines.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
@@ -318,6 +382,16 @@
     D.toast("اتصدّر ملف الامتثال");
   };
   A["compliance-print"] = function () { window.print(); };
+  A["compliance-save-rules"] = function () {
+    var rows = [];
+    Array.prototype.forEach.call(document.querySelectorAll("[data-wr]"), function (el) {
+      rows.push({ key: el.getAttribute("data-wr"), value: String(el.value || "").trim() });
+    });
+    if (!rows.length) return;
+    D.api({ action: "saveSettings", pin: S.pin, settings: rows }).then(function () {
+      return D.loadHr().then(function () { D.toast("اتحفظت بيانات اللائحة"); D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
 
   if (D.addNav) D.addNav("reports", [["compliance", "درع الامتثال"]]);
 })();

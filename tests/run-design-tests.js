@@ -193,5 +193,73 @@ ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.
   ok('مفيش رقم ملزوق جنب اسم جمع من غير D.pl', bad.length === 0, bad.slice(0, 6).join(' | '));
 })();
 
+/* ---- م.137: لائحة تنظيم العمل — قاعدة الدرع بتحترم حد 10 عمال ---- */
+(function testWorkRulesRule() {
+  console.log('\n[لائحة تنظيم العمل — م.137]');
+  var COMP = fs.readFileSync(path.join(ROOT, 'assets', 'dash-compliance-v1.js'), 'utf8');
+  var REFS = fs.readFileSync(path.join(ROOT, 'assets', 'compliance-refs-v1.js'), 'utf8');
+  var COUNT = fs.readFileSync(path.join(ROOT, 'assets', 'count-ar-v1.js'), 'utf8');
+
+  function render(n, settings) {
+    var emps = [];
+    for (var i = 1; i <= n; i++) emps.push({ id: 'E' + i, name: 'موظف ' + i, status: 'active' });
+    var state = { pin: 'x', hr: { employees: emps, settings: settings || [], leaveTypes: [], leaveBalances: [], attendance: [], shifts: [] } };
+    var calls = [];
+    var D = {
+      S: state, VIEWS: {}, esc: function (v) { return String(v == null ? '' : v); },
+      num: function (v) { var x = Number(v); return isFinite(x) ? x : 0; },
+      money: function (v) { return String(v); }, fmtDate: function (v) { return v ? '١ يناير ٢٠٢٧' : '—'; },
+      thisMonthISO: function () { return '2027-01'; }, pl: function (x, one) { return x + ' ' + one; },
+      api: function (p) { calls.push(p); return Promise.resolve({}); },
+      toast: function () {}, render: function () {}, loadHr: function () { return Promise.resolve(); },
+      setView: function () {}, addNav: function () {}
+    };
+    var sandbox = { window: { D: D, DashActions: {} }, console: console, Date: Date, Promise: Promise };
+    sandbox.window.window = sandbox.window;
+    vm.runInNewContext(COUNT, sandbox, { filename: 'count-ar-v1.js' });
+    D.pl = sandbox.window.MasarCount.pl;
+    vm.runInNewContext(REFS, sandbox, { filename: 'compliance-refs-v1.js' });
+    vm.runInNewContext(COMP, sandbox, { filename: 'dash-compliance-v1.js' });
+    var html = D.VIEWS.compliance().html;
+    var rows = html.split('<tr>').filter(function (r) { return r.indexOf('لائحة تنظيم العمل') >= 0; });
+    return { html: html, row: rows[0] || '', calls: calls, D: D, A: sandbox.window.DashActions };
+  }
+
+  var few = render(4, []);
+  ok('أقل من 10 عمال: الصف «غير منطبقة»', /غير منطبقة/.test(few.row) && !/سليم/.test(few.row), few.row.slice(0, 160));
+  ok('أقل من 10 عمال: الصف مش «بيانات ناقصة»', !/بيانات ناقصة/.test(few.row), few.row.slice(0, 160));
+  ok('كارت «غير منطبقة» عدّ القاعدة مرة واحدة', /غير منطبقة<\/div><div class="val">1</.test(few.html));
+  ok('الصف بيقول عدد الموظفين', /4 موظفين/.test(few.row), few.row.slice(0, 160));
+
+  var ten = render(10, []);
+  ok('10 عمال من غير تسجيل: «بيانات ناقصة»', /بيانات ناقصة/.test(ten.row), ten.row.slice(0, 200));
+  ['تاريخ اللائحة', 'تاريخ تصديق الجهة الإدارية', 'رابط ملف اللائحة'].forEach(function (f) {
+    ok('الناقص مذكور: ' + f, ten.row.indexOf(f) >= 0, ten.row.slice(0, 200));
+  });
+
+  var done = render(10, [
+    { key: 'hr.workRules.date', value: '2026-11-01' },
+    { key: 'hr.workRules.approvedAt', value: '2026-11-20' },
+    { key: 'hr.workRules.fileUrl', value: 'https://example.com/rules.pdf' }
+  ]);
+  ok('10 عمال وبالبيانات: «سليم»', /سليم/.test(done.row) && !/بيانات ناقصة/.test(done.row), done.row.slice(0, 200));
+  ok('«سليم» بيقول تواريخ اللائحة مش شرطة', /لائحة معتمدة في/.test(done.row) && /مصدَّقة في/.test(done.row), done.row.slice(0, 200));
+
+  /* البيانات بتتحفظ بإجراء موجود (saveSettings) — مفيش إجراء باك-إند جديد */
+  ok('الحفظ بيمشي على saveSettings', /action: "saveSettings"/.test(COMP));
+  ok('مفاتيح اللائحة hr.workRules.*', /hr\.workRules\.date/.test(COMP) && /hr\.workRules\.approvedAt/.test(COMP) && /hr\.workRules\.fileUrl/.test(COMP));
+
+  /* الملاحظات القانونية: الجزاءات من اللائحة (م.4 + م.153) والراحات (م.120) */
+  ok('ملاحظة الجزاءات من اللائحة', /م\.4 \+ م\.153/.test(few.html));
+  ok('ملاحظة تجميع الراحات م.120', /م\.120/.test(few.html));
+
+  /* المرجع: رقم القرار الوزاري «يحتاج تأكيد» مش مرجع مؤكد */
+  ok('مرجع م.137 ظاهر في الصف', /م\.137/.test(ten.row), ten.row.slice(0, 200));
+  ok('قرار 162/2026 معلَّم «يحتاج تأكيد»', /162\/2026/.test(ten.row) && /يحتاج تأكيد/.test(ten.row), ten.row.slice(0, 300));
+
+  /* التصدير بيطلّع «غير منطبقة» بدل ما يسيبها فاضية */
+  ok('التصدير فيه حالة «غير منطبقة»', /SEV\.na/.test(COMP));
+})();
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);
