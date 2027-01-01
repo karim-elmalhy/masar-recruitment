@@ -17,7 +17,9 @@
     var d = arr("departments").filter(function (x) { return String(x.id) === String(id); })[0];
     return d ? d.name : "بدون إدارة";
   }
-  function money(v) { return (num(v) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " ج.م"; }
+  /* منسّق واحد للفلوس في النظام كله: D.money (منزلتين دايماً). كان هنا منسّق
+     خاص بيقرّب للجنيه، فكانت نفس القيمة تطلع 65,487 هنا و65,486.57 في التقارير. */
+  function money(v) { var m = D.money ? D.money(v) : ""; return m || "0 ج.م"; }
   function pct(a, b) { return b ? Math.round((a / b) * 100) + "%" : "—"; }
   function thisMonth() { return (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7)); }
 
@@ -80,8 +82,17 @@
     });
     return { amount: Math.round(total), days: days };
   }
+  /* اسم الشهر بالعربي — عشان العمود يقول أنهي شهر بالظبط */
+  var KPI_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+  function monthLabel() {
+    var m = (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7));
+    return KPI_MONTHS[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4);
+  }
+  /* صافي الرواتب في الشاشة دي كان بيجمع كل شهور المسير مع بعض، فكان بيطلع رقم
+     مختلف عن لوحة التقارير لنفس الشهر. بقى على شهر واحد زي باقي الشاشات. */
   function payrollByDept() {
-    var rows = arr("payroll");
+    var m = (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7));
+    var rows = arr("payroll").filter(function (r) { return String(r.month || "") === m; });
     if (!rows.length) return null;
     var byDept = {};
     rows.forEach(function (r) {
@@ -126,7 +137,7 @@
         "</div>" +
         (absn && absn.length ? '<div class="table-wrap" style="margin-top:12px"><table class="data"><thead><tr><th>الإدارة</th><th>غياب</th><th>تأخير</th><th>سجلات</th></tr></thead><tbody>' +
           absn.map(function (x) { return "<tr><td>" + esc(x.dept) + "</td><td>" + x.abs + "</td><td>" + x.late + "</td><td>" + x.total + "</td></tr>"; }).join("") + "</tbody></table></div>" : "") +
-        (pbd && pbd.length ? '<div class="table-wrap" style="margin-top:12px"><table class="data"><thead><tr><th>الإدارة</th><th>صافي الرواتب</th><th>النسبة</th></tr></thead><tbody>' +
+        (pbd && pbd.length ? '<div class="table-wrap" style="margin-top:12px"><table class="data"><thead><tr><th>الإدارة</th><th>صافي الرواتب — ' + esc(monthLabel()) + '</th><th>النسبة</th></tr></thead><tbody>' +
           pbd.map(function (x) { return "<tr><td>" + esc(x.dept) + "</td><td>" + money(x.net) + "</td><td>" + x.share + "%</td></tr>"; }).join("") + "</tbody></table></div>" : "") +
         "</div>" +
         '<div class="card" style="margin-top:14px"><div class="card-head"><h2>ملاحظات إدارية</h2><span class="spacer"></span>' +
