@@ -60,6 +60,8 @@
   }
   /* قاعدة بلا مصدر بيانات بعد: بتظهر «بيانات ناقصة» ومش بتتحسب مخالفة.
      لما الحقل يبقى موجود في النظام، بتتحول لقاعدة فحص حقيقية. */
+  /* تنسيق الفلوس هنا: D.money (منزلتين)، و«0 ج.م» لو رجعت فاضي */
+  function moneyText(v) { var m = D.money ? D.money(v) : ""; return m || "0 ج.م"; }
   function missingRule(id, name, article, fieldLabel) {
     return { id: id, name: name, severity: "warn", article: article, needsField: fieldLabel,
       run: function () { return { hits: [], missing: [fieldLabel] }; } };
@@ -83,7 +85,7 @@
         var hits = activeEmps().map(function (e) {
           var wage = num(e.basicSalary) + num(e.allowances);
           if (!wage) return null;
-          return wage < min ? { employee: e.name, detail: "الأجر " + money(wage) + " أقل من الحد الأدنى " + money(min) + (from ? " (ساري من " + D.fmtDate(from) + ")" : "") } : null;
+          return wage < min ? { employee: e.name, detail: "الأجر " + moneyText(wage) + " أقل من الحد الأدنى " + moneyText(min) + (from ? " (ساري من " + D.fmtDate(from) + ")" : "") } : null;
         }).filter(Boolean);
         return { hits: hits, missing: missing };
       }
