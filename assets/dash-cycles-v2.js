@@ -218,7 +218,7 @@
           /* شريط أفقي مضغوط: خمس خانات وزن في صف واحد بدل ما النموذج يطول */
           '<div style="display:flex;gap:8px;flex-wrap:wrap">' + SCORE_KEYS.map(function (k) {
             return '<div class="field" style="flex:1 1 84px;min-width:84px;margin:0">' +
-              '<label for="cy_w_' + k + '" style="font-size:11px;white-space:nowrap">' + SCORE_LABELS[k] + ' <span class="muted">(' + weightPct(w, k) + '%)</span></label>' +
+              '<label for="cy_w_' + k + '" style="font-size:12px;white-space:nowrap">' + SCORE_LABELS[k] + ' <span class="muted">(' + weightPct(w, k) + '%)</span></label>' +
               '<input class="input" id="cy_w_' + k + '" type="number" min="0" step="1" value="' + esc(w[k]) + '" style="padding:6px 8px;height:34px"></div>';
           }).join("") + "</div>";
       })() +
