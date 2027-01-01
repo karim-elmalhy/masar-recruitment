@@ -14,6 +14,27 @@
     scoreInitiative: "المبادرة", scoreDiscipline: "الالتزام"
   };
   var CYCLE_STATUS = { draft: "مسودة", open: "مفتوحة", closed: "مقفولة" };
+  /* أوزان المعايير: الباك-إند بيرجّعها JSON على الدورة، والافتراضي متساوي (20 لكل بند) */
+  function weightsOf(c) {
+    var out = {}, raw = c && c.criteriaWeights;
+    SCORE_KEYS.forEach(function (k) { out[k] = 20; });
+    if (!raw) return out;
+    var obj = raw;
+    if (typeof raw === "string") { try { obj = JSON.parse(raw); } catch (e) { obj = null; } }
+    if (!obj || typeof obj !== "object") return out;
+    SCORE_KEYS.forEach(function (k) {
+      var v = num(obj[k]);
+      if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "" && v >= 0) out[k] = v;
+    });
+    return out;
+  }
+  function weightsTotal(w) {
+    return SCORE_KEYS.reduce(function (a, k) { return a + num(w[k]); }, 0);
+  }
+  function weightPct(w, k) {
+    var t = weightsTotal(w);
+    return t ? Math.round((num(w[k]) / t) * 1000) / 10 : 0;
+  }
   /* نوع الدورة: شهري / ربع سنوي / نصف سنوي / سنوي — بيتخزن في عمود type الموجود */
   var CYCLE_TYPES = [["monthly", "شهري"], ["quarterly", "ربع سنوي"], ["half", "نصف سنوي"], ["annual", "سنوي"]];
   function typeLabel(t) {
@@ -190,15 +211,30 @@
         f("تقييم ذاتي من", "selfFrom", "date", c.selfFrom) + f("تقييم ذاتي إلى", "selfTo", "date", c.selfTo) +
         f("تقييم المدير من", "managerFrom", "date", c.managerFrom) + f("تقييم المدير إلى", "managerTo", "date", c.managerTo) + "</div>" +
       '<div class="field" style="margin-top:10px"><label for="cy_note">ملاحظة</label><input class="input" id="cy_note" value="' + esc(c.note || "") + '"></div>' +
+      (function () {
+        var w = weightsOf(c);
+        return '<h3 style="margin:14px 0 6px;font-size:14px">أوزان المعايير</h3>' +
+          '<p class="small muted" style="margin:0 0 6px">الوزن نسبي — الدرجة النهائية = مجموع (درجة البند × وزنه) ÷ مجموع الأوزان. سيبه 20 لكل بند لو متساوي.</p>' +
+          '<div class="grid two">' + SCORE_KEYS.map(function (k) {
+            return '<div class="field"><label for="cy_w_' + k + '">' + SCORE_LABELS[k] + ' <span class="muted">(' + weightPct(w, k) + '%)</span></label>' +
+              '<input class="input" id="cy_w_' + k + '" type="number" min="0" step="1" value="' + esc(w[k]) + '"></div>';
+          }).join("") + "</div>";
+      })() +
       '<div class="modal-foot"><button class="btn primary" data-act="save-cycle"' + (c.id ? ' data-id="' + esc(c.id) + '"' : "") + ">حفظ</button>" +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
   };
   A["save-cycle"] = function (id) {
     function v(k) { var el = document.getElementById("cy_" + k); return el ? el.value.trim() : ""; }
     if (!v("name")) { D.toast("اكتب اسم الدورة", true); return; }
+    var w = {};
+    SCORE_KEYS.forEach(function (k) {
+      var el = document.getElementById("cy_w_" + k);
+      w[k] = el ? num(el.value) : 20;
+    });
+    if (weightsTotal(w) <= 0) { D.toast("مجموع أوزان المعايير لازم يكون أكبر من صفر", true); return; }
     var c = { name: v("name"), year: v("year"), startDate: v("startDate"), endDate: v("endDate"),
       selfFrom: v("selfFrom"), selfTo: v("selfTo"), managerFrom: v("managerFrom"), managerTo: v("managerTo"),
-      note: v("note"), type: (document.getElementById("cy_type") || {}).value || "annual" };
+      note: v("note"), type: (document.getElementById("cy_type") || {}).value || "annual", criteriaWeights: w };
     if (id) c.id = id;
     D.api({ action: "saveReviewCycle", pin: S.pin, cycle: c }).then(function (res) {
       D.closeModal(); D.toast("اتحفظت الدورة");
@@ -213,7 +249,8 @@
     D.modal("<h2>تقييم " + esc(r.employeeName || (e ? e.name : "")) + "</h2>" +
       '<p class="small muted">من 0 لـ 5 لكل بند. لو الموظف سلّم تقييم ذاتي، شوفه في الجدول قبل ما تحكم.</p>' +
       '<div class="grid two">' + SCORE_KEYS.map(function (k) {
-        return '<div class="field"><label for="mr_' + k + '">' + SCORE_LABELS[k] + "</label>" +
+        return '<div class="field"><label for="mr_' + k + '">' + SCORE_LABELS[k] +
+          (weightsTotal(weightsOf(cycles().filter(function (x) { return String(x.id) === String(r.cycleId); })[0])) ? ' <span class="muted">(' + weightPct(weightsOf(cycles().filter(function (x) { return String(x.id) === String(r.cycleId); })[0]), k) + '%)</span>' : "") + "</label>" +
           '<input class="input" id="mr_' + k + '" type="number" min="0" max="5" step="0.5" value="' + esc(r[k] === undefined ? "" : r[k]) + '"></div>';
       }).join("") + "</div>" +
       '<div class="field" style="margin-top:10px"><label for="mr_note">ملاحظة المدير</label>' +
@@ -259,9 +296,11 @@
     var e = empById(r.employeeId) || {};
     var c = cycles().filter(function (x) { return String(x.id) === String(r.cycleId); })[0] || {};
     var name = r.employeeName || e.name || "";
+    var wts = weightsOf(c);
+    var equal = SCORE_KEYS.every(function (k) { return num(wts[k]) === num(wts[SCORE_KEYS[0]]); });
     var rows = SCORE_KEYS.map(function (k) {
       var self = r["self" + k.charAt(0).toUpperCase() + k.slice(1)];
-      return [SCORE_LABELS[k], self === undefined || self === "" ? "—" : self, r[k] === undefined || r[k] === "" ? "—" : r[k]];
+      return [SCORE_LABELS[k], self === undefined || self === "" ? "—" : self, r[k] === undefined || r[k] === "" ? "—" : r[k], weightPct(wts, k) + "%"];
     });
     var w = window.open("", "_blank");
     if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
@@ -280,9 +319,9 @@
       "<div class='muted'>" + esc(name) + (e.code ? " · " + esc(e.code) : "") + (e.jobTitle ? " · " + esc(e.jobTitle) : "") + "</div>" +
       "<div class='muted'>" + esc(c.name || "دورة تقييم") + " · " + esc(c.year || "") + " · " + esc(typeLabel(c.type)) +
         (c.startDate && c.endDate ? " · الفترة " + esc(c.startDate) + " → " + esc(c.endDate) : "") + "</div>" +
-      "<h2>البنود</h2><table><thead><tr><th>البند</th><th>تقييم الموظف الذاتي</th><th>تقييم المدير</th></tr></thead><tbody>" +
-        rows.map(function (x) { return "<tr><td>" + esc(x[0]) + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td></tr>"; }).join("") +
-        "<tr class='tot'><td>المتوسط من 5</td><td>" + esc(r.selfTotal || "—") + "</td><td>" + esc(r.total || "—") + "</td></tr>" +
+      "<h2>البنود</h2><table><thead><tr><th>البند</th><th>تقييم الموظف الذاتي</th><th>تقييم المدير</th><th>الوزن</th></tr></thead><tbody>" +
+        rows.map(function (x) { return "<tr><td>" + esc(x[0]) + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td><td>" + esc(x[3]) + "</td></tr>"; }).join("") +
+        "<tr class='tot'><td>" + (equal ? "المتوسط من 5" : "الدرجة من 5 (موزونة بالأوزان)") + "</td><td>" + esc(r.selfTotal || "—") + "</td><td>" + esc(r.total || "—") + "</td><td>" + (equal ? "—" : "100%") + "</td></tr>" +
       "</tbody></table>" +
       "<p style='font-size:13px'>التقدير النهائي: <b>" + esc(ratingLabel(r.total)) + "</b>" +
         (r.reviewer ? " · المقيّم: " + esc(r.reviewer) : "") + "</p>" +
