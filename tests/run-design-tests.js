@@ -193,6 +193,18 @@ ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.
   ok('مفيش رقم ملزوق جنب اسم جمع من غير D.pl', bad.length === 0, bad.slice(0, 6).join(' | '));
 })();
 
+/* ---- أرضية المسّ 36px لكل عنصر بيتضغط، وسطر النتيجة بيلف بدل ما يخرج بره الشاشة ---- */
+(function testTouchFloor() {
+  console.log('\n[أرضية المسّ 36px]');
+  var dsC = fs.readFileSync(path.join(ROOT, 'assets', 'ds-c-v1.css'), 'utf8');
+  var letters = fs.readFileSync(path.join(ROOT, 'assets', 'letters-v1.css'), 'utf8');
+  var dash = fs.readFileSync(path.join(ROOT, 'assets', 'dashboard.css'), 'utf8');
+  ok('شرائح الأزرار (button.chip) ≥36px', /button\.chip[^{]*\{[^}]*min-height:\s*36px/.test(dsC));
+  ok('أزرار كارت الموبايل ≥36px', !/\.mc-meta \.btn\.small \{[^}]*min-height:\s*(3[0-5]|[0-9]|1[0-9]|2[0-9])px/.test(letters));
+  ok('.btn.small ≥36px في dashboard.css', /\.btn\.small \{[^}]*min-height:\s*36px/.test(dash));
+  ok('.result-line بيلف بدل ما يخرج بره الشاشة', /\.result-line \{[^}]*flex-wrap:\s*wrap/.test(dash));
+})();
+
 /* ---- م.137: لائحة تنظيم العمل — قاعدة الدرع بتحترم حد 10 عمال ---- */
 (function testWorkRulesRule() {
   console.log('\n[لائحة تنظيم العمل — م.137]');

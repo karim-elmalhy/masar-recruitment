@@ -362,7 +362,7 @@ table.data tbody tr:hover { background: var(--surface2); }
 .truncate { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cell-sub { font-size: 12px; color: var(--muted); }
 .row-new td { background: #f5fbf9; }
-.result-line { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .mobile-cards { display: none; gap: 10px; }
 .mobile-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px;

@@ -138,8 +138,9 @@ table.data .cell-sub, .cell-sub { font-size: var(--fs-min); color: var(--muted);
 .att-card .file-actions { margin: 8px 0 0; display: block; }
 .att-card .file-actions .btn { width: 100%; min-height: 44px; }
 @media (max-width: 720px) {
-  .att-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
-  .att-tabs .btn { flex: none; min-height: 44px; }
+  /* التبويبات بتلف على صفين بدل سكرول أفقي: التبويب المخفي = طلبات مش باينة */
+  .att-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .att-tabs .btn { min-height: 44px; }
   .att-day-head h2 { display: none; }
   .pill { font-size: 12.5px; min-height: 24px; }
 }
@@ -208,7 +209,7 @@ body:has(.modal-back) .toast { bottom: auto; top: 16px; }
   .mobile-card .mc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .mobile-card .mc-meta > .badge { flex: 0 0 auto; height: 26px; min-height: 0; padding: 0 10px; border-radius: 999px; font-size: 12px; display: inline-flex; align-items: center; }
   .mobile-card .mc-meta > .cell-sub { flex: 1 1 100%; }
-  .mobile-card .mc-meta .btn.small { min-height: 34px; padding: 0 10px; font-size: 12px; border-radius: 999px; }
+  .mobile-card .mc-meta .btn.small { min-height: 36px; padding: 0 10px; font-size: 12px; border-radius: 999px; }
 }
 
 /* أزرار كارت الموبايل: كلاس خاص عشان زر «تصدير» السياقي ما ينزلش جواها */

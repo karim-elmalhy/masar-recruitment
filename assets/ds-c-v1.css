@@ -208,6 +208,8 @@ bdi, .ltr, .dp-input { direction: ltr; unicode-bidi: isolate; }
 .chip.on { background: var(--lime-soft); border-color: var(--lime-line); color: #3f6212; }
 .chip button { border: 0; background: none; padding: 0; cursor: pointer; color: inherit; display: inline-flex; }
 .chip svg { width: 12px; height: 12px; }
+/* شريحة قابلة للضغط = زر: حد المسّ الأدنى 36px زي باقي الأزرار (26px للشارة الثابتة بس) */
+button.chip, .chip[data-act] { height: auto; min-height: 36px; padding-block: 4px; }
 .status {
   display: inline-flex; align-items: center; gap: 5px;
   font-size: var(--fs-10); font-weight: 700; padding: 2px var(--s-3); border-radius: var(--r-sm);
