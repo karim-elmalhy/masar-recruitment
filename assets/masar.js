@@ -243,18 +243,26 @@
     cvUrl: "cvUrl"
   };
 
+  /* ربط رسالة الخطأ بالحقل نفسه عشان قارئ الشاشة يسمعها */
+  function linkError(el, boxId, msg) {
+    if (!el) return;
+    if (msg) {
+      el.setAttribute("aria-invalid", "true");
+      if (boxId) el.setAttribute("aria-describedby", boxId);
+    } else {
+      el.removeAttribute("aria-invalid");
+      if (boxId && el.getAttribute("aria-describedby") === boxId) el.removeAttribute("aria-describedby");
+    }
+  }
+
   function setError(field, msg) {
     var box = $("err-" + field);
     if (box) box.textContent = msg || "";
     if (field === "cv") {
-      var dz = $("dropzone");
-      if (dz) { if (msg) dz.setAttribute("aria-invalid", "true"); else dz.removeAttribute("aria-invalid"); }
+      linkError($("dropzone"), "err-cv", msg);
     }
     var el = FIELD_IDS[field] ? $(FIELD_IDS[field]) : null;
-    if (el) {
-      if (msg) el.setAttribute("aria-invalid", "true");
-      else el.removeAttribute("aria-invalid");
-    }
+    if (el) linkError(el, "err-" + field, msg);
   }
   function clearErrors() {
     Object.keys(FIELD_IDS).forEach(function (f) { setError(f, ""); });
@@ -405,6 +413,8 @@
     if (!candidate.consent) {
       var ce = $("err-consent");
       if (ce) ce.textContent = "لازم توافق على إشعار الخصوصية قبل الإرسال.";
+      var cb = $("consent");
+      if (cb) { cb.setAttribute("aria-invalid", "true"); cb.focus({ preventScroll: true }); }
       if ($("privacyNotice")) $("privacyNotice").scrollIntoView({ block: "center" });
       return;
     }
@@ -539,6 +549,20 @@
       if (input.files && input.files[0]) acceptFile(input.files[0]);
     });
     $("removeFile").addEventListener("click", function (e) { e.preventDefault(); clearFile(); });
+
+    /* رسايل الأخطاء بتتقرأ تلقائيًا لما تظهر */
+    var errBoxes = document.querySelectorAll(".field-error");
+    for (var i = 0; i < errBoxes.length; i++) errBoxes[i].setAttribute("aria-live", "polite");
+
+    var consentBox = $("consent");
+    if (consentBox) {
+      consentBox.addEventListener("change", function () {
+        if (!consentBox.checked) return;
+        consentBox.removeAttribute("aria-invalid");
+        var ce = $("err-consent");
+        if (ce) ce.textContent = "";
+      });
+    }
 
     wireLiveValidation();
     $("applyForm").addEventListener("submit", submit);
