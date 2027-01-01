@@ -154,6 +154,27 @@
     }
   ];
 
+  /* المراجع بتيجي من ملف بيانات واحد (compliance-refs-v1.js) بدل ما تكون
+     مكتوبة جوه القواعد. لو الملف مش موجود، النص الموجود في القاعدة بيفضل زي ما هو. */
+  (function applyRefs() {
+    var store = (window.MASAR_COMPLIANCE_REFS && window.MASAR_COMPLIANCE_REFS.refs) || {};
+    RULES.forEach(function (r) {
+      var x = store[r.id];
+      if (!x) return;
+      if (x.law) r.law = x.law;
+      if (x.article) r.article = x.article;
+      r.reviewedAt = x.reviewedAt || "";
+    });
+  })();
+  /* خلية المرجع: القانون + المادة، وتحتها تاريخ آخر مراجعة (— لو لسه ما اتراجعش) */
+  function refText(rule) {
+    return ((rule.law ? rule.law + " " : "") + (rule.article || "")).trim();
+  }
+  function refCell(rule) {
+    var txt = (rule.law ? rule.law + " " : "") + (rule.article || "");
+    return esc(txt) + '<div class="cell-sub">آخر مراجعة: ' + (rule.reviewedAt ? esc(D.fmtDate(rule.reviewedAt)) : "—") + "</div>";
+  }
+
   function runRules() {
     var hasData = activeEmps().length > 0;
     return RULES.map(function (r) {
@@ -193,17 +214,17 @@
       if (!hasData) return;
       if (x.severity === "nodata") {
         rows.push('<tr><td>' + esc(x.rule.name) + "</td><td>البيانات الناقصة: " + esc(x.missing.join(" · ")) +
-          "</td><td>" + esc(x.rule.article) + "</td><td>" + sevBadge("nodata") + "</td></tr>");
+          "</td><td>" + refCell(x.rule) + "</td><td>" + sevBadge("nodata") + "</td></tr>");
         return;
       }
-      if (!x.count) { rows.push('<tr><td>' + esc(x.rule.name) + '</td><td>—</td><td>' + esc(x.rule.article) + "</td><td>" + sevBadge("ok") + "</td></tr>"); return; }
+      if (!x.count) { rows.push('<tr><td>' + esc(x.rule.name) + '</td><td>—</td><td>' + refCell(x.rule) + "</td><td>" + sevBadge("ok") + "</td></tr>"); return; }
       x.hits.forEach(function (h) {
         rows.push("<tr><td>" + esc(x.rule.name) + "</td><td>" + esc(h.employee || "—") + " · " + esc(h.detail || "") +
-          "</td><td>" + esc(x.rule.article) + "</td><td>" + sevBadge(h.severity || x.rule.severity) + "</td></tr>");
+          "</td><td>" + refCell(x.rule) + "</td><td>" + sevBadge(h.severity || x.rule.severity) + "</td></tr>");
       });
       if (x.missing.length) {
         rows.push('<tr><td>' + esc(x.rule.name) + "</td><td>البيانات الناقصة: " + esc(x.missing.join(" · ")) +
-          "</td><td>" + esc(x.rule.article) + "</td><td>" + sevBadge("nodata") + "</td></tr>");
+          "</td><td>" + refCell(x.rule) + "</td><td>" + sevBadge("nodata") + "</td></tr>");
       }
     });
     var table = hasData
@@ -223,8 +244,8 @@
   A["compliance-export"] = function () {
     var res = runRules(), lines = [["القاعدة", "الموظف", "التفصيل", "المرجع", "الدرجة"]];
     res.forEach(function (x) {
-      if (x.severity === "nodata") { lines.push([x.rule.name, "", "البيانات الناقصة: " + x.missing.join(" · "), x.rule.article, SEV.nodata]); return; }
-      if (!x.count) { lines.push([x.rule.name, "", "", x.rule.article, SEV.ok]); return; }
+      if (x.severity === "nodata") { lines.push([x.rule.name, "", "البيانات الناقصة: " + x.missing.join(" · "), refText(x.rule), SEV.nodata]); return; }
+      if (!x.count) { lines.push([x.rule.name, "", "", refText(x.rule), SEV.ok]); return; }
       x.hits.forEach(function (h) { lines.push([x.rule.name, h.employee || "", h.detail || "", x.rule.article, SEV[h.severity || x.rule.severity]]); });
     });
     var csv = lines.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
