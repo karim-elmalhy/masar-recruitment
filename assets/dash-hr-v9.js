@@ -558,13 +558,25 @@
 
     var trs = S.hr.trainings || [];
     var enrolls = byEmp("trainingEnrollments");
+    /* تكلفة التدريب على الموظف: مجموع تكلفة البرامج اللي اتّمّت (مش المترشح لها بس) */
+    var trainCost = enrolls.reduce(function (a, en) {
+      var t = trs.filter(function (x) { return String(x.id) === String(en.trainingId); })[0] || {};
+      return a + (String(en.status) === "completed" ? (num(t.cost) || 0) : 0);
+    }, 0);
+    var trainHours = enrolls.reduce(function (a, en) {
+      var t = trs.filter(function (x) { return String(x.id) === String(en.trainingId); })[0] || {};
+      return a + (String(en.status) === "completed" ? (num(t.hours) || 0) : 0);
+    }, 0);
     var trainCard = '<div class="card"><div class="card-head"><h3>التدريب</h3><span class="spacer"></span>' +
+      (enrolls.length ? '<span class="hint">' + D.pl(enrolls.length, "برنامج") + " · " + esc(D.pl(trainHours, "ساعة")) + " مكتملة · " + esc(D.money(trainCost)) + "</span>" : "") +
       '<button class="btn small" data-act="enroll-new" data-emp="' + esc(e.id) + '">ترشيح لبرنامج</button></div>' +
-      (enrolls.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>البرنامج</th><th>من</th><th>إلى</th><th>الحالة</th><th>الدرجة</th><th>الشهادة</th></tr></thead><tbody>' +
+      (enrolls.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>البرنامج</th><th>من</th><th>إلى</th><th>التكلفة</th><th>الحالة</th><th>الدرجة</th><th>الشهادة</th></tr></thead><tbody>' +
         enrolls.map(function (en) {
           var t = trs.filter(function (x) { return String(x.id) === String(en.trainingId); })[0] || {};
-          return "<tr><td>" + esc(t.title || "—") + "</td><td>" + esc(t.startDate || "—") + "</td><td>" + esc(t.endDate || "—") +
-            '</td><td><span class="badge">' + esc(en.status || "—") + "</span></td><td>" + esc(en.score === undefined || en.score === "" ? "—" : en.score) +
+          var ST_LABEL = { nominated: "مرشّح", enrolled: "مسجّل", attended: "حضر", completed: "أتم", dropped: "انسحب" };
+          return "<tr><td>" + esc(t.title || "—") + "</td><td>" + esc(t.startDate ? D.fmtDate(t.startDate) : "—") + "</td><td>" + esc(t.endDate ? D.fmtDate(t.endDate) : "—") +
+            '</td><td class="money">' + esc(num(t.cost) ? D.money(num(t.cost)) : "—") +
+            '</td><td><span class="badge' + (String(en.status) === "completed" ? " ok" : "") + '">' + esc(ST_LABEL[en.status] || en.status || "—") + "</span></td><td>" + esc(en.score === undefined || en.score === "" ? "—" : en.score) +
             "</td><td>" + (en.certificateUrl ? '<a class="btn small" href="' + esc(en.certificateUrl) + '" target="_blank" rel="noopener">فتح</a>' : "—") + "</td></tr>";
         }).join("") + "</tbody></table></div>"
         : emptyRow("الموظف مش مرحّل على أي برنامج تدريبي.")) + "</div>";
