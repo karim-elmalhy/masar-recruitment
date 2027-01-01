@@ -84,7 +84,7 @@ var SHEETS = {
     'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt','costToCompany','itemsJson',
     /* خصم التأخير كان بيتحسب في الصافي ومش بيتخزن — يعني القسيمة بتقل من غير سطر يفسرها */
     'lateMinutes','lateDeduction','lateBracket','partial','workedDays'],
-  Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments',
+  Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments','appliedMonths',
     'remaining','startMonth','status','note','createdAt','updatedAt'],
   Reviews: ['id','employeeId','employeeName','cycleId','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
     'scoreInitiative','scoreDiscipline','total','rating','strengths','improvements','status','reviewer','createdAt','updatedAt',
@@ -3714,6 +3714,37 @@ function computePayrollLine_(input) {
   });
 }
 
+/* القسط اللي اتخصم في مسير الشهر بيتسجل على السلفة مرة واحدة بس.
+   من غير كده السلفة بتفضل تخصم كل شهر و«المتبقي» ما بينقصش، فالتسوية
+   بتخصم سلفة اتسدّدت خلاص. */
+function applyLoanInstallments_(employeeId, month, loanIds) {
+  var made = 0;
+  (loanIds || []).forEach(function (id) {
+    if (!id) return;
+    var l = findRow_('Loans', id);
+    if (!l) return;
+    if (String(l.employeeId) !== String(employeeId)) return;
+    var months = String(l.appliedMonths || '').split(',').map(function (x) { return String(x).trim(); }).filter(Boolean);
+    if (months.indexOf(String(month)) >= 0) return;
+    var paid = numOr0_(l.paidInstallments) + 1;
+    var monthly = numOr0_(l.monthlyDeduction) ||
+      (numOr0_(l.installments) ? Math.round((numOr0_(l.amount) / numOr0_(l.installments)) * 100) / 100 : 0);
+    var amount = numOr0_(l.amount);
+    l.paidInstallments = paid;
+    l.remaining = Math.max(0, Math.round((amount - paid * monthly) * 100) / 100);
+    if (l.remaining <= 0 || (numOr0_(l.installments) && paid >= numOr0_(l.installments))) {
+      l.remaining = 0;
+      l.status = 'closed';
+    }
+    l.appliedMonths = months.concat([String(month)]).join(',');
+    l.updatedAt = new Date().toISOString();
+    updateRow_('Loans', l);
+    made++;
+  });
+  if (made) cacheClear_();
+  return made;
+}
+
 function savePayrollLine_(line) {
   if (!line.employeeId) throw new Error('الموظف مطلوب');
   if (!line.month || !/^\d{4}-\d{2}$/.test(String(line.month))) throw new Error('الشهر مطلوب بصيغة YYYY-MM');
@@ -3735,6 +3766,11 @@ function savePayrollLine_(line) {
     rec.status = rec.status || 'draft';
     rec.createdAt = rec.updatedAt;
     appendRow_('Payroll', rec);
+  }
+  /* القسط اللي اتخصم في السطر ده بيتسجل على السلفة (مرة واحدة لكل شهر) */
+  if (numOr0_(rec.loanDeduction) > 0) {
+    var loanIds = String(rec.loanIds || '').split(',').map(function (x) { return String(x).trim(); }).filter(Boolean);
+    applyLoanInstallments_(rec.employeeId, rec.month, loanIds);
   }
   cacheClear_();
   return rec;
