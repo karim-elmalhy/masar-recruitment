@@ -163,6 +163,7 @@
       if (!x) return;
       if (x.law) r.law = x.law;
       if (x.article) r.article = x.article;
+      if (x.notice) { r.law = ""; r.article = x.notice; r.notice = true; }
       r.reviewedAt = x.reviewedAt || "";
     });
   })();
