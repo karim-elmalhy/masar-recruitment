@@ -409,7 +409,8 @@
       a.href = URL.createObjectURL(blob);
       a.download = res.filename || ("masar-payroll-" + m + ".csv");
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      D.toast("اتنزّل ملف البنك (" + (res.count || 0) + " تحويل)");
+      /* الصفوف اللي مفيهاش حساب سليم بتتستثنى — لازم تبان للمستخدم مش تتحوّل بصمت */
+      D.toast(res.note || ("اتنزّل ملف البنك (" + (res.count || 0) + " تحويل)"), Number(res.excludedCount || 0) > 0);
     }).catch(function (e) { D.toast(e.message || "مفيش سطور معتمدة للشهر ده", true); });
   };
 

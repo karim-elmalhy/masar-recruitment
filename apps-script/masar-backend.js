@@ -4020,22 +4020,56 @@ function payslipFor_(month, employeeId) {
   };
 }
 
-/* ملف تحويل بنكي CSV (يبقى نص، وبيتنزّل من المتصفح) */
+/* جمع عربي صح للعدّ: 1 صف واحد، 2 صفّان، 3-10 صفوف، 11+ صف */
+function arRows_(n) {
+  var k = numOr0_(n);
+  if (k === 1) return 'صف واحد';
+  if (k === 2) return 'صفّان';
+  if (k >= 3 && k <= 10) return k + ' صفوف';
+  return k + ' صف';
+}
+
+/* شكل الحساب البنكي: IBAN مصري EG + رقمين تحقق + 25 رقم، أو حساب محلي 24 رقم.
+   أي صف من غير حساب سليم ما ينفعش يتحوّل، فبيتستثنى من الملف بدل ما يتبعت فاضي. */
+function bankAccountState_(v) {
+  var s = String(v === undefined || v === null ? '' : v).replace(/[\s\-]/g, '').toUpperCase();
+  if (!s) return { ok: false, reason: 'مفيش حساب بنكي' };
+  if (/^EG\d{27}$/.test(s)) return { ok: true, value: s, kind: 'iban' };
+  if (/^\d{24}$/.test(s)) return { ok: true, value: s, kind: 'local' };
+  return { ok: false, reason: 'شكل الحساب مش صحيح (IBAN مصري 29 خانة يبدأ بـEG، أو 24 رقم)' };
+}
+
+/* ملف تحويل بنكي CSV (يبقى نص، وبيتنزّل من المتصفح).
+   الصفوف اللي مفيهاش حساب سليم بتتستثنى وبتترجع في الرد مع السبب،
+   لأن صف بحساب فاضي بيترفض في البنك أو يتحوّل لحساب غلط. */
 function bankFileFor_(month) {
   var rows = readAll_('Payroll').filter(function (r) {
     return String(r.month) === String(month) && (r.status === 'approved' || r.status === 'paid');
   });
   if (!rows.length) throw new Error('مفيش سطور معتمدة للشهر ده — اعتمد الرواتب الأول');
+  var emps = readAll_('Employees');
   var lines = ['employeeCode,employeeName,bankAccount,amount,currency,reference'];
+  var ready = 0, excluded = [];
   rows.forEach(function (r) {
-    var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(r.employeeId); })[0] || {};
+    var emp = emps.filter(function (e) { return String(e.id) === String(r.employeeId); })[0] || {};
+    var acc = bankAccountState_(emp.bankAccount);
+    if (!acc.ok) {
+      excluded.push({ employeeCode: emp.code || '', employeeName: r.employeeName || emp.name || '', reason: acc.reason });
+      return;
+    }
+    ready++;
     lines.push([
       csvCell_(emp.code || ''), csvCell_(r.employeeName || emp.name || ''),
-      csvCell_(emp.bankAccount || ''), numOr0_(r.net), settingVal_('payroll.currency', 'EGP'),
+      csvCell_(acc.value), numOr0_(r.net), settingVal_('payroll.currency', 'EGP'),
       csvCell_(month + '-' + (emp.code || r.employeeId))
     ].join(','));
   });
-  return { ok: true, month: month, count: rows.length, filename: 'masar-payroll-' + month + '.csv', content: lines.join('\n') };
+  if (!ready) throw new Error('مفيش صف بحساب بنكي سليم — صحّح الحسابات الأول (' + excluded.length + ' صف مستثنى)');
+  return {
+    ok: true, month: month, count: ready, excludedCount: excluded.length, excluded: excluded,
+    note: 'جاهز للتحويل: ' + arRows_(ready) + (excluded.length ? ' · مستثنى: ' + arRows_(excluded.length) + ' (نقص الحساب أو شكله)' : ''),
+    filename: 'masar-payroll-' + month + '.csv', content: lines.join('\n')
+  };
 }
 function csvCell_(v) {
   var s = String(v === undefined || v === null ? '' : v);

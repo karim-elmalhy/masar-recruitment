@@ -525,6 +525,27 @@ function load(env) {
   ok('المرضية 360 يوم في السنة (شرائح)', Number(t('sick').daysPerYear) === 360);
 })();
 
+/* ---- ملف البنك: أي صف بحساب مش سليم بيتستثنى بدل ما يتبعت فاضي ---- */
+(function testBankAccount() {
+  console.log('\n[ملف البنك]');
+  var src = fs.readFileSync(FILE, 'utf8');
+  var start = src.indexOf('function bankAccountState_(');
+  var body = src.slice(start, src.indexOf('/* ملف تحويل بنكي CSV', start));
+  ok('دالة فحص الحساب موجودة', start > 0);
+  var bankAccountState_ = new Function(body + '; return bankAccountState_;')();
+  ok('IBAN مصري 29 خانة مقبول', bankAccountState_('EG380019000500000000263180002').ok === true);
+  ok('IBAN بمسافات مقبول', bankAccountState_('EG38 0019 0005 0000 0000 2631 8000 2').ok === true);
+  ok('حساب محلي 24 رقم مقبول', bankAccountState_('001900050000000026318000').ok === true);
+  ok('فاضي مرفوض', bankAccountState_('').ok === false);
+  ok('ناقص مرفوض', bankAccountState_('EG38001900050000000026318').ok === false);
+  ok('حروف مرفوضة', bankAccountState_('ACC-12345').ok === false);
+  var bf = src.slice(src.indexOf('function bankFileFor_('), src.indexOf('function csvCell_('));
+  ok('الصفوف بتتقسم على حسب صلاحية الحساب', /if \(!acc\.ok\)/.test(bf));
+  ok('الرد بيرجّع المستثنى وسببه', /excludedCount/.test(bf) && /reason: acc\.reason/.test(bf));
+  ok('مفيش صف يطلع بحساب فاضي', /csvCell_\(acc\.value\)/.test(bf) && bf.indexOf("csvCell_(emp.bankAccount || '')") < 0);
+  ok('بيوقف لو مفيش ولا صف سليم', /مفيش صف بحساب بنكي سليم/.test(bf));
+})();
+
 /* ---- كل مسار كتابة تحت قفل: doPost بياخد القفل وبيفكّه في finally ---- */
 (function testWriteLocking() {
   console.log('\n[قفل الكتابة]');
