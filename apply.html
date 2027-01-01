@@ -82,7 +82,7 @@
             </span>
           </li>
         </ol>
-        <p class="hero-note">بياناتك تُستخدم في التقييم للوظيفة فقط، ومش بتتشارك مع أي طرف تاني.</p>
+        <p class="hero-note">بياناتك تُستخدم في مراجعة طلبك للوظيفة فقط، ومش بتتشارك مع أي طرف لأغراض تسويقية. التفاصيل في <a href="privacy.html">سياسة الخصوصية</a>.</p>
       </aside>
     </div>
   </section>
@@ -266,13 +266,14 @@
                 <p>البيانات اللي بتكتبها هنا (الاسم، الاتصال، السيرة الذاتية، بيانات الخبرة) بتُستخدم لمراجعة طلبك للوظيفة المتقدم لها فقط.
                 بنحتفظ بها في ملف التقديم لمدة أقصاها 12 شهرًا من تاريخ التقديم، ومش بنشاركها مع أي جهة خارجية.
                 لك الحق في طلب الاطلاع أو التصحيح أو الحذف بمراسلة الموارد البشرية.
-                الأساس القانوني: موافقتك الصريحة وفق قانون حماية البيانات الشخصية رقم 151 لسنة 2020.</p>
+                الأساس القانوني: موافقتك الصريحة وفق قانون حماية البيانات الشخصية رقم 151 لسنة 2020.
+                التفاصيل الكاملة في <a href="privacy.html">سياسة الخصوصية</a>.</p>
               </div>
               <label style="display:flex;align-items:flex-start;gap:8px;min-height:44px;cursor:pointer">
-                <input type="checkbox" id="consent" name="consent" required style="width:18px;height:18px;margin-top:3px">
-                <span>أوافق على معالجة بياناتي للأغراض المذكورة في إشعار الخصوصية، وأقرّ أني قرأته.</span>
+                <input type="checkbox" id="consent" name="consent" required aria-describedby="err-consent" style="width:18px;height:18px;margin-top:3px">
+                <span>أوافق على معالجة بياناتي للأغراض المذكورة في <a href="privacy.html">إشعار الخصوصية</a>، وأقرّ أني قرأته.</span>
               </label>
-              <div class="field-error" id="err-consent"></div>
+              <div class="field-error" id="err-consent" aria-live="polite"></div>
             </div>
 
             <div class="field full" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
@@ -319,7 +320,7 @@
 <footer class="site-footer">
   <div class="container footer-inner">
     <span>© <span id="year">2026</span> <span id="footerName">مسار</span> — جميع الحقوق محفوظة.</span>
-    <span><a href="dashboard.html" class="admin-link">دخول فريق الموارد البشرية</a></span>
+    <span><a href="privacy.html">سياسة الخصوصية</a> · <a href="dashboard.html" class="admin-link">دخول فريق الموارد البشرية</a></span>
   </div>
 </footer>
 
