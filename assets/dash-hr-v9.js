@@ -2611,7 +2611,17 @@
         f("الرقم القومي", "eNat", "text", e.nationalId) + f("الموبايل", "ePhone", "tel", e.phone) +
         f("الإيميل", "eEmail", "email", e.email) + f("المسمى الوظيفي *", "eJob", "text", e.jobTitle) +
         '<div class="field"><label for="eDept">الإدارة *</label><select class="select" id="eDept">' + deptOpts + "</select></div>" +
-        f("الدرجة", "eGrade", "text", e.grade) + f("تاريخ التعيين *", "eHire", "date", (e.hireDate || "").slice(0, 10)) +
+        (function () {
+          var gs = [];
+          try { gs = JSON.parse((((S.hr.settings || []).filter(function (x) { return x.key === "grades.list"; })[0] || {}).value) || "[]"); } catch (er) { gs = []; }
+          if (!gs || !gs.length) gs = [{ id: "G1", name: "الدرجة الأولى" }, { id: "G2", name: "الدرجة الثانية" }, { id: "G3", name: "الدرجة الثالثة" }];
+          var cur = String(e.grade || "");
+          var has = gs.some(function (g) { return String(g.id) === cur || String(g.name) === cur; });
+          return '<div class="field"><label for="eGrade">الدرجة</label><select class="select" id="eGrade"><option value="">— بدون —</option>' +
+            (cur && !has ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + "</option>" : "") +
+            gs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (String(g.id) === cur || String(g.name) === cur ? " selected" : "") + ">" + esc(g.name) + "</option>"; }).join("") +
+            "</select></div>";
+        })() + f("تاريخ التعيين *", "eHire", "date", (e.hireDate || "").slice(0, 10)) +
         f("نوع العقد", "eCType", "text", e.contractType) + f("نهاية العقد", "eCEnd", "date", (e.contractEnd || "").slice(0, 10)) +
         f("الراتب الأساسي *", "eSalary", "number", e.basicSalary) + f("البدلات", "eAllow", "number", e.allowances) +
         f("رقم التأمينات", "eIns", "text", e.insuranceNo) +

@@ -200,6 +200,28 @@ function doPost(e) {
       case 'deleteCandidate': requireAction_(body, 'deleteCandidate'); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
       /* ===== نظام HR ===== */
       case 'hrData':          return json_(hrData_(requireAction_(body, 'hrData')));
+      case 'driveImportList': {
+        requireAction_(body, 'driveImportList');
+        var fit = DriveApp.getFiles();
+        var flist = [], guard = 0;
+        while (fit.hasNext() && guard < 500 && flist.length < 50) {
+          guard++;
+          var f = fit.next();
+          var nm = String(f.getName() || '');
+          var mt = String(f.getMimeType() || '');
+          if (/\.(xlsx|xls|csv)$/i.test(nm) || mt === 'text/csv' || mt === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+            flist.push({ id: f.getId(), name: nm, mime: mt, size: f.getSize(), modified: f.getLastUpdated().toISOString() });
+          }
+        }
+        return json_({ ok: true, files: flist });
+      }
+      case 'driveImportFile': {
+        requireAction_(body, 'driveImportFile');
+        var df = DriveApp.getFileById(String(body.fileId || ''));
+        var blob = df.getBlob();
+        if (blob.getBytes().length > 5 * 1024 * 1024) throw new Error('الملف أكبر من 5 ميجا');
+        return json_({ ok: true, name: df.getName(), mime: blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) });
+      }
       case 'saveEmployee': {
         requireAction_(body, 'saveEmployee');
         var seRes = saveEmployee_(body.employee || {});
@@ -275,7 +297,7 @@ function doPost(e) {
         /* بنود مرتبات موظف واحد: لازم صلاحية، والموظف العادي بيشوف بنود نفسه بس */
         var ctxSal = requireAction_(body, 'salaryItems');
         var wantEmp = String(body.employeeId || '');
-        var isAdmin = !!(ctxSal && ctxSal.owner) || String((ctxSal && ctxSal.role) || '') === 'hr_admin';
+        var isAdmin = !!(ctxSal && ctxSal.owner) || String((ctxSal && ctxSal.role) || '') === 'hr_admin' || String((ctxSal && ctxSal.role) || '') === 'payroll_officer';
         if (!isAdmin) {
           var ownEmp = String((ctxSal && ctxSal.user && ctxSal.user.employeeId) || '');
           if (!ownEmp) throw new Error('مالكش صلاحية تشوف بنود المرتبات');
@@ -1249,6 +1271,15 @@ function hrData_(ctx) {
     });
     data.scope = { role: 'manager', employeeId: (ctx.user && ctx.user.employeeId) || '', teamSize: Object.keys(ids).length };
   }
+  /* المدير والموظف: بيانات الراتب المالية مش بتوصلهم في hrData — بس سجلهم هم */
+  if (ctx.role === 'manager' || ctx.role === 'employee') {
+    var meId = String((ctx.user && ctx.user.employeeId) || '');
+    var SALARY_COLS = ['basicSalary', 'allowances', 'bankAccount', 'salary'];
+    (data.employees || []).forEach(function (e) {
+      if (String(e.id) === meId) return;
+      SALARY_COLS.forEach(function (k) { if (e[k] !== undefined) delete e[k]; });
+    });
+  }
   return data;
 }
 
@@ -1325,6 +1356,8 @@ var ACTION_DOMAIN = {
   deleteCandidate: 'recruitment',
   hrData: 'core',
   saveEmployee: 'employees',
+  driveImportList: 'employees',
+  driveImportFile: 'employees',
   deleteEmployee: 'employees',
   archiveEmployee: 'employees',
   restoreEmployee: 'employees',
@@ -1453,6 +1486,7 @@ var ROLE_DOMAINS = {
 var ACTION_GROUP = {};
 var GROUP_OVERRIDE = {
   adminData: 'core.read', hrData: 'core.read', employeeDocuments: 'employees.read',
+  driveImportList: 'employees.read', driveImportFile: 'employees.read',
   listUsers: 'users.read', saveUser: 'users.write',
   auditList: 'audit.read', auditTrail: 'audit.read', auditSummary: 'audit.read', auditSettings: 'audit.read',
   listNotifications: 'audit.read', sendNotification: 'audit.write', runExpiryNotices: 'audit.write',
@@ -1783,8 +1817,8 @@ function settlementFor_(employeeId, endDate) {
   var years = (new Date(end + 'T00:00:00Z') - new Date(hire + 'T00:00:00Z')) / (365.25 * 86400000);
   var fullYears = Math.floor(years);
 
-  var first5 = settingNum_('settlement.gratuity.first5Months', 1);
-  var after5 = settingNum_('settlement.gratuity.after5Months', 1.5);
+  var first5 = settingNum_('settlement.gratuity.first5Months', 0.5);
+  var after5 = settingNum_('settlement.gratuity.after5Months', 1);
   var minYears = settingNum_('settlement.gratuity.minYears', 1);
   var gratuityMonths = 0;
   if (fullYears >= minYears) {
@@ -3403,8 +3437,8 @@ var PAYROLL_SETTING_DEFAULTS = [
   { key: 'payroll.workDaysPerMonth', value: 26, label: 'أيام العمل في الشهر (لحساب خصم الغياب)', note: 'سياسة داخلية — عرف السوق 26 يومًا، عدّلها لو شركتك 22.' },
   { key: 'payroll.currency', value: 'EGP', label: 'العملة', note: 'تظهر في كشف الراتب وملف البنك.' },
   /* تسوية نهاية الخدمة — الأرقام دي سياسة داخلية محتاجة تأكيد محاسب، مش فتوى قانونية */
-  { key: 'settlement.gratuity.first5Months', value: 1, label: 'مكافأة نهاية الخدمة: شهور عن كل سنة (أول 5 سنين)', note: 'محتاج مراجعة من محاسب — الافتراضي شهر عن كل سنة من أول 5 سنين.' },
-  { key: 'settlement.gratuity.after5Months', value: 1.5, label: 'مكافأة نهاية الخدمة: شهور عن كل سنة (بعد 5 سنين)', note: 'محتاج مراجعة من محاسب — الافتراضي شهر ونص عن كل سنة بعد الخمسة.' },
+  { key: 'settlement.gratuity.first5Months', value: 0.5, label: 'مكافأة نهاية الخدمة: شهور عن كل سنة (أول 5 سنين)', note: 'قانون العمل المصري 14/2025: نصف شهر عن كل سنة من الخمس سنين الأولى — رقم المادة يحتاج تأكيد من المراجعة القانونية.' },
+  { key: 'settlement.gratuity.after5Months', value: 1, label: 'مكافأة نهاية الخدمة: شهور عن كل سنة (بعد 5 سنين)', note: 'قانون العمل المصري 14/2025: شهر كامل عن كل سنة بعد الخمس سنين — رقم المادة يحتاج تأكيد من المراجعة القانونية.' },
   { key: 'settlement.gratuity.minYears', value: 1, label: 'أقل مدة خدمة لاستحقاق المكافأة (سنين)', note: 'أقل من كده مفيش مكافأة.' },
   { key: 'settlement.dailyWageBasis', value: 30, label: 'أساس أجر اليوم (يوم/شهر)', note: 'بيستخدم في بدل الإجازات المتبقية — 30 يوم.' }
 ];
@@ -4089,12 +4123,11 @@ function payrollRuns_(month) {
    الفحص في دالة مستقلة عشان يتختبر لوحده. */
 function payslipAllowed_(ctx, emp) {
   if (!ctx || !emp) return false;
-  if (ctx.role === 'hr_admin') return true;
+  if (ctx.owner || ctx.role === 'hr_admin' || ctx.role === 'payroll_officer') return true;
   var me = String((ctx.user && ctx.user.employeeId) || '');
   if (!me) return false;
-  if (String(emp.id) === me) return true;
-  if (ctx.role === 'manager' && String(emp.managerId || '') === me) return true;
-  return false;
+  /* المدير المباشر ممنوع يشوف كشف راتب أي موظف في فريقه — بس كشفه هو */
+  return String(emp.id) === me;
 }
 
 /* ===== بنود المرتب: قراءة وحفظ وحذف وترحيل ===== */
@@ -5129,10 +5162,11 @@ function logAccess_(actor, entity, entityId, label) {
 /* قسيمة واحدة بالتفصيل — أي فتح بيتسجل في سجل الوصول */
 function payslipDetail_(token, id) {
   var ctx = requireUser_(token);
-  if (!ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
+  var privileged = ctx.owner || ctx.role === 'hr_admin' || ctx.role === 'payroll_officer';
+  if (!privileged && !ctx.user.employeeId) return { ok: false, error: 'الحساب مش مربوط بملف موظف' };
   var row = readAll_('Payroll').filter(function (p) { return String(p.id) === String(id); })[0];
   if (!row) return { ok: false, error: 'القسيمة مش موجودة' };
-  if (String(row.employeeId) !== String(ctx.user.employeeId)) {
+  if (!privileged && String(row.employeeId) !== String(ctx.user.employeeId)) {
     return { ok: false, error: 'القسيمة مش بتاعتك' };
   }
   logAccess_(ctx.user, 'Payroll', row.id, 'قسيمة ' + (row.month || ''));

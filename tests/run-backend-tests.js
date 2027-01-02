@@ -157,7 +157,9 @@ function load(env) {
   var other = { role: 'employee', user: { employeeId: 'emp_5' } };
   ok('HR بيشوف أي كشف', T.payslipAllowed_(hr, empA));
   ok('الموظف بيشوف كشفه', T.payslipAllowed_({ role: 'employee', user: { employeeId: 'emp_1' } }, empA));
-  ok('المدير بيشوف كشف اللي تحته', T.payslipAllowed_(mgr, empB));
+  ok('المدير ممنوع يشوف كشف اللي تحته (قرار المستخدم)', !T.payslipAllowed_(mgr, empB));
+  ok('المدير بيشوف كشفه هو', T.payslipAllowed_(mgr, { id: 'emp_1', managerId: 'emp_9' }));
+  ok('مسؤول الرواتب بيشوف أي كشف', T.payslipAllowed_({ role: 'payroll_officer', user: {} }, empB));
   ok('المدير مش بيشوف كشف نفسه كمدير لغيره', !T.payslipAllowed_(mgr, { id: 'emp_7', managerId: 'emp_9' }));
   ok('موظف تاني مرفوض', !T.payslipAllowed_(other, empA));
   ok('من غير جلسة مرفوض', !T.payslipAllowed_(null, empA));

@@ -38,19 +38,14 @@
     { id: "amber", name: "عنبري", c: ["#b45309", "#fde047", "#14171c"] },
     { id: "graphite", name: "جرافيت", c: ["#334155", "#a3e635", "#14171c"] }
   ];
-  var FONTS = [
-    { id: "plex", name: "IBM Plex Sans Arabic" },
-    { id: "noto", name: "Noto Sans Arabic" },
-    { id: "system", name: "خط النظام" }
-  ];
+  /* الخط ثابت: IBM Plex Sans Arabic بس (قرار المستخدم) */
   function applyTheme() {
     var root = document.documentElement;
     var th = setting("ui.theme") || "olive";
-    var ft = setting("ui.font") || "plex";
     if (th && th !== "olive") root.setAttribute("data-theme", th); else root.removeAttribute("data-theme");
-    if (ft && ft !== "plex") root.setAttribute("data-font", ft); else root.removeAttribute("data-font");
+    root.removeAttribute("data-font");
   }
-  window.MasarTheme = { apply: applyTheme, themes: THEMES, fonts: FONTS };
+  window.MasarTheme = { apply: applyTheme, themes: THEMES };
   applyTheme();
   var origLoadHr = D.loadHr;
   if (origLoadHr) {
@@ -197,12 +192,21 @@
         return '<div class="field"><label for="cf_' + f[0].replace(/\./g, "_") + '">' + esc(f[1]) + "</label>" +
           '<input class="input" id="cf_' + f[0].replace(/\./g, "_") + '" data-set="' + f[0] + '" value="' + esc(setting(f[0])) + '"></div>';
       }).join("") + "</div></div>";
-    html += '<div class="card"><div class="card-head"><h2>نهاية الخدمة</h2></div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">' +
-      '<div class="field"><label for="eos_days">أيام المكافأة عن كل سنة خدمة</label><input class="input" type="number" min="0" step="0.5" id="eos_days" data-set="eos.daysPerYear" value="' + esc(setting("eos.daysPerYear") || "21") + '"></div>' +
-      '<div class="field"><label for="eos_notice">مدة الإخطار (يوم)</label><input class="input" type="number" min="0" id="eos_notice" data-set="eos.noticeDays" value="' + esc(setting("eos.noticeDays") || "30") + '"></div>' +
-      '<div class="field"><label for="eos_settle">مهلة التسوية بعد آخر يوم (يوم)</label><input class="input" type="number" min="0" id="eos_settle" data-set="eos.settleDays" value="' + esc(setting("eos.settleDays") || "7") + '"></div>' +
-      "</div></div>";
+    /* نهاية الخدمة: قانون العمل المصري — الأرقام من إعدادات الرواتب (settlement.*) مش من حقول هنا */
+    var srows = settings();
+    function srow(k) { var r = srows.filter(function (x) { return String(x.key) === k; })[0]; return r || null; }
+    var g1 = srow("settlement.gratuity.first5Months"), g2 = srow("settlement.gratuity.after5Months"), g3 = srow("settlement.gratuity.minYears");
+    function gv(r, d) { return r && r.value !== undefined && r.value !== "" ? String(r.value) : d; }
+    html += '<div class="card"><div class="card-head"><h2>نهاية الخدمة — قانون العمل المصري 14/2025</h2><span class="spacer"></span><span class="badge warn">أرقام المواد تحتاج تأكيد</span></div>' +
+      '<p class="small muted">الحساب على أساس قانون العمل المصري (نصف شهر عن كل سنة من الخمس سنين الأولى، وشهر عن كل سنة بعدها)، والأرقام بتتظبط من إعدادات الرواتب. مش حساب سعودي.</p>' +
+      '<table class="data"><tbody>' +
+      '<tr><td>أول 5 سنين</td><td class="money">' + esc(gv(g1, "0.5")) + ' شهر / سنة</td></tr>' +
+      '<tr><td>بعد 5 سنين</td><td class="money">' + esc(gv(g2, "1")) + ' شهر / سنة</td></tr>' +
+      '<tr><td>أقل مدة خدمة للاستحقاق</td><td class="money">' + esc(gv(g3, "1")) + ' سنة</td></tr>' +
+      '</tbody></table>' +
+      '<p class="small muted" style="margin-top:8px">' + esc((g1 && g1.note) || "قانون العمل المصري 14/2025 — رقم المادة يحتاج تأكيد من المراجعة القانونية.") + '</p>' +
+      '<div class="page-actions" style="margin-top:10px"><button class="btn small" type="button" data-act="go" data-id="payroll">إعدادات الرواتب</button>' +
+      '<button class="btn small" type="button" data-act="go" data-id="compliance">درع الامتثال</button></div></div>';
     html += '<div class="page-actions" style="margin-top:12px"><button class="btn primary" type="button" data-act="st-save-company">حفظ بيانات المنشأة</button></div>';
     return { title: "بيانات المنشأة ونهاية الخدمة", crumb: "الإعدادات › المنشأة والهوية", html: html };
   };
@@ -218,7 +222,6 @@
   /* ---------- المظهر والهوية ---------- */
   VIEWS.st_brand = function () {
     var curTheme = setting("ui.theme") || "olive";
-    var curFont = setting("ui.font") || "plex";
     var logo = setting("company.logoUrl");
     var html = '<div class="card"><div class="card-head"><h2>المظهر والهوية</h2><span class="spacer"></span>' +
       '<span class="badge">المعاينة فورية قبل الحفظ</span></div>' +
@@ -228,9 +231,7 @@
           '<span class="bar"><i style="background:' + t.c[0] + '"></i><i style="background:' + t.c[1] + '"></i><i style="background:' + t.c[2] + '"></i></span>' +
           '<span class="nm">' + esc(t.name) + "</span></button>";
       }).join("") + "</div>" +
-      '<h3 style="margin:16px 0 8px">الخط</h3><div class="field" style="max-width:280px"><select class="select" id="stFont">' +
-      FONTS.map(function (f) { return '<option value="' + f.id + '"' + (f.id === curFont ? " selected" : "") + ">" + esc(f.name) + "</option>"; }).join("") +
-      "</select></div>" +
+      '<p class="small muted" style="margin-top:6px">الخط ثابت على IBM Plex Sans Arabic. الثيم بيتغير للنظام كله (المسؤول بس اللي بيغيّره).</p>' +
       '<h3 style="margin:16px 0 8px">لوجو الشركة</h3>' +
       '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">' +
       '<div class="field" style="flex:1 1 260px"><label for="stLogoFile">ارفع صورة (PNG أو JPG أقل من 2 ميجا)</label><input class="input" type="file" id="stLogoFile" accept="image/*"></div>' +
@@ -259,17 +260,15 @@
   };
   A["st-save-brand"] = function () {
     var th = (S._brandPick && S._brandPick.theme) || setting("ui.theme") || "olive";
-    var ftEl = document.getElementById("stFont");
-    var ft = ftEl ? ftEl.value : "plex";
     var urlEl = document.getElementById("stLogoUrl");
     var url = urlEl ? String(urlEl.value || "").trim() : setting("company.logoUrl");
-    var rows = [{ key: "ui.theme", value: th }, { key: "ui.font", value: ft }, { key: "company.logoUrl", value: url }];
+    var rows = [{ key: "ui.theme", value: th }, { key: "company.logoUrl", value: url }];
     S._brandPick = null;
     saveRows(rows, "اتحفظ المظهر والهوية — اتطبّق على كل الشاشات");
   };
   A["st-reset-brand"] = function () {
     S._brandPick = null;
-    saveRows([{ key: "ui.theme", value: "olive" }, { key: "ui.font", value: "plex" }], "رجع للهوية الافتراضية");
+    saveRows([{ key: "ui.theme", value: "olive" }], "رجع للهوية الافتراضية");
   };
   A["st-upload-logo"] = function () {
     var input = document.getElementById("stLogoFile");
@@ -495,6 +494,93 @@
   document.addEventListener("change", function (ev) {
     if (ev.target && ev.target.id === "stLogoFile") A["st-upload-logo"]();
   });
+
+  /* ======================= استيراد الموظفين: CSV / Excel / Drive ======================= */
+  function fillCsv(text) {
+    if (A["import-employees"]) A["import-employees"]();
+    setTimeout(function () {
+      var box = document.getElementById("csvText");
+      if (box) { box.value = text; box.dispatchEvent(new Event("input", { bubbles: true })); }
+      D.toast("جاهز — راجع البيانات واضغط ابدأ الاستيراد");
+    }, 60);
+  }
+  function csvFromXlsx(data, type) {
+    if (!window.XLSX) throw new Error("مكتبة Excel مش متحمّلة");
+    var wb = window.XLSX.read(data, { type: type });
+    var ws = wb.Sheets[wb.SheetNames[0]];
+    return window.XLSX.utils.sheet_to_csv(ws);
+  }
+  VIEWS.emp_import = function () {
+    var html = '<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>استيراد الموظفين</h2></div>' +
+      '<p class="small muted">اختار المصدر: ملف CSV، ملف Excel، أو ملف على Google Drive. الاستيراد بيقرا نفس الأعمدة ويقول نتيجته.</p>' +
+      '<div class="set-grid">' +
+      '<button class="set-card" type="button" data-act="imp-csv"><b>من CSV</b><span>ملف CSV أو لصق المحتوى</span></button>' +
+      '<button class="set-card" type="button" data-act="imp-excel"><b>من Excel</b><span>ملف xlsx أو xls — أول شيت</span></button>' +
+      '<button class="set-card" type="button" data-act="imp-drive"><b>من Google Drive</b><span>اختار ملف xlsx أو csv من حسابك</span></button>' +
+      '</div></div>' +
+      '<div class="card"><div class="card-head"><h2>قبل ما تستورد</h2></div>' +
+      '<ul class="small" style="line-height:2;margin:0;padding-inline-start:18px">' +
+      '<li>الاسم إلزامي، والسطر الأول رؤوس الأعمدة.</li>' +
+      '<li>الأعمدة: الاسم، الموبايل، الإيميل، المسمى، الإدارة، الدرجة، تاريخ التعيين، نوع العقد، نهاية العقد، الأساسي، البدلات، التأمينات، الحالة.</li>' +
+      '<li>الموظف الموجود بنفس الاسم والموبايل (أو نفس الكود) بيتخطاه الاستيراد ومش بيتكرر.</li></ul></div>';
+    return { title: "استيراد موظفين", crumb: "الموظفين", html: html };
+  };
+  A["imp-csv"] = function () { if (A["import-employees"]) A["import-employees"](); };
+  A["imp-excel"] = function () {
+    D.modal('<h2>استيراد من Excel</h2>' +
+      '<p class="small muted">أول شيت في الملف هو اللي بيتقرا، والسطر الأول رؤوس الأعمدة.</p>' +
+      '<div class="field"><label for="impXlsx">ملف Excel</label><input class="input" type="file" id="impXlsx" accept=".xlsx,.xls"></div>' +
+      '<div class="error-box" id="impXlsxErr" role="alert" hidden></div>' +
+      '<div class="modal-foot"><button class="btn" type="button" data-act="close-modal">إلغاء</button></div>');
+    var inp = document.getElementById("impXlsx");
+    if (inp) inp.addEventListener("change", function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        try {
+          var csv = csvFromXlsx(new Uint8Array(rd.result), "array");
+          if (!csv || csv.replace(/[,\s]/g, "").length < 3) throw new Error("الملف فاضي");
+          fillCsv(csv);
+        } catch (e) {
+          var eb = document.getElementById("impXlsxErr");
+          if (eb) { eb.hidden = false; eb.textContent = "تعذّر قراءة الملف: " + (e.message || e); }
+        }
+      };
+      rd.readAsArrayBuffer(f);
+    });
+  };
+  A["imp-drive"] = function () {
+    if (D.DEMO) { D.toast("استيراد Drive متاح على الباك-إند", true); return; }
+    D.modal('<h2>استيراد من Google Drive</h2><p class="small muted" id="drvNote">بيتحمّل قائمة الملفات…</p><div id="drvList"></div>' +
+      '<div class="modal-foot"><button class="btn" type="button" data-act="close-modal">إلغاء</button></div>');
+    D.api({ action: "driveImportList", pin: S.pin }).then(function (r) {
+      var files = (r && r.files) || [];
+      var note = document.getElementById("drvNote"), list = document.getElementById("drvList");
+      if (!note || !list) return;
+      if (!files.length) { note.textContent = "مفيش ملفات Excel أو CSV في Drive."; return; }
+      note.textContent = files.length + " ملف متاح — اختار واحد:";
+      list.innerHTML = '<div class="order-list">' + files.map(function (f) {
+        return '<button class="order-row" type="button" data-act="imp-drive-pick" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '">' +
+          '<span class="nm">' + esc(f.name) + '</span><span class="badge">' + (f.size ? Math.round(f.size / 1024) + " ك.ب" : "") + "</span></button>";
+      }).join("") + "</div>";
+    }).catch(function (e) { D.toast((e && e.message) || "تعذّر قراءة Drive", true); });
+  };
+  A["imp-drive-pick"] = function (id, el) {
+    var nm = (el && el.getAttribute("data-name")) || "";
+    D.toast("بيتحمّل " + nm + "…");
+    D.api({ action: "driveImportFile", pin: S.pin, fileId: id }).then(function (r) {
+      var b64 = (r && r.base64) || "";
+      var mime = String((r && r.mime) || "");
+      if (/\.csv$/i.test(nm) || mime === "text/csv") {
+        var bin = atob(b64), bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        fillCsv(new TextDecoder("utf-8").decode(bytes));
+      } else {
+        fillCsv(csvFromXlsx(b64, "base64"));
+      }
+    }).catch(function (e) { D.toast((e && e.message) || "تعذّر تحميل الملف", true); });
+  };
 
   /* ======================= التنقل في القائمة ======================= */
   if (D.addNav) {

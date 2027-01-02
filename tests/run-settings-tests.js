@@ -24,4 +24,22 @@ t("إعادة تعيين للهوية الافتراضية", js.includes('A["st-
 t("معاينة قبل الحفظ", js.includes('A["st-pick-theme"]') && js.includes("معاينة"));
 t("مفيش تكرار: صفحة المنشأة بتستخدم مفاتيح company.* نفسها", js.includes('"company.name"') && js.includes('"company.taxId"'));
 console.log("\n" + pass + " نجح، " + fail + " فشل");
-process.exit(fail ? 1 : 0);
+
+/* قرارات المستخدم (يناير 2027): صلاحيات المدير، نهاية الخدمة المصري، الاستيراد */
+(function () {
+  const be = read("apps-script/masar-backend.js");
+  let p2 = 0, f2 = 0;
+  const t2 = (name, ok) => { if (ok) p2++; else f2++; console.log((ok ? "  PASS  " : "  FAIL  ") + name); };
+  t2("المدير ممنوع من كشف راتب فريقه في الباك-إند", !/ctx\.role === 'manager' && String\(emp\.managerId/.test(be) && /payslipAllowed_\(ctx, emp\)[\s\S]{0,400}return String\(emp\.id\) === me;/.test(be));
+  t2("بنود مرتبات المدير: نفسه بس (أو HR/مسؤول رواتب)", /salaryItems[\s\S]{0,500}payroll_officer/.test(be));
+  t2("hrData بيشيل حقول الراتب عن المدير والموظف لغير سجلهم", be.includes("SALARY_COLS = ['basicSalary', 'allowances', 'bankAccount', 'salary']"));
+  t2("نهاية الخدمة: افتراضي مصري 0.5 / 1 مش سعودي", be.includes("first5Months', 0.5") && be.includes("after5Months', 1)"));
+  t2("مرجع نهاية الخدمة في الامتثال معلَّم يحتاج تأكيد", read("assets/compliance-refs-v1.js").includes("end_of_service") && read("assets/compliance-refs-v1.js").includes("يحتاج تأكيد"));
+  t2("استيراد: CSV وExcel وDrive", js.includes('A["imp-csv"]') && js.includes('A["imp-excel"]') && js.includes('A["imp-drive"]'));
+  t2("الباك-إند فيه إجراءات Drive مصنّفة", be.includes("case 'driveImportList'") && be.includes("driveImportList: 'employees'"));
+  t2("مفيش منتقي خط (IBM Plex بس)", !js.includes("stFont") && !js.includes("FONTS"));
+  t2("حقل الدرجة في ملف الموظف select من سلّم الدرجات", read("assets/dash-hr-v9.js").includes('id="eGrade"') && read("assets/dash-hr-v9.js").includes("grades.list"));
+  console.log("\n" + p2 + " نجح، " + f2 + " فشل");
+  if (f2) process.exit(1);
+})();
+if (fail) process.exit(1);
