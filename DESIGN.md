@@ -1,160 +1,165 @@
----
-name: Masar Design System
-version: 1.0.0
-description: نظام تصميم مسار — منصة موارد بشرية عربية RTL على Google Sheets
-brand_source: دليل الهوية البصرية 1.0 (مرفق مع المشروع) — هو المرجع الوحيد للألوان والخط والشعار
-tokens_file: assets/brand-guide-v1.css
-stack: HTML + CSS + JavaScript عادي، بدون build step، على GitHub Pages
-rtl: true
----
+# DESIGN.md — Masar (مسار)
 
-# Masar Design System
+Single source of truth for tokens, type scale, spacing, radius, elevation, layout and motion. Every value a component needs lives here. Components read tokens; they never carry their own values.
 
-## Overview
+Format follows the DESIGN.md convention used by the awesome-design-md corpus (MIT). Values below are the Masar identity: olive accent, graphite shell, IBM Plex Sans Arabic.
 
-مسار منصة موارد بشرية لشركة واحدة (~100 موظف). الواجهة عربية RTL بالكامل، وتُستخدم على
-موبايل أولا: المدير يعتمد من الموبايل، والموظف يفتح بوابته من الموبايل.
+Status: skeleton. Values marked `TODO` are decided by the client, not by the builder.
 
-**قاعدة المصدر:** كل لون وخط وحجم ومسافة موجودة في `assets/brand-guide-v1.css` فقط.
-الملف ده يشرح **كيف** تُستخدم، ولا يعيد تعريف أي توكن. لو احتجت لون مش موجود، فهو مش في
-الهوية — ارجع للدليل بدل ما تخترع قيمة.
+## 1. Brand
 
-ثلاث واجهات تشترك في نفس الطبقة:
-الموقع التعريفي (index, careers, apply) · البوابة (login, me, team, self-review) · الكونسول (dashboard).
+- Product: نظام مسار لإدارة الموارد البشرية.
+- Personality: هادئ، دقيق، مؤسسي. Quiet, precise, institutional. It is a console people use for hours, not a landing page.
+- Reference layout: dark graphite sidebar, dense tables, olive accent used sparingly.
+- The accent is a signal, not decoration: primary action, current location, selected row. Nothing else.
 
-## Colors
+## 2. Colour
 
-لا تُكرر القيم هنا. المصدر `:root` في `assets/brand-guide-v1.css`:
+Four layers, with a share of pixels to keep them honest: neutrals 70-90%, accent 5-10%, semantic 0-5%, effects under 1%.
 
-| التوكن | الدور | الاستخدام |
+| Token | Value | Use | Measured contrast |
+| --- | --- | --- | --- |
+| `--bg` | `#F7F7F5` | page background | fg on bg 16.01:1 |
+| `--surface` | `#FFFFFF` | cards, tables, inputs | fg on surface 17.17:1 |
+| `--surface-2` | `#F1F2EE` | table header, inset panels | muted on surface-2 5.65:1 |
+| `--fg` | `#1A1C18` | body text | 16.01:1 on bg |
+| `--muted` | `#5C6157` | secondary text, labels | 6.36:1 on surface |
+| `--border` | `#E2E4DE` | decorative dividers only | 1.28:1 on surface (decorative, never a control boundary) |
+| `--border-strong` | `#7C8478` | input and control boundaries | 3.87:1 on surface, 3.44:1 on surface-2 |
+| `--accent` | `#4D7C0F` | primary action, selection, focus | 4.99:1 on surface, 4.66:1 on bg |
+| `--accent-700` | `#3F660C` | accent text on tinted surfaces | 6.74:1 on white, 5.94:1 on accent-soft |
+| `--accent-300` | `#A3C46A` | focus ring on dark surfaces | 8.46:1 on sidebar |
+| `--accent-soft` | `#EDF3E1` | selected row, chips | accent alone on it is 4.40:1, so chip text uses `--accent-700` |
+| `--sidebar` | `#1C1F1A` | sidebar background | sidebar-fg 13.74:1 |
+| `--sidebar-fg` | `#E8EAE4` | sidebar text | 13.74:1 |
+| `--sidebar-muted` | `#A7AFA0` | sidebar secondary text | 7.37:1 |
+| `--sidebar-active` | `#2A2E26` | active nav row | 1.20:1 against sidebar, so the active row also carries the accent bar and 600 weight |
+| `--success` | `#17694F` | success text and icon | 6.62:1 on white |
+| `--success-soft` | `#E6F2ED` | success chip background | use `--success` text on it |
+| `--warn` | `#8A5A00` | warning text and icon | 5.43:1 on warn-soft |
+| `--warn-soft` | `#FFF4DC` | warning chip background | |
+| `--danger` | `#B42318` | error and destructive | 6.57:1 on white |
+| `--danger-soft` | `#FDECEA` | error chip, invalid field | 5.75:1 |
+| `--info` | `#1E4E79` | informational | 8.67:1 on white |
+
+Ratios above were computed with the WCAG 2.x relative luminance formula for this file. If you change a value, recompute and update the row.
+
+Rules that the numbers imply:
+
+- `--accent` is the focus ring on light surfaces, `--accent-300` on the graphite sidebar. Olive on graphite is only 3.34:1, below the 3:1 UI minimum with no margin, so do not use it there.
+- `--border` never bounds a control on its own. Inputs, selects, table cell separators that carry meaning and checkbox outlines use `--border-strong`.
+- Chips and selected rows use `--accent-700` on `--accent-soft`. `--accent` on `--accent-soft` is 4.40:1 and fails AA for body-size text.
+- Success is a cooler teal, not green, because olive accent and a green success are confusable at chip size. Success always carries its Arabic label.
+
+TODO: confirm the neutral temperature (warm grey above) against the printed letterhead.
+
+## 3. Typography
+
+Family stack, in order:
+
+```css
+--font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+--font-mono: "IBM Plex Mono", ui-monospace, monospace;
+```
+
+Load Arabic and Latin subsets for the weights you actually use (400, 500, 600, 700). Do not let the browser synthesise a weight or a slant.
+
+| Role | Size / line-height (rem) | Weight | Use |
+| --- | --- | --- | --- |
+| Display | 2 / 2.5 | 600 | one per app, the dashboard greeting only |
+| H1 | 1.75 / 2.25 | 600 | page title |
+| H2 | 1.5 / 2 | 600 | section, modal title |
+| H3 | 1.25 / 1.75 | 500 | card title, form group |
+| Body | 0.9375 / 1.625 | 400 | Arabic body text (15/26) |
+| Table | 0.875 / 1.375 | 400, header 500 | table cells |
+| Small | 0.8125 / 1.375 | 400 | helper text, meta |
+| Caption | 0.75 / 1.125 | 400 | timestamps, footnotes |
+
+Arabic override, and it is not optional: Arabic sits on a taller em box than Latin, so Latin leading collides. Body Arabic runs at 1.7-1.8 line-height, headings at 1.35-1.5, never 1.0-1.2. `letter-spacing` stays 0 on Arabic, because any tracking breaks the joins. No negative tracking, no uppercase (meaningless in Arabic), no italic (there is no true Arabic italic; the browser slants it badly).
+
+Numerals: `font-variant-numeric: tabular-nums` on every number that aligns or changes: money, counts, codes, dates, totals. Western digits by default. See `design/rules/typography.md` for the full policy and `design/rules/print-arabic-documents.md` for the print exception list.
+
+## 4. Spacing
+
+Base unit 4px. Use only these steps: 4, 8, 12, 16, 24, 32, 48, 64.
+
+| Token | px | Use |
 | --- | --- | --- |
-| `--bg` | خلفية الصفحة | كل الشاشات |
-| `--surface` | سطح الكارت | كروت، جداول، مودالات |
-| `--soft` | سطح ناعم | شرائح، خلفيات ثانوية، شارات محايدة |
-| `--dark` | الفحمي | السايدبار، الهيرو، الشريط العلوي الغامق |
-| `--brand` | الزيتوني | الأزرار الأساسية، اللينكات، أرقام KPI |
-| `--lime` | الليموني | التمييز على الغامق فقط |
-| `--line` / `--line-2` | الحدود | 1px |
-| `--ink` / `--ink-2` / `--muted` | النص | أساسي / ثانوي / ملاحظات (5.49:1+) |
+| `--space-1` | 4 | icon to label |
+| `--space-2` | 8 | inside a control |
+| `--space-3` | 12 | table cell inline padding |
+| `--space-4` | 16 | card padding, field gap |
+| `--space-5` | 24 | section gap, page gutter |
+| `--space-6` | 32 | block separation |
+| `--space-7` | 48 | page top |
+| `--space-8` | 64 | rare, empty-state breathing room |
 
-**قواعد إلزامية**
-- الليموني **ممنوع** كنص على أبيض أو على `--bg` (تباين غير كافٍ). على الفحمي فقط.
-- نص الملاحظات (`--muted`) لا يفتح أكثر من القيمة الحالية: 4.43:1 كانت فاشلة في axe.
-- الحالة تُعبَّر عنها باللون **وبكلمة**: شارة `ok` خضراء + «معتمد»، مش لون لوحده.
+## 5. Radius, border, elevation
 
-## Typography
+- Radius: `--radius-sm: 4px` (inputs, chips), `--radius-md: 6px` (cards, modals), `--radius-lg: 10px` (drawer edge). Nothing fully rounded except an avatar and a status dot.
+- Border: 1px `--border` for structure, 1px `--border-strong` for controls.
+- Elevation: three levels only. `--shadow-1: 0 1px 2px rgba(26,28,24,.06)` for a raised card; `--shadow-2: 0 4px 12px rgba(26,28,24,.10)` for a popover; `--shadow-3: 0 12px 32px rgba(26,28,24,.16)` for a modal. No glow, no coloured shadow.
 
-الخط: **IBM Plex Sans Arabic** (SIL OFL، مستضاف من Google Fonts عبر الطبقة نفسها)،
-وأرقام جدولية بـ**JetBrains Mono**. ممنوع إضافة عائلة عربية ثانية: Noto Sans Arabic كانت
-بتغلب الخط الصحيح قبل كده، وأي `font-family` جديد لازم يمر من `--font`.
+## 6. Layout
 
-| المستوى | الحجم/الوزن | الاستخدام |
+| Token | Value |
+| --- | --- |
+| Sidebar width | 240px expanded, 64px collapsed, fixed, inline-start |
+| Header height | 56px, sticky, surface background, 1px bottom border |
+| Content max-width | 1440px |
+| Page gutter | 24px (16px under 768px) |
+| Grid | 12 columns, 24px gap |
+| Record page | 2fr main / 1fr side above 1200px, one column below |
+| Table density | compact row 36px, comfortable row 48px, header 40px |
+| Prose measure | 60-75 characters (letters, policy pages) |
+
+Breakpoints: 480, 768, 1024, 1280, 1536. Mobile is not the primary surface but must not break: the sidebar becomes a drawer, tables become stacked cards or scroll horizontally inside their own container.
+
+## 7. Components (specs live in the rule files)
+
+| Component | Token source | Spec |
 | --- | --- | --- |
-| H1 | 36/700 | عنوان الصفحة فقط (واحد لكل صفحة) |
-| H2 | 22/700 | عنوان قسم أو كارت رئيسي |
-| Body | 16/400 | كل النص |
-| Small | 13/400 | ملاحظات، تسميات جداول، مساعدات الحقول |
-| Card H2 | 18/700 | عنوان كارت داخل بوابة أو فورم |
+| Button (primary, secondary, ghost, danger) | accent, border-strong, danger | `layout-and-pages.md` |
+| Input, select, combobox, date | border-strong, radius-sm | `forms-and-validation.md` |
+| Table, toolbar, filter bar, pagination | surface-2, border, accent-soft | `density-and-tables.md` |
+| Status chip | success/warn/danger/info soft pairs | `colour-and-contrast.md` |
+| Modal, drawer, toast | shadow-2, shadow-3 | `motion.md` |
+| Sidebar, header, tabs | sidebar tokens | `layout-and-pages.md` |
+| Letter, payslip | print tokens | `print-arabic-documents.md` |
 
-### أرضية حجم الخط العربي — قاعدة إلزامية
+## 8. Motion
 
-**مفيش نص عربي أصغر من `--fs-min` (12px).** تحت كده حروف زي «هي» و«غالب» بتتقفل على بعضها
-أو تبان كأنها كلمة غلط، والناس بتقراها غلطة إملائية. القاعدة اتولدت من واقع: مرتين اتقرا
-نص سليم على إنه مكتوب غلط بسبب الحجم مش بسبب الحروف.
+Token scale taken from transitions.dev's motion tokens (custom licence, free for commercial use), capped for a dense console:
 
-- التوكن في `ds-c-v1.css`: `--fs-min: 12px`، و`--fs-10` و`--fs-11` و`--fs-12` كلهم بيشاوروا عليه.
-- ينطبق على: التسميات، الشرائح (pills/chips)، التسميات التوضيحية (captions)، خلايا الجدول،
-  شارات الحالة، وأي سطر مساعد. مفيش استثناء لـ«نص صغير شكله أحلى».
-- المستثنى الوحيد: رمز مش نص (سهم قائمة، سبينر) — ده مش خط عربي.
-- `node tests/run-design-tests.js` بيفشل لو ظهر `font-size` أصغر من 12px في أي CSS أو JS أو HTML.
-- لو محتاج تميّز نص صغير: قلّل الوزن أو اللون (`--muted`)، مش الحجم.
+| Token | Value | Use here |
+| --- | --- | --- |
+| `--duration-micro` | 80ms | hover, press, toggle, focus ring |
+| `--duration-quick` | 150ms | popover, tooltip, dropdown, badge |
+| `--duration-fast` | 250ms | modal, drawer, toast (the ceiling in the console) |
+| `--duration-medium` / `--duration-slow` | 350ms / 400ms | careers page only, never the console |
+| `--ease-smooth-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | entrances |
+| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | exits, 80-100ms |
+| `--duration-stagger` | 40ms | list stagger, only where a list genuinely arrives at once |
 
-- أسطر الأرقام في الجداول والـKPI: `font-variant-numeric: tabular-nums`.
-- عنوان كارت الدخول 28px (مش عنوان صفحة).
-- لا تستخدم Bold للتأكيد داخل نص طويل؛ استخدم `--ink` مقابل `--muted`.
+Transform and opacity only. Recipe map, RTL direction and the excluded recipes are in `design/rules/motion.md`.
 
-## Layout
+## 9. Iconography
 
-- مسافات بمضاعفات **8** فقط: 8 · 16 · 24 · 32 · 40 · 48 · 64 (`--sp-1 … --sp-8`).
-- حاوية الصفحة: `max-width` ثابت + `padding-inline: 24px` (16px على الموبايل).
-- الكارت: حشو 24px، فرق بين الكروت 16px.
-- السايدبار 260px على الديسكتوب، درج (drawer) على الموبايل مع scrim و`Esc` وزر ×.
-- الشبكة: `repeat(auto-fit, minmax(260px, 1fr))` للكروت، وجدول بيتحول لكروت تحت 720px.
-- **ممنوع `left/right/margin-left/padding-right`**. استخدم دائما `inset-inline-start`,
-  `margin-inline`, `padding-inline`, `border-inline-start`. الاستثناء الوحيد: تحويلات الأيقونات الاتجاهية.
+Monoline SVG, 1.75px stroke at 20px, `currentColor`, 16px in dense tables and 20px elsewhere. Directional icons need an RTL variant. No emoji as an icon. Full rules in `rtl-and-bidi.md`.
 
-## Elevation
+## 10. Voice
 
-- كارت عادي: `1px solid --line` + `--shadow` خفيف. مفيش ظل كبير على الأسطح العادية.
-- مودال / درج: `--shadow-pop` + scrim `rgba(20,23,28,.38)`.
-- السايدبار والهيدر: بدون ظل، الفصل باللون.
+MSA, formal, short, verb-first buttons. One term per concept, taken from `arabic-ui-terms.md`. No exclamation marks, no "الرجاء" in every sentence, no English where Arabic exists.
 
-## Shapes
+## 11. Print
 
-- أزرار وحقول: **12px** (`--r-btn`)، أقل ارتفاع لمس **44px** (`--tap`).
-- كروت ومودالات: **16px** (`--r-card`).
-- شرائح وشارات: 999px. شارات الحالة: 8px.
-- الشعار: مربع زيتوني 64×64 بزوايا 16، خط أبيض 6، نقطة ليموني — كـSVG فقط، ولا يُمد أو يُدوّر.
-- ممنوع إيموجي كأيقونة. عائلة واحدة (SVG، شبكة 24، stroke 1.9).
+A4, millimetres, `@page` rules, letterhead from Settings, one numeral system per document. Full rules in `print-arabic-documents.md`.
 
-## Components
+## 12. Open decisions (fill before the rebuild ships)
 
-**الأزرار** — أساسي (زيتوني، نص أبيض)، ثانوي (سطح أبيض + حد)، شفاف على الغامق فقط.
-حالة `disabled`: `opacity .55` + `cursor: not-allowed` + `aria-disabled`. زر واحد أساسي لكل شاشة.
-
-**الحقول** — تسمية فوق الحقل دائما (`label[for]`)، مساعد 13px تحت الحقل، خطأ في نفس المكان
-بلون `--danger` ونص واضح («رقم التأمينات لازم 14 رقم») مش كلمة «خطأ». الحقل الغلط بياخد
-`aria-invalid="true"` و`aria-describedby` على نص الخطأ.
-
-**الشارات** — `ok` / `warn` / `bad` + نص الحالة. في الجداول الكبيرة: شارة واحدة فقط في الخلية.
-
-**الجداول** — رأس ثابت الخلفية `--surface-2`، 13px، وحدود أفقية فقط. الصف 10px حشو رأسي.
-أرقام لليسار داخل RTL (`dir="ltr"` على الخلية) عشان الأعمدة تتراص. عمود الإجراءات آخر عمود،
-وعلى الموبايل يتحول لكارت واحد لكل صف.
-
-**الحالات** — `empty` (حد متقطع + عنوان 18px + سطر إرشاد)، `loading` (هياكل skeletons مش سبينر
-لو الحاجة أكبر من 300ms)، `error` (مربع أحمر + إجراء واضح «جرّب تاني»).
-
-**الفورمات** — عمود واحد على الموبايل، عمودين على الديسكتوب، وزر الحفظ آخر الفورم على
-`inset-inline-end`. الأخطاء تظهر عند `blur` أو عند الإرسال، مش مع كل حرف.
-
-## RTL & Arabic — قسم إلزامي
-
-1. **الاتجاه**: `<html lang="ar" dir="rtl">` في كل صفحة. مفيش `direction` على عنصر فرعي إلا لعنصر لاتيني.
-2. **الخصائص المنطقية**: `padding-inline-start` بدل `padding-left`، `inset-inline-end` بدل `right`،
-   `border-start-start-radius` بدل `border-top-left-radius`. أي `left/right` في كود جديد = خطأ مراجعة.
-3. **الأرقام**: أرقام لاتينية (0-9) في كل مكان، لا أرقام هندية. الأرقام في سياق مالي أو كود
-   تأخذ `dir="ltr"` داخل خلية RTL، وإلا تنقلب (`1,200` تصبح `200,1`).
-4. **النص المختلط**: جملة فيها لاتيني (اسم برنامج، بريد، مبلغ بعملة) تُلف في `<bdi>` أو `dir="auto"`،
-   وإلا تظهر الأقواس والعلامات في الجهة الغلط.
-5. **التواريخ**: `DD/MM/YYYY` أو «31 ديسمبر 2026» — شهر باسم عربي في الواجهة، وISO في البيانات.
-6. **الفورمات**: التسمية فوق الحقل، وحدود الحقل تبدأ من اليمين. حقل البريد والموبايل `dir="ltr"`
-   مع `text-align: right` للاتساق البصري.
-7. **الجداول**: أول عمود (الاسم) على اليمين، عمود الإجراءات على اليسار. `text-align: start`
-   للنص و`end` للأرقام — لا `left`/`right`.
-8. **الأيقونات الاتجاهية**: أسهم «التالي/السابق» تنعكس في RTL. أيقونات الأشياء (ترس، ملف) لا تنعكس.
-9. **الاقتطاع**: `text-overflow: ellipsis` مع `min-width: 0` على خلية الجدول، وإلا النص يمدد الجدول.
-
-## Do's and Don'ts
-
-**اعمل**
-- استخدم توكن من `brand-guide-v1.css`. لو مش موجود، ارجع للدليل.
-- اختبر الشاشة على 390px قبل ما تقول إنها خلصت.
-- اكتب نص الحالة كجملة يفهمها موظف مش متخصص.
-- سيب 44px على الأقل لأي شيء بيتلمس.
-
-**ما تعملش**
-- ما تنزّلش حجم خط عربي تحت 12px (`--fs-min`).
-- ما تحطش ليموني على أبيض.
-- ما تستخدمش إيموجي كأيقونة.
-- ما تكتبش `left/right` في CSS جديد.
-- ما تعملش كارت لكل حاجة: الجدول أفضل لبيانات الموظفين.
-- ما تخترعش حالة «قريبًا» بشاشة فاضية من غير تفسير: قل إيه الناقص بالظبط.
-- ما تحطش اسم أي شخص حقيقي في بيانات تجريبية.
-
-## الثيمات والإعدادات (v2)
-- الثيمات لوحات توكنز على `<html data-theme="...">`: olive (افتراضي)، navy، teal، burgundy، amber، graphite — تغيّر `--brand`/`--brand-2`/`--brand-50`/`--brand-100`/`--lime` بس.
-- الخط عبر `<html data-font="...">`: plex (افتراضي)، noto، system.
-- كل إعدادات النظام صفحات في أقسام: المنشأة والهوية، الواجهة وتخصيص الشاشات، الخدمة الذاتية والمدير، الحضور والإجازات، الرواتب والمالية، الأمان والصلاحيات، الخطابات والتطبيق.
-- كل صفحة تحفظ بـ saveSettings وترجع تقول نتيجتها، والتخصيص (لوحة التحكم) لكل مستخدم على حدة.
-- اللوجو (`company.logoUrl`) هو نفسه المستخدم في النماذج والخطابات والطباعة.
+- TODO: logo file, its aspect ratio and its reserved box in the letterhead.
+- TODO: numeral system for printed documents (Western default, Arabic-Indic on request).
+- TODO: Hijri date as secondary line on letters and payslips: yes or no.
+- TODO: the six department names and their Arabic short forms.
+- TODO: employee code prefix and width (current pattern `MSR-010`).
+- TODO: whether payslips print the net pay in words (تفقيط).

@@ -1,0 +1,54 @@
+/* ============================================================
+   توكنز مسار — المصدر DESIGN.md (نفس القيم بالحرف).
+   أي قيمة هنا لازم تطابق جدول DESIGN.md؛ اختبار tests/run-contract-tests.js بيتأكد.
+   ============================================================ */
+:root {
+  /* اللون */
+  --bg: #F7F7F5;
+  --surface: #FFFFFF;
+  --surface-2: #F1F2EE;
+  --fg: #1A1C18;
+  --muted: #5C6157;
+  --border: #E2E4DE;
+  --border-strong: #7C8478;
+  --accent: #4D7C0F;
+  --accent-700: #3F660C;
+  --accent-300: #A3C46A;
+  --accent-soft: #EDF3E1;
+  --sidebar: #1C1F1A;
+  --sidebar-fg: #E8EAE4;
+  --sidebar-muted: #A7AFA0;
+  --sidebar-active: #2A2E26;
+  --success: #17694F;
+  --success-soft: #E6F2ED;
+  --warn: #8A5A00;
+  --warn-soft: #FFF4DC;
+  --danger: #B42318;
+  --danger-soft: #FDECEA;
+  --info: #1E4E79;
+  /* الخط */
+  --font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* المقاسات */
+  --text-display: 2rem; --text-h1: 1.75rem; --text-h2: 1.5rem; --text-h3: 1.25rem;
+  --text-body: 0.9375rem; --text-table: 0.875rem; --text-small: 0.8125rem; --text-caption: 0.75rem;
+  /* المسافات */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  /* الشكل */
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px;
+  --shadow-1: 0 1px 2px rgba(26,28,24,.06);
+  --shadow-2: 0 4px 12px rgba(26,28,24,.10);
+  --shadow-3: 0 12px 32px rgba(26,28,24,.16);
+  /* التخطيط */
+  --sidebar-w: 240px; --sidebar-w-collapsed: 64px; --header-h: 56px;
+  --content-max: 1440px; --gutter: 24px; --gutter-sm: 16px;
+  --row-compact: 36px; --row-comfortable: 48px; --thead-h: 40px;
+  /* الحركة */
+  --duration-micro: 80ms; --duration-quick: 150ms; --duration-fast: 250ms;
+  --duration-medium: 350ms; --duration-slow: 400ms; --duration-stagger: 40ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

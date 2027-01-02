@@ -45,8 +45,8 @@ files.forEach(function (f) {
 });
 ok('مفيش font-size أصغر من ' + FLOOR + 'px في أي ملف', bad.length === 0, bad.slice(0, 6).join(' | '));
 
-var doc = fs.readFileSync(path.join(ROOT, 'DESIGN.md'), 'utf8');
-ok('القاعدة مكتوبة في DESIGN.md', /--fs-min/.test(doc) && /12px/.test(doc));
+var doc = fs.readFileSync(path.join(ROOT, 'DESIGN.md'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'design/rules/typography.md'), 'utf8');
+ok('القاعدة مكتوبة في DESIGN.md', /12px/.test(doc) && /(below 12px|under 12px|أصغر من 12)/i.test(doc));
 
 /* ---- العدد مع الاسم: القاعدة كلها مغطاة، ومفيش رقم عريان جنب اسم جمع ---- */
 (function testArabicCounts() {
