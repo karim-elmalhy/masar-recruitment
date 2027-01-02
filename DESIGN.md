@@ -175,3 +175,60 @@ A4, millimetres, `@page` rules, letterhead from Settings, one numeral system per
 - TODO: the six department names and their Arabic short forms.
 - TODO: employee code prefix and width (current pattern `MSR-010`).
 - TODO: whether payslips print the net pay in words (تفقيط).
+
+## 13. Proposed visual language v3 (violet→teal accent family) — awaiting client verdict
+
+Built 2 Jan 2027 against the client's reference screenshots. This section is a proposal layered on v2: the measurable rules above stay in force. Olive remains only where it already carries meaning (the brand mark and the print header); the accent family below replaces it everywhere else if approved.
+
+### 13.1 Accent family
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--accent` | `#6D4DF2` | `#6D4DF2` (fill) / `#B9A6FF` (text) | primary fill, active nav, focus |
+| `--accent-2` | `#2DD4BF` | `#2DD4BF` (fill) / `#5EEAD4` (text) | second stop of the gradient, chart series 2 |
+| `--accent-text` | `#5B3FE0` | `#B9A6FF` | accent text and links on surfaces |
+| `--accent-2-text` | `#0E7490` | `#5EEAD4` | teal text on surfaces |
+| `--accent-soft` | `#EDE9FE` | `#241F45` | chips, selected rows, tinted cards |
+| `--accent-2-soft` | `#D5F5F1` | `#12332F` | teal chips |
+| `--grad` | `linear-gradient(135deg,#6D4DF2,#2DD4BF)` | same | hero KPI card, gradient icon tiles, active nav row, promo card |
+
+Gradient rule: never put body text on the gradient below 4.5:1. White on `#6D4DF2` is 5.26:1 (passes for 600-weight labels and large numerals); the dark-on-teal end (`#151827` on `#2DD4BF`) is 9.47:1 and is used only for small chips on teal fills. The gradient stops at the card; it is not a page background.
+
+### 13.2 Neutrals and dark mode
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| `--bg` | `#F5F6FB` | `#0A0D1A` |
+| `--surface` | `#FFFFFF` | `#121628` |
+| `--surface-2` | `#EEF0F8` | `#1A1F36` |
+| `--fg` | `#151827` | `#EEF0FF` |
+| `--muted` | `#5B6180` | `#A3AACB` |
+| `--border` | `#E4E7F2` | `#232A47` |
+
+### 13.3 Recomputed contrast (WCAG 2.x, measured)
+
+| Pair | Light | Dark |
+| --- | --- | --- |
+| fg on bg | 16.33:1 | 17.08:1 |
+| fg on surface | 17.62:1 | 15.83:1 |
+| muted on surface | 6.06:1 | 7.83:1 |
+| muted on surface-2 | — | 7.09:1 |
+| accent-text on surface | 6.50:1 | 8.51:1 |
+| accent-2-text on surface | 5.36:1 | 12.12:1 |
+| accent-text on accent-soft | 5.47:1 | 8.68:1 |
+| accent-2-text on accent-2-soft | 4.63:1 | 9.22:1 |
+| white on accent fill `#6D4DF2` | 5.26:1 | 5.26:1 |
+| dark `#151827` on teal fill `#2DD4BF` | 9.47:1 | 10.39:1 |
+
+All text pairs clear 4.5:1 in both modes. Semantic text on soft chips in dark mode: success `#5EEAD4` on `#12332F` 9.22:1; warning `#FCD34D` on `#3A2E0B`; danger `#FCA5A5` on `#3A1512`; info `#93C5FD` on `#13213A`.
+
+### 13.4 Component shifts this family brings
+
+- Icon tiles: 36px, radius 12px, gradient fill, white glyph — one per module in the sidebar and per KPI card.
+- KPI cards: white card with tinted `--accent-soft` top-left wash; one hero card per screen on the gradient, white text.
+- Chips: soft background + semantic text + glyph, never colour alone.
+- Sidebar: white (light) / `#121628` (dark), gradient active row, promo card at the foot.
+- Tab bar inside each module; per-module hero strip above content.
+- Tables: 54px rows, avatars, tabular numerals, chips in the last column.
+- Charts: area and bar series use the gradient stops; donut and radar use accent/accent-2/semantic hues; heat map uses accent at 15–85% opacity.
+- Settings: cards in a two-column grid, sticky save/cancel bar at the bottom, no tab bar.
