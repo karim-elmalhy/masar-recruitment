@@ -1549,6 +1549,27 @@
             hw.tasks = (hw.tasks || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
           }
+          case "perfData": resolve({ ok: true, templates: hw.evalTemplates || [], rewards: hw.rewards || [] }); return;
+          case "saveTemplate": {
+            var tp = p.template || {}; if (!need(tp.name, "اسم النموذج مطلوب.")) return;
+            upsert(hw.evalTemplates = hw.evalTemplates || [], tp, "tpl_"); demoHrSave(hw); resolve({ ok: true, template: tp }); return;
+          }
+          case "deleteTemplate": {
+            hw.evalTemplates = (hw.evalTemplates || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "saveReward": {
+            var rw = p.reward || {}; if (!need(rw.employeeId, "الموظف مطلوب.")) return;
+            upsert(hw.rewards = hw.rewards || [], rw, "rwd_"); demoHrSave(hw); resolve({ ok: true, reward: rw }); return;
+          }
+          case "decideReward": {
+            (hw.rewards || []).forEach(function (x) { if (String(x.id) === String(p.id)) x.status = p.status; });
+            demoHrSave(hw); resolve({ ok: true }); return;
+          }
+          case "deleteReward": {
+            hw.rewards = (hw.rewards || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
         }
         resolve({ ok: false, error: "أمر غير معروف: " + p.action });
       }, 160);

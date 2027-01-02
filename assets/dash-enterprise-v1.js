@@ -944,7 +944,147 @@
     return out;
   };
 
+  /* ======================= نماذج التقييم والعلاوات ======================= */
+  VIEWS.perf_templates = function () {
+    var tpls = arr("evalTemplates");
+    var html = guard() + '<div class="card"><div class="card-head"><h2>نماذج التقييم</h2><span class="spacer"></span>' +
+      '<button class="btn small primary" data-act="tpl-new" type="button">نموذج جديد</button></div>' +
+      '<p class="small muted">كل نموذج عناصره وأوزانها ومجموعها 100.</p>' +
+      (tpls.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>النموذج</th><th>العناصر</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        tpls.map(function (t) {
+          var crit = []; try { crit = JSON.parse(t.criteria || "[]"); } catch (e) {}
+          return "<tr><td>" + esc(t.name) + "</td><td>" + esc(crit.map(function (c) { return c.name + " (" + c.weight + ")"; }).join(" · ")) +
+            "</td><td>" + (String(t.active) === "0" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">مفعّل</span>') +
+            '</td><td class="nowrap"><button class="btn small" data-act="tpl-edit" data-id="' + esc(t.id) + '">تعديل</button> ' +
+            '<button class="btn small danger" data-act="tpl-del" data-id="' + esc(t.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش نماذج تقييم</strong>اضغط «نموذج جديد» وحدد العناصر والأوزان.</div>') +
+      "</div>";
+    return { title: "نماذج التقييم", crumb: tpls.length + " نموذج", html: html };
+  };
+  A["tpl-new"] = function () { templateModal({}); };
+  A["tpl-edit"] = function (id) {
+    var t = arr("evalTemplates").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!t) { D.toast("النموذج مش موجود", true); return; }
+    templateModal(t);
+  };
+  function templateModal(t) {
+    var crit = []; try { crit = JSON.parse(t.criteria || "[]"); } catch (e) {}
+    if (!crit.length) crit = [{ name: "الأداء", weight: 50 }, { name: "السلوك", weight: 50 }];
+    D.modal("<h2>" + (t.id ? "تعديل نموذج" : "نموذج جديد") + "</h2>" +
+      '<div class="field"><label for="tpName">اسم النموذج</label><input class="input" id="tpName" value="' + esc(t.name || "") + '"></div>' +
+      '<div class="field"><label>عناصر التقييم والأوزان</label><div id="tpRows">' +
+        crit.map(function (c) {
+          return '<div class="file-actions" style="justify-content:flex-start;margin-bottom:6px">' +
+            '<input class="input tp-cname" placeholder="اسم العنصر" value="' + esc(c.name) + '" style="max-width:220px">' +
+            '<input class="input tp-cweight" type="number" min="1" max="100" value="' + esc(c.weight) + '" style="max-width:90px">' +
+            '<button class="btn small danger" type="button" data-act="tpl-row-del">حذف</button></div>';
+        }).join("") + "</div>" +
+        '<button class="btn small" type="button" data-act="tpl-row-add">+ عنصر</button></div>' +
+      '<div class="field"><label for="tpActive">الحالة</label><select class="select" id="tpActive">' +
+        '<option value="1"' + (String(t.active) !== "0" ? " selected" : "") + ">مفعّل</option>" +
+        '<option value="0"' + (String(t.active) === "0" ? " selected" : "") + ">موقوف</option></select></div>" +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="tpl-save" data-id="' + esc(t.id || "") + '">حفظ</button>' +
+        '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  A["tpl-row-add"] = function () {
+    var host = document.getElementById("tpRows");
+    if (!host) return;
+    var div = document.createElement("div");
+    div.className = "file-actions";
+    div.style.cssText = "justify-content:flex-start;margin-bottom:6px";
+    div.innerHTML = '<input class="input tp-cname" placeholder="اسم العنصر" style="max-width:220px">' +
+      '<input class="input tp-cweight" type="number" min="1" max="100" value="10" style="max-width:90px">' +
+      '<button class="btn small danger" type="button" data-act="tpl-row-del">حذف</button>';
+    host.appendChild(div);
+  };
+  A["tpl-row-del"] = function (id, el) {
+    var row = el && el.closest ? el.closest("div") : null;
+    if (row) row.parentNode.removeChild(row);
+  };
+  A["tpl-save"] = function (id) {
+    var crit = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#tpRows .tp-cname"), function (inp) {
+      var w = inp.parentNode.querySelector(".tp-cweight");
+      crit.push({ name: inp.value, weight: num(w ? w.value : 0) });
+    });
+    var payload = { id: id || "", name: (document.getElementById("tpName") || {}).value, criteria: JSON.stringify(crit),
+      active: (document.getElementById("tpActive") || {}).value };
+    D.api({ action: "saveTemplate", pin: S.pin, template: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ النموذج"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["tpl-del"] = function (id) {
+    if (!window.confirm("تحذف النموذج؟")) return;
+    D.api({ action: "deleteTemplate", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف النموذج"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  VIEWS.rewards = function () {
+    var list = arr("rewards");
+    var st = S.rewardF || (S.rewardF = { status: "" });
+    if (st.status) list = list.filter(function (r) { return String(r.status) === st.status; });
+    var TY = { raise: "علاوة", bonus: "مكافأة", promotion: "ترقية" };
+    var ST = { proposed: "مقترح", applied: "مطبّق", rejected: "مستبعد" };
+    var html = guard() + '<div class="card"><div class="card-head"><h2>العلاوات والمكافآت والترقيات</h2><span class="spacer"></span>' +
+      '<select class="select" id="rwdStatusF" aria-label="الحالة" style="max-width:150px"><option value="">كل الحالات</option>' +
+        Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (st.status === k ? " selected" : "") + ">" + ST[k] + "</option>"; }).join("") +
+      "</select>" +
+      '<button class="btn small primary" data-act="rwd-new" type="button">مقترح جديد</button></div>' +
+      (list.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>النوع</th><th class="money">القيمة</th><th>السبب</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        list.map(function (r) {
+          return "<tr><td>" + esc(r.employeeName || "—") + "</td><td>" + esc(TY[r.type] || r.type) + '</td><td class="money">' + (r.type === "promotion" ? "—" : esc(m0(r.amount))) +
+            "</td><td>" + esc(r.reason || "") + '</td><td><span class="badge ' + (r.status === "applied" ? "ok" : r.status === "rejected" ? "bad" : "warn") + '">' + esc(ST[r.status] || r.status) + "</span></td>" +
+            '<td class="nowrap">' + (r.status === "proposed"
+              ? '<button class="btn small" data-act="rwd-apply" data-id="' + esc(r.id) + '">تطبيق</button> ' +
+                '<button class="btn small" data-act="rwd-reject" data-id="' + esc(r.id) + '">استبعاد</button> '
+              : "") +
+            '<button class="btn small danger" data-act="rwd-del" data-id="' + esc(r.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش مقترحات</strong>اضغط «مقترح جديد» وأضف علاوة أو مكافأة أو ترقية.</div>') +
+      "</div>";
+    return { title: "العلاوات والمكافآت", crumb: list.length + " مقترح", html: html, after: function () {
+      var sel = document.getElementById("rwdStatusF");
+      if (sel) sel.addEventListener("change", function () { S.rewardF = { status: sel.value }; D.render(); });
+    } };
+  };
+  A["rwd-new"] = function () {
+    var emps = arr("employees").filter(function (e) { return String(e.status) !== "ended"; });
+    D.modal("<h2>مقترح جديد</h2>" +
+      '<div class="field"><label for="rwEmp">الموظف</label><select class="select" id="rwEmp">' +
+        emps.map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label for="rwType">النوع</label><select class="select" id="rwType"><option value="raise">علاوة</option><option value="bonus">مكافأة</option><option value="promotion">ترقية</option></select></div>' +
+      '<div class="field"><label for="rwAmount">القيمة</label><input class="input" type="number" id="rwAmount" min="0"></div>' +
+      '<div class="field"><label for="rwReason">السبب</label><input class="input" id="rwReason"></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="rwd-save">حفظ</button><button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["rwd-save"] = function () {
+    var payload = { employeeId: (document.getElementById("rwEmp") || {}).value, type: (document.getElementById("rwType") || {}).value,
+      amount: num((document.getElementById("rwAmount") || {}).value), reason: (document.getElementById("rwReason") || {}).value };
+    D.api({ action: "saveReward", pin: S.pin, reward: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ المقترح"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["rwd-apply"] = function (id) {
+    D.api({ action: "decideReward", pin: S.pin, id: id, status: "applied" }).then(function () {
+      D.toast("اتطبّق المقترح"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر التطبيق", true); });
+  };
+  A["rwd-reject"] = function (id) {
+    D.api({ action: "decideReward", pin: S.pin, id: id, status: "rejected" }).then(function () {
+      D.toast("اتستبعد المقترح"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الاستبعاد", true); });
+  };
+  A["rwd-del"] = function (id) {
+    if (!window.confirm("تحذف المقترح؟")) return;
+    D.api({ action: "deleteReward", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف المقترح"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
   /* ======================= تسجيل فتح الشاشات ======================= */
+
 
   var lastLogged = "";
   window.MasarScreenLog = function (view, title) {
@@ -963,5 +1103,6 @@
     D.addNav("settings", [["accounts", "شجرة الحسابات"], ["devices", "أجهزة البصمة"], ["screen_log", "سجل الشاشات"]]);
     D.addNav("att", [["devices", "أجهزة البصمة"]]);
     D.addNav("perf", [["tasks", "المهام"], ["skills", "مكتبة المهارات"], ["skill_matrix", "مصفوفة المهارات"], ["job_skills", "متطلبات الوظائف"]]);
+    D.addNav("perf", [["perf_templates", "نماذج التقييم"], ["rewards", "العلاوات والمكافآت"]]);
   }
 })();

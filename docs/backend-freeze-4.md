@@ -1,8 +1,8 @@
 # الباك-إند — النسخة الرابعة (v11 + v12)
 
-**SHA1:** `6d6aaf28e87470da48f54434154e6de23bd26e10`
-**عدد السطور:** 6,535
-**عدد الإجراءات:** 159 (كانت 133)
+**SHA1:** `9cd0a27af885a6e16b2cf040550103cae790f1a0`
+**عدد السطور:** 6,644
+**عدد الإجراءات:** 165 (كانت 133)
 
 الملف: `apps-script/masar-backend.js` — الصقه في Apps Script مرة واحدة، وبعدها Deploy → New version.
 
@@ -32,9 +32,17 @@
 | `saveJobSkill` / `deleteJobSkill` | متطلبات المهارة للمسمى الوظيفي (مستوى 1–5) |
 | `saveTask` / `deleteTask` | المهام: عنوان، وصف، مسند إليه، استحقاق، حالة، أولوية |
 
+### v13 — نماذج التقييم والعلاوات
+
+| الإجراء | اللي بيعمله |
+| --- | --- |
+| `perfData` | نماذج التقييم والمقترحات |
+| `saveTemplate` / `deleteTemplate` | نموذج تقييم بعناصر وأوزان، مجموعها لازم 100 |
+| `saveReward` / `decideReward` / `deleteReward` | علاوة/مكافأة/ترقية بحالات مقترح/مطبّق/مستبعد |
+
 ### جداول جديدة
 
-`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks` — بتتعمل لوحدها أول استخدام.
+`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks`, `EvalTemplates`, `Rewards` — بتتعمل لوحدها أول استخدام.
 
 ### قاعدة الغياب (تصحيح من الدراسة)
 
@@ -58,5 +66,5 @@
 
 - `node tests/run-backend-tests.js` — 203 نجاح، 0 فشل.
 - `node tests/run-sheets-tests.js` — 165 نجاح، 0 فشل.
-- `node tests/run-v11-tests.js` — 90 نجاح، 0 فشل (جديد: القيد، التأمينات، الفحص، التقارير، السجل، الأجهزة، قاعدة الغياب، المهارات والمهام).
+- `node tests/run-v11-tests.js` — 106 نجاح، 0 فشل (جديد: القيد، التأمينات، الفحص، التقارير، السجل، الأجهزة، قاعدة الغياب، المهارات والمهام).
 - `node tests/run-nav-tests.js` / `run-design-tests.js` / `run-forms-tests.js` — كلها خضراء.

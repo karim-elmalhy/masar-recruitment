@@ -128,7 +128,7 @@ function load(env) {
     ' saveReportDef_: saveReportDef_, deleteReportDef_: deleteReportDef_, screenLogList_: screenLogList_,' +
     ' logScreen_: logScreen_, saveDevice_: saveDevice_, deleteDevice_: deleteDevice_, devicesData_: devicesData_,' +
     ' readAll_: readAll_, appendRow_: appendRow_, ACTION_DOMAIN: ACTION_DOMAIN, ACTION_GROUP: ACTION_GROUP, monthAttendanceFor_: monthAttendanceFor_, payrollPeriod_: payrollPeriod_, settingVal_: settingVal_,' +
-    ' ROLE_GROUPS: ROLE_GROUPS, doPost: doPost, requirePin_: requirePin_, skillsData_: skillsData_, saveSkill_: saveSkill_, deleteSkill_: deleteSkill_, saveSkillScale_: saveSkillScale_, saveEmployeeSkill_: saveEmployeeSkill_, deleteEmployeeSkill_: deleteEmployeeSkill_, saveJobSkill_: saveJobSkill_, deleteJobSkill_: deleteJobSkill_, saveTask_: saveTask_, deleteTask_: deleteTask_ };';
+    ' ROLE_GROUPS: ROLE_GROUPS, doPost: doPost, requirePin_: requirePin_, skillsData_: skillsData_, saveSkill_: saveSkill_, deleteSkill_: deleteSkill_, saveSkillScale_: saveSkillScale_, saveEmployeeSkill_: saveEmployeeSkill_, deleteEmployeeSkill_: deleteEmployeeSkill_, saveJobSkill_: saveJobSkill_, deleteJobSkill_: deleteJobSkill_, saveTask_: saveTask_, deleteTask_: deleteTask_, perfData_: perfData_, saveTemplate_: saveTemplate_, deleteTemplate_: deleteTemplate_, saveReward_: saveReward_, decideReward_: decideReward_, deleteReward_: deleteReward_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -337,6 +337,34 @@ function seedPayroll(env) {
   ok('حذف المهمة', T.skillsData_().tasks.length === 0);
   ['skillsData','saveSkill','deleteSkill','saveSkillScale','saveEmployeeSkill','deleteEmployeeSkill','saveJobSkill','deleteJobSkill','saveTask','deleteTask'].forEach(function (a) {
     ok('الإجراء ' + a + ' مصنّف ومحمي', !!T.ACTION_DOMAIN[a] && !!T.ACTION_GROUP[a]);
+  });
+})();
+
+/* [10] نماذج التقييم والعلاوات */
+(function testPerf() {
+  console.log('\n[10] نماذج التقييم والعلاوات');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var es = ss.insertSheet('Employees');
+  es.appendRow(['id','code','name','status']);
+  es.appendRow(['emp_1','MSR-010','أحمد','active']);
+  throws('نموذج بأوزان مش 100 مرفوض', function () { T.saveTemplate_({ name: 'ن', criteria: [{ name: 'أ', weight: 40 }, { name: 'ب', weight: 40 }] }); }, '100');
+  var t = T.saveTemplate_({ name: 'أساسي', criteria: [{ name: 'أداء', weight: 60 }, { name: 'سلوك', weight: 40 }] });
+  ok('نموذج بأوزان 100 اتحفظ', !!t.id && JSON.parse(t.criteria).length === 2);
+  throws('عنصر بوزن صفر مرفوض', function () { T.saveTemplate_({ name: 'x', criteria: [{ name: 'أ', weight: 0 }] }); }, 'أكبر من صفر');
+  ok('perfData بيرجع النماذج', T.perfData_().templates.length === 1);
+  throws('مكافأة بدون قيمة مرفوضة', function () { T.saveReward_({ employeeId: 'emp_1', type: 'bonus', amount: 0 }); }, 'مطلوبة');
+  var r = T.saveReward_({ employeeId: 'emp_1', type: 'bonus', amount: 500, reason: 'أداء' });
+  ok('مقترح مكافأة اتحفظ بحالة مقترح', r.status === 'proposed');
+  ok('ترقية بدون قيمة مقبولة', T.saveReward_({ employeeId: 'emp_1', type: 'promotion', amount: 0 }).id !== undefined);
+  var r2 = T.decideReward_(r.id, 'applied');
+  ok('تطبيق المقترح', r2.status === 'applied');
+  throws('حالة غير معروفة مرفوضة', function () { T.decideReward_(r.id, 'weird'); }, 'غير معروفة');
+  T.deleteReward_(r.id);
+  ok('حذف المقترح', T.perfData_().rewards.length === 1);
+  ['perfData','saveTemplate','deleteTemplate','saveReward','decideReward','deleteReward'].forEach(function (a) {
+    ok('الإجراء ' + a + ' مصنّف', !!T.ACTION_DOMAIN[a] && !!T.ACTION_GROUP[a]);
   });
 })();
 

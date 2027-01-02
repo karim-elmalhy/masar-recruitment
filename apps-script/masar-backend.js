@@ -141,7 +141,10 @@ var SHEETS = {
   SkillScales: ['id','level','label','description','updatedAt'],
   EmployeeSkills: ['id','employeeId','skillId','level','note','updatedAt'],
   JobSkills: ['id','jobTitle','skillId','requiredLevel','note','updatedAt'],
-  Tasks: ['id','title','description','assigneeId','dueDate','status','priority','createdAt','updatedAt']
+  Tasks: ['id','title','description','assigneeId','dueDate','status','priority','createdAt','updatedAt'],
+  /* ===== v13: نماذج التقييم والعلاوات ===== */
+  EvalTemplates: ['id','name','criteria','active','createdAt','updatedAt'],
+  Rewards: ['id','employeeId','employeeName','type','amount','reason','status','reviewId','createdAt','updatedAt']
 };
 
 var STAGE_LABELS = {
@@ -393,6 +396,13 @@ function doPost(e) {
       case 'deleteJobSkill':  requireAction_(body, 'deleteJobSkill'); return json_(deleteJobSkill_(body.id || ''));
       case 'saveTask':        requireAction_(body, 'saveTask'); return json_({ ok: true, task: saveTask_(body.task || {}) });
       case 'deleteTask':      requireAction_(body, 'deleteTask'); return json_(deleteTask_(body.id || ''));
+      /* ===== v13: نماذج التقييم والعلاوات ===== */
+      case 'perfData':        requireAction_(body, 'perfData'); return json_(perfData_());
+      case 'saveTemplate':    requireAction_(body, 'saveTemplate'); return json_({ ok: true, template: saveTemplate_(body.template || {}) });
+      case 'deleteTemplate':  requireAction_(body, 'deleteTemplate'); return json_(deleteTemplate_(body.id || ''));
+      case 'saveReward':      requireAction_(body, 'saveReward'); return json_({ ok: true, reward: saveReward_(body.reward || {}) });
+      case 'decideReward':    requireAction_(body, 'decideReward'); return json_({ ok: true, reward: decideReward_(body.id || '', body.status || '') });
+      case 'deleteReward':    requireAction_(body, 'deleteReward'); return json_(deleteReward_(body.id || ''));
       case 'ackReview':       return json_(acknowledgeReview_(body.token || '', body.id || '', body.comment || ''));
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
@@ -513,7 +523,8 @@ var ID_PREFIX = {
   Penalties: 'pen_', Grievances: 'grv_', Trainings: 'trn_', TrainingEnrollments: 'enr_',
   Custody: 'cus_', OnboardingTasks: 'onb_', Users: 'usr_', ReviewCycles: 'cyc_',
   Accounts: 'acc_', PostingMap: 'pm_', ReportDefs: 'rpt_', Devices: 'dev_', ScreenLog: 'sl_',
-  Skills: 'skl_', EmployeeSkills: 'esk_', JobSkills: 'jsk_', Tasks: 'tsk_'
+  Skills: 'skl_', EmployeeSkills: 'esk_', JobSkills: 'jsk_', Tasks: 'tsk_',
+  EvalTemplates: 'tpl_', Rewards: 'rwd_'
 };
 
 /* معرّف بديل ثابت لسطر مش عنده id: بيعتمد على الكود أو رقم الصف في الشيت،
@@ -669,7 +680,8 @@ var HRDATA_KEY_DOMAIN = {
   accounts: 'settings', postingMap: 'settings', reportDefs: 'reports',
   devices: 'attendance', deviceSyncLog: 'attendance',
   skills: 'performance', skillScales: 'performance', employeeSkills: 'performance',
-  jobSkills: 'performance', tasks: 'performance'
+  jobSkills: 'performance', tasks: 'performance',
+  evalTemplates: 'performance', rewards: 'performance'
 };
 
 /* جزاء: بيتحفظ كمسودة أو معتمد. المعتمد بس هو اللي بيتخصم في الرواتب. */
@@ -1247,6 +1259,8 @@ function hrDataAll_() {
     employeeSkills: readAll_('EmployeeSkills'),
     jobSkills: readAll_('JobSkills'),
     tasks: readAll_('Tasks'),
+    evalTemplates: readAll_('EvalTemplates'),
+    rewards: readAll_('Rewards'),
     capabilities: { reviewCycles: true, letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
   };
 }
@@ -1363,7 +1377,9 @@ var ACTION_DOMAIN = {
   skillsData: 'performance', saveSkill: 'performance', deleteSkill: 'performance', saveSkillScale: 'performance',
   saveEmployeeSkill: 'performance', deleteEmployeeSkill: 'performance',
   saveJobSkill: 'performance', deleteJobSkill: 'performance',
-  saveTask: 'performance', deleteTask: 'performance'
+  saveTask: 'performance', deleteTask: 'performance',
+  perfData: 'performance', saveTemplate: 'performance', deleteTemplate: 'performance',
+  saveReward: 'performance', decideReward: 'performance', deleteReward: 'performance'
 };
 
 /* ---- الأدوار الإدارية فوق الـ PIN ----
@@ -1399,7 +1415,7 @@ var GROUP_OVERRIDE = {
   accountsData: 'settings.read', payrollJournal: 'payroll.read', insuranceFile: 'payroll.read', payrollCheck: 'payroll.read',
   reportBuilderData: 'reports.read', runReport: 'reports.read', saveReportDef: 'reports.write', deleteReportDef: 'reports.write',
   screenLogList: 'audit.read', devicesData: 'attendance.read',
-  skillsData: 'performance.read'
+  skillsData: 'performance.read', perfData: 'performance.read'
 };
 Object.keys(ACTION_DOMAIN).forEach(function (a) {
   ACTION_GROUP[a] = GROUP_OVERRIDE[a] || (ACTION_DOMAIN[a] + '.write');
@@ -1446,7 +1462,7 @@ var ROLE_DATA = {
     'reviews', 'objectives', 'reviewCycles', 'letters', 'letterTemplates',
     'documents', 'requests', 'jobs', 'candidates', 'logs', 'relations', 'training', 'assets', 'onboarding',
     'accounts', 'postingMap', 'reportDefs', 'devices', 'deviceSyncLog',
-    'skills', 'skillScales', 'employeeSkills', 'jobSkills', 'tasks'],
+    'skills', 'skillScales', 'employeeSkills', 'jobSkills', 'tasks', 'evalTemplates', 'rewards'],
   payroll_officer: ['employees', 'departments', 'attendance', 'payroll', 'loans', 'letters', 'letterTemplates',
     'accounts', 'postingMap', 'reportDefs'],
   recruiter: ['jobs', 'candidates', 'logs', 'departments'],
@@ -6530,6 +6546,99 @@ function saveTask_(t) {
 
 function deleteTask_(id) {
   if (!deleteRow_('Tasks', id)) throw new Error('المهمة مش موجودة');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+/* =====================================================================
+   v13 — نماذج التقييم (العناصر والأوزان) والعلاوات والمكافآت والترقيات.
+   ===================================================================== */
+var REWARD_TYPES = { raise: 'علاوة', bonus: 'مكافأة', promotion: 'ترقية' };
+var REWARD_STATUS = { proposed: 'مقترح', applied: 'مطبّق', rejected: 'مستبعد' };
+
+function perfData_() {
+  return { ok: true, templates: readAll_('EvalTemplates'), rewards: readAll_('Rewards'),
+    types: REWARD_TYPES, statuses: REWARD_STATUS };
+}
+
+function saveTemplate_(t) {
+  var name = String(t.name || '').trim();
+  if (!name) throw new Error('اسم النموذج مطلوب');
+  var crit = t.criteria;
+  if (typeof crit === 'string') { try { crit = JSON.parse(crit); } catch (e) { crit = []; } }
+  if (!crit || !crit.length) throw new Error('النموذج لازم يكون فيه عنصر تقييم واحد على الأقل');
+  var sum = 0;
+  crit = crit.map(function (c) {
+    var nm = String(c.name || '').trim();
+    var w = numOr0_(c.weight);
+    if (!nm) throw new Error('كل عنصر لازم يكون له اسم');
+    if (w <= 0) throw new Error('وزن العنصر «' + nm + '» لازم يكون أكبر من صفر');
+    sum += w;
+    return { name: nm, weight: w };
+  });
+  if (Math.abs(sum - 100) > 0.01) throw new Error('مجموع الأوزان لازم يكون 100 (الحالي ' + sum + ')');
+  var rec = merge_({}, t);
+  rec.name = name; rec.criteria = JSON.stringify(crit);
+  rec.active = (t.active === '0' || t.active === 'false') ? '0' : '1';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('EvalTemplates', rec.id);
+    if (!cur) throw new Error('النموذج مش موجود');
+    rec = merge_(cur, rec); rec.updatedAt = nowIso_();
+    updateRow_('EvalTemplates', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('EvalTemplates', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteTemplate_(id) {
+  if (!deleteRow_('EvalTemplates', id)) throw new Error('النموذج مش موجود');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+function saveReward_(r) {
+  var empId = String(r.employeeId || '');
+  if (!empId) throw new Error('الموظف مطلوب');
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === empId; })[0];
+  if (!emp) throw new Error('الموظف مش موجود');
+  var type = REWARD_TYPES[r.type] ? r.type : 'bonus';
+  var amount = numOr0_(r.amount);
+  if (type !== 'promotion' && amount <= 0) throw new Error('قيمة العلاوة أو المكافأة مطلوبة');
+  var rec = merge_({}, r);
+  rec.employeeId = empId; rec.employeeName = emp.name || r.employeeName || '';
+  rec.type = type; rec.amount = amount;
+  rec.reason = String(r.reason || '');
+  rec.status = REWARD_STATUS[r.status] ? r.status : 'proposed';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Rewards', rec.id);
+    if (!cur) throw new Error('المقترح مش موجود');
+    rec = merge_(cur, rec); rec.updatedAt = nowIso_();
+    updateRow_('Rewards', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('Rewards', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function decideReward_(id, status) {
+  if (!REWARD_STATUS[status]) throw new Error('حالة غير معروفة');
+  var rec = findRow_('Rewards', id);
+  if (!rec) throw new Error('المقترح مش موجود');
+  rec.status = status; rec.decidedAt = nowIso_(); rec.updatedAt = nowIso_();
+  updateRow_('Rewards', rec);
+  cacheClear_();
+  return rec;
+}
+
+function deleteReward_(id) {
+  if (!deleteRow_('Rewards', id)) throw new Error('المقترح مش موجود');
   cacheClear_();
   return { ok: true, id: id };
 }
