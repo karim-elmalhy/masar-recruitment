@@ -128,7 +128,7 @@ function load(env) {
     ' saveReportDef_: saveReportDef_, deleteReportDef_: deleteReportDef_, screenLogList_: screenLogList_,' +
     ' logScreen_: logScreen_, saveDevice_: saveDevice_, deleteDevice_: deleteDevice_, devicesData_: devicesData_,' +
     ' readAll_: readAll_, appendRow_: appendRow_, ACTION_DOMAIN: ACTION_DOMAIN, ACTION_GROUP: ACTION_GROUP, monthAttendanceFor_: monthAttendanceFor_, payrollPeriod_: payrollPeriod_, settingVal_: settingVal_,' +
-    ' ROLE_GROUPS: ROLE_GROUPS, doPost: doPost, requirePin_: requirePin_, skillsData_: skillsData_, saveSkill_: saveSkill_, deleteSkill_: deleteSkill_, saveSkillScale_: saveSkillScale_, saveEmployeeSkill_: saveEmployeeSkill_, deleteEmployeeSkill_: deleteEmployeeSkill_, saveJobSkill_: saveJobSkill_, deleteJobSkill_: deleteJobSkill_, saveTask_: saveTask_, deleteTask_: deleteTask_, perfData_: perfData_, saveTemplate_: saveTemplate_, deleteTemplate_: deleteTemplate_, saveReward_: saveReward_, decideReward_: decideReward_, deleteReward_: deleteReward_, alertsData_: alertsData_, saveAlertRule_: saveAlertRule_, alertTest_: alertTest_, saveAlertSchedule_: saveAlertSchedule_, deleteAlertSchedule_: deleteAlertSchedule_ };';
+    ' ROLE_GROUPS: ROLE_GROUPS, doPost: doPost, requirePin_: requirePin_, skillsData_: skillsData_, saveSkill_: saveSkill_, deleteSkill_: deleteSkill_, saveSkillScale_: saveSkillScale_, saveEmployeeSkill_: saveEmployeeSkill_, deleteEmployeeSkill_: deleteEmployeeSkill_, saveJobSkill_: saveJobSkill_, deleteJobSkill_: deleteJobSkill_, saveTask_: saveTask_, deleteTask_: deleteTask_, perfData_: perfData_, saveTemplate_: saveTemplate_, deleteTemplate_: deleteTemplate_, saveReward_: saveReward_, decideReward_: decideReward_, deleteReward_: deleteReward_, alertsData_: alertsData_, saveAlertRule_: saveAlertRule_, alertTest_: alertTest_, saveAlertSchedule_: saveAlertSchedule_, deleteAlertSchedule_: deleteAlertSchedule_, saveRosterCell_: saveRosterCell_, manualPunch_: manualPunch_, saveTransaction_: saveTransaction_, deleteTransaction_: deleteTransaction_, importTransactions_: importTransactions_, saveCurrency_: saveCurrency_, deleteCurrency_: deleteCurrency_, saveDimension_: saveDimension_, deleteDimension_: deleteDimension_, computePayrollLine_: computePayrollLine_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -400,6 +400,56 @@ function seedPayroll(env) {
   T.deleteAlertSchedule_(s1.id);
   ok('حذف الموعد', T.alertsData_().schedules.length === 1);
   ['saveAlertSchedule','deleteAlertSchedule'].forEach(function (a) { ok('الإجراء ' + a + ' مصنّف', !!T.ACTION_DOMAIN[a] && !!T.ACTION_GROUP[a]); });
+})();
+
+/* [13] إغلاق الفجوات: الورديات، البصمة اليدوية، الحركات، العملات */
+(function testCloseGaps() {
+  console.log('\n[13] الورديات والبصمة والحركات والعملات');
+  var env = makeEnv();
+  var T = load(env);
+  var ss = env.SpreadsheetApp.getActiveSpreadsheet();
+  var es = ss.insertSheet('Employees');
+  es.appendRow(['id','code','name','status','jobTitle','basicSalary','allowances']);
+  es.appendRow(['emp_1','MSR-010','أحمد','active','محاسب',5000,1000]);
+  var sh = ss.insertSheet('Shifts');
+  sh.appendRow(['id','name','startTime','endTime']);
+  sh.appendRow(['sh_1','صباحية','08:00','16:00']);
+  var rc = T.saveRosterCell_({ employeeId: 'emp_1', date: '2027-01-12', shiftId: 'sh_1' });
+  ok('خلية جدول الورديات اتحفظت', rc.shiftId === 'sh_1');
+  ok('تعديل نفس الخلية بيحدّث', T.saveRosterCell_({ employeeId: 'emp_1', date: '2027-01-12', shiftId: 'sh_1' }).id === rc.id);
+  T.saveRosterCell_({ employeeId: 'emp_1', date: '2027-01-12', shiftId: '' });
+  ok('مسح الوردية بيشيل الخلية', T.readAll_('Roster').length === 0);
+  throws('تاريخ غلط مرفوض', function () { T.saveRosterCell_({ employeeId: 'emp_1', date: '12/1', shiftId: 'sh_1' }); }, 'YYYY-MM-DD');
+  /* بصمة يدوية */
+  throws('بصمة مستقبلية مرفوضة', function () { T.manualPunch_({ employeeId: 'emp_1', date: '2099-01-01', time: '08:00' }); }, 'مستقبلي');
+  throws('بصمة بدون وقت مرفوضة', function () { T.manualPunch_({ employeeId: 'emp_1', date: '2027-01-05', time: '' }); }, 'HH:MM');
+  var p1 = T.manualPunch_({ employeeId: 'emp_1', date: '2026-12-20', time: '08:05' });
+  ok('أول بصمة حضور', p1.record.checkIn === '08:05');
+  var p2 = T.manualPunch_({ employeeId: 'emp_1', date: '2026-12-20', time: '16:10' });
+  ok('تاني بصمة انصراف', p2.record.checkOut === '16:10');
+  throws('بصمة تالتة مرفوضة', function () { T.manualPunch_({ employeeId: 'emp_1', date: '2026-12-20', time: '17:00' }); }, 'بالفعل');
+  /* حركات مستقلة */
+  var tx = T.saveTransaction_({ employeeId: 'emp_1', type: 'bonus', date: '2027-01-10', month: '2027-01', amount: 500, note: 'مكافأة' });
+  ok('حركة مكافأة اتحفظت', tx.amount === 500 && tx.month === '2027-01');
+  throws('حركة بمبلغ صفر مرفوضة', function () { T.saveTransaction_({ employeeId: 'emp_1', type: 'bonus', date: '2027-01-10', amount: 0 }); }, 'أكبر من صفر');
+  throws('نوع حركة غلط مرفوض', function () { T.saveTransaction_({ employeeId: 'emp_1', type: 'x', date: '2027-01-10', amount: 10 }); }, 'نوع الحركة');
+  var imp = T.importTransactions_([{ code: 'MSR-010', type: 'overtime', date: '2027-01-11', month: '2027-01', amount: 200 }, { code: 'NOPE', type: 'bonus', date: '2027-01-11', amount: 10 }]);
+  ok('استيراد حركات: واحد نجح وواحد اتخطى', imp.created === 1 && imp.skipped === 1, JSON.stringify(imp));
+  var line = T.computePayrollLine_({ month: '2027-01', employeeId: 'emp_1', basic: 5000, allowances: 1000 });
+  ok('المكافأة دخلت المسير', Math.abs(line.bonus - 500) < 0.01, line.bonus);
+  ok('الإضافي دخل المسير', Math.abs(line.overtime - 200) < 0.01, line.overtime);
+  /* عملات وأبعاد */
+  var cu = T.saveCurrency_({ code: 'egp', name: 'جنيه مصري', rate: 1, isBase: '1' });
+  ok('العملة اتحفظت بكود كبير', cu.code === 'EGP' && cu.isBase === '1');
+  throws('عملة مكررة مرفوضة', function () { T.saveCurrency_({ code: 'EGP', name: 'x' }); }, 'موجودة');
+  throws('حذف العملة الأساسية مرفوض', function () { T.deleteCurrency_(cu.id); }, 'الأساسية');
+  var dm = T.saveDimension_({ name: 'مراكز التكلفة', type: 'cost_center', values: ['الإنتاج', 'المبيعات'] });
+  ok('البُعد اتحفظ وقيمه اتخزنت', dm.values === 'الإنتاج,المبيعات');
+  T.deleteDimension_(dm.id);
+  ok('حذف البُعد', T.readAll_('Dimensions').length === 0);
+  ['saveRosterCell','manualPunch','saveTransaction','deleteTransaction','importTransactions','saveCurrency','deleteCurrency','saveDimension','deleteDimension'].forEach(function (a) {
+    ok('الإجراء ' + a + ' مصنّف', !!T.ACTION_DOMAIN[a] && !!T.ACTION_GROUP[a]);
+  });
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

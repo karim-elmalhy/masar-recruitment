@@ -63,7 +63,8 @@ var SHEETS = {
     'basicSalary','allowances','insuranceNo','bankAccount','leaveGroupCode',
     'phonePunchAllowed','phonePunchLocationId','phonePunchDeviceId',
     'status','documents','notes','createdAt','updatedAt',
-    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths','endDate'],
+    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths','endDate',
+    'religion','maritalStatus','nationality'],
   /* ===== v10: جداول إضافية ===== */
   Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','appliedMonth','appliedRunId','createdAt','updatedAt'],
   Grievances: ['id','employeeId','employeeName','subject','details','against','status','decision','decidedBy','decidedAt','createdAt','updatedAt'],
@@ -148,7 +149,12 @@ var SHEETS = {
   /* ===== v14: محرك التنبيهات ===== */
   AlertRules: ['id','key','label','enabled','recipients','schedule','daysBefore','email','push','updatedAt'],
   AlertLog: ['id','at','ruleKey','recipient','channel','status','note','by'],
-  AlertSchedules: ['id','name','type','time','offsetMinutes','active','note','createdAt','updatedAt']
+  AlertSchedules: ['id','name','type','time','offsetMinutes','active','note','createdAt','updatedAt'],
+  /* ===== v15 ===== */
+  Roster: ['id','employeeId','date','shiftId','note','updatedAt'],
+  Transactions: ['id','employeeId','employeeName','type','date','month','qty','amount','note','status','createdAt','updatedAt'],
+  Currencies: ['id','code','name','symbol','rate','isBase','active','createdAt','updatedAt'],
+  Dimensions: ['id','name','type','values','active','createdAt','updatedAt']
 };
 
 var STAGE_LABELS = {
@@ -242,6 +248,15 @@ function doPost(e) {
         cacheClear_(); return json_({ ok: true });
       case 'savePayroll':     requireAction_(body, 'savePayroll'); return json_({ ok: true, line: savePayroll_(body.line || {}) });
       case 'deletePayroll':   requireAction_(body, 'deletePayroll'); if (!deleteRow_('Payroll', body.id)) throw new Error('سطر الراتب غير موجود'); return json_({ ok: true });
+      case 'deletePayrollRun': {
+        requireAction_(body, 'deletePayrollRun');
+        var dpr = readAll_('Payroll').filter(function (r) { return String(r.month) === String(body.month || ''); });
+        if (!dpr.length) throw new Error('مفيش مسير للشهر ده');
+        if (dpr.some(function (r) { return r.status === 'approved' || r.status === 'paid'; })) throw new Error('المسير معتمد أو مصروف — مش ممكن يتحذف');
+        dpr.forEach(function (r) { deleteRow_('Payroll', r.id); });
+        cacheClear_();
+        return json_({ ok: true, deleted: dpr.length });
+      }
       case 'approvePayroll':  requireAction_(body, 'approvePayroll'); return json_({ ok: true, month: approvePayroll_(body.month || '', body.status || 'approved') });
       /* ===== المرحلة الخامسة: امتثال الرواتب ===== */
       case 'payrollSettings': requireAction_(body, 'payrollSettings'); seedPayrollSettings_(); return json_({ ok: true, settings: settingRows_().filter(function (r) { return String(r.key).indexOf('payroll.') === 0; }), runs: payrollRuns_() });
@@ -413,6 +428,16 @@ function doPost(e) {
       case 'alertTest':       return json_(alertTest_(requireAction_(body, 'alertTest'), body));
       case 'saveAlertSchedule':   requireAction_(body, 'saveAlertSchedule'); return json_({ ok: true, schedule: saveAlertSchedule_(body.schedule || {}) });
       case 'deleteAlertSchedule': requireAction_(body, 'deleteAlertSchedule'); return json_(deleteAlertSchedule_(body.id || ''));
+      /* ===== v15 ===== */
+      case 'saveRosterCell':  requireAction_(body, 'saveRosterCell'); return json_(saveRosterCell_(body.cell || {}));
+      case 'manualPunch':     requireAction_(body, 'manualPunch'); return json_(manualPunch_(body.punch || {}));
+      case 'saveTransaction': requireAction_(body, 'saveTransaction'); return json_({ ok: true, transaction: saveTransaction_(body.transaction || {}) });
+      case 'deleteTransaction': requireAction_(body, 'deleteTransaction'); return json_(deleteTransaction_(body.id || ''));
+      case 'importTransactions': requireAction_(body, 'importTransactions'); return json_(importTransactions_(body.rows || []));
+      case 'saveCurrency':    requireAction_(body, 'saveCurrency'); return json_({ ok: true, currency: saveCurrency_(body.currency || {}) });
+      case 'deleteCurrency':  requireAction_(body, 'deleteCurrency'); return json_(deleteCurrency_(body.id || ''));
+      case 'saveDimension':   requireAction_(body, 'saveDimension'); return json_({ ok: true, dimension: saveDimension_(body.dimension || {}) });
+      case 'deleteDimension': requireAction_(body, 'deleteDimension'); return json_(deleteDimension_(body.id || ''));
       case 'ackReview':       return json_(acknowledgeReview_(body.token || '', body.id || '', body.comment || ''));
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
@@ -534,7 +559,8 @@ var ID_PREFIX = {
   Custody: 'cus_', OnboardingTasks: 'onb_', Users: 'usr_', ReviewCycles: 'cyc_',
   Accounts: 'acc_', PostingMap: 'pm_', ReportDefs: 'rpt_', Devices: 'dev_', ScreenLog: 'sl_',
   Skills: 'skl_', EmployeeSkills: 'esk_', JobSkills: 'jsk_', Tasks: 'tsk_',
-  EvalTemplates: 'tpl_', Rewards: 'rwd_', AlertRules: 'alr_', AlertLog: 'all_', AlertSchedules: 'als_'
+  EvalTemplates: 'tpl_', Rewards: 'rwd_', AlertRules: 'alr_', AlertLog: 'all_', AlertSchedules: 'als_',
+  Roster: 'rst_', Transactions: 'txn_', Currencies: 'cur_', Dimensions: 'dim_'
 };
 
 /* معرّف بديل ثابت لسطر مش عنده id: بيعتمد على الكود أو رقم الصف في الشيت،
@@ -692,7 +718,8 @@ var HRDATA_KEY_DOMAIN = {
   skills: 'performance', skillScales: 'performance', employeeSkills: 'performance',
   jobSkills: 'performance', tasks: 'performance',
   evalTemplates: 'performance', rewards: 'performance',
-  alertRules: 'audit', alertLog: 'audit', alertSchedules: 'audit'
+  alertRules: 'audit', alertLog: 'audit', alertSchedules: 'audit',
+  roster: 'attendance', transactions: 'payroll', currencies: 'settings', dimensions: 'settings'
 };
 
 /* جزاء: بيتحفظ كمسودة أو معتمد. المعتمد بس هو اللي بيتخصم في الرواتب. */
@@ -1275,6 +1302,10 @@ function hrDataAll_() {
     alertRules: (function () { seedAlertRules_(); return readAll_('AlertRules'); })(),
     alertLog: readAll_('AlertLog').slice(0, 200),
     alertSchedules: (function () { seedAlertSchedules_(); return readAll_('AlertSchedules'); })(),
+    roster: readAll_('Roster'),
+    transactions: readAll_('Transactions'),
+    currencies: readAll_('Currencies'),
+    dimensions: readAll_('Dimensions'),
     capabilities: { reviewCycles: true, letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
   };
 }
@@ -1323,6 +1354,7 @@ var ACTION_DOMAIN = {
   deleteSalaryItem: 'payroll',
   seedSalaryItems: 'payroll',
   deletePayroll: 'payroll',
+  deletePayrollRun: 'payroll',
   approvePayroll: 'payroll',
   payrollSettings: 'payroll',
   runPayroll: 'payroll',
@@ -1395,7 +1427,10 @@ var ACTION_DOMAIN = {
   perfData: 'performance', saveTemplate: 'performance', deleteTemplate: 'performance',
   saveReward: 'performance', decideReward: 'performance', deleteReward: 'performance',
   alertsData: 'audit', saveAlertRule: 'audit', alertTest: 'audit',
-  saveAlertSchedule: 'audit', deleteAlertSchedule: 'audit'
+  saveAlertSchedule: 'audit', deleteAlertSchedule: 'audit',
+  saveRosterCell: 'attendance', manualPunch: 'attendance',
+  saveTransaction: 'payroll', deleteTransaction: 'payroll', importTransactions: 'payroll',
+  saveCurrency: 'settings', deleteCurrency: 'settings', saveDimension: 'settings', deleteDimension: 'settings'
 };
 
 /* ---- الأدوار الإدارية فوق الـ PIN ----
@@ -1479,7 +1514,8 @@ var ROLE_DATA = {
     'reviews', 'objectives', 'reviewCycles', 'letters', 'letterTemplates',
     'documents', 'requests', 'jobs', 'candidates', 'logs', 'relations', 'training', 'assets', 'onboarding',
     'accounts', 'postingMap', 'reportDefs', 'devices', 'deviceSyncLog',
-    'skills', 'skillScales', 'employeeSkills', 'jobSkills', 'tasks', 'evalTemplates', 'rewards'],
+    'skills', 'skillScales', 'employeeSkills', 'jobSkills', 'tasks', 'evalTemplates', 'rewards',
+    'roster', 'transactions', 'currencies', 'dimensions'],
   payroll_officer: ['employees', 'departments', 'attendance', 'payroll', 'loans', 'letters', 'letterTemplates',
     'accounts', 'postingMap', 'reportDefs'],
   recruiter: ['jobs', 'candidates', 'logs', 'departments'],
@@ -3828,6 +3864,21 @@ function computePayrollLine_(input) {
   }
   var overtime = numOr0_(line.overtime);
   var bonus = numOr0_(line.bonus);
+  /* حركات مستقلة (إضافي/مكافأة/خصم) للشهر ده بتدخل السطر تلقائيًا */
+  var txExtra = { overtime: 0, bonus: 0, deduction: 0 };
+  if (line.employeeId) {
+    readAll_('Transactions').forEach(function (tx) {
+      if (String(tx.employeeId) !== String(line.employeeId)) return;
+      if (String(tx.month) !== String(line.month)) return;
+      if (tx.status === 'rejected') return;
+      var amt = numOr0_(tx.amount);
+      if (tx.type === 'overtime') txExtra.overtime += amt;
+      else if (tx.type === 'bonus') txExtra.bonus += amt;
+      else if (tx.type === 'deduction') txExtra.deduction += amt;
+    });
+  }
+  overtime += txExtra.overtime;
+  bonus += txExtra.bonus;
   var ins;
   if (useItems) {
     /* التأمينات على البنود الخاضعة للتأمينات بس، مش على الأساسي.
@@ -3856,7 +3907,7 @@ function computePayrollLine_(input) {
   var gross = basic + allowances + overtime + bonus;
   var taxable = Math.max(0, gross - ins.employee);
   var tax = line.tax !== undefined && line.tax !== '' ? numOr0_(line.tax) : monthlyTaxFor_(taxable);
-  var other = numOr0_(line.otherDeductions);
+  var other = numOr0_(line.otherDeductions) + txExtra.deduction;
   /* خصم التأخير: دقايق الشهر × شرائح التأخير — نفس القاعدة اللي في شاشة الحضور */
   var lateMinutes = line.employeeId ? lateMinutesForMonth_(line.employeeId, line.month) : 0;
   var lateCalc = lateDeductionFor_(lateMinutes, lateBracketRows_(), {
@@ -6779,6 +6830,187 @@ function saveAlertSchedule_(s) {
 
 function deleteAlertSchedule_(id) {
   if (!deleteRow_('AlertSchedules', id)) throw new Error('الموعد مش موجود');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+/* =====================================================================
+   v15 — إغلاق الفجوات: جدول الورديات، بصمة يدوية، حركات مستقلة واستيرادها،
+   العملات والأبعاد المالية.
+   ===================================================================== */
+var TX_TYPES = { overtime: 'إضافي', bonus: 'مكافأة', deduction: 'خصم' };
+
+function saveRosterCell_(c) {
+  var empId = String(c.employeeId || '');
+  var date = String(c.date || '').slice(0, 10);
+  if (!empId) throw new Error('الموظف مطلوب');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('التاريخ مطلوب بصيغة YYYY-MM-DD');
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === empId; })[0];
+  if (!emp) throw new Error('الموظف مش موجود');
+  var shiftId = String(c.shiftId || '');
+  if (shiftId && !readAll_('Shifts').some(function (s) { return String(s.id) === shiftId; })) throw new Error('الوردية مش موجودة');
+  var cur = readAll_('Roster').filter(function (r) { return String(r.employeeId) === empId && String(r.date).slice(0, 10) === date; })[0];
+  if (!shiftId) {
+    if (cur) deleteRow_('Roster', cur.id);
+    cacheClear_();
+    return { ok: true, removed: true };
+  }
+  if (cur) {
+    cur.shiftId = shiftId; cur.note = String(c.note || ''); cur.updatedAt = nowIso_();
+    updateRow_('Roster', cur);
+    cacheClear_();
+    return cur;
+  }
+  var rec = { id: uid_(), employeeId: empId, date: date, shiftId: shiftId, note: String(c.note || ''), updatedAt: nowIso_() };
+  appendRow_('Roster', rec);
+  cacheClear_();
+  return rec;
+}
+
+function manualPunch_(p) {
+  var empId = String(p.employeeId || '');
+  var date = String(p.date || '').slice(0, 10);
+  var time = String(p.time || '').trim();
+  if (!empId) throw new Error('اختار الموظف');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('التاريخ مطلوب');
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('الوقت مطلوب بصيغة HH:MM');
+  var today = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+  if (date > today) throw new Error('ما ينفعش تسجل بصمة بتاريخ مستقبلي');
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === empId; })[0];
+  if (!emp) throw new Error('الموظف مش موجود');
+  var rec = readAll_('Attendance').filter(function (r) { return String(r.employeeId) === empId && String(r.date).slice(0, 10) === date; })[0];
+  var type = String(p.type || 'auto');
+  if (!rec) {
+    rec = saveAttendance_({ employeeId: empId, date: date, status: 'present', checkIn: time, checkOut: '', note: 'بصمة يدوية' });
+    return { ok: true, record: rec, action: 'checkIn' };
+  }
+  if (type === 'out' || (type === 'auto' && rec.checkIn)) {
+    if (rec.checkOut) throw new Error('اليوم عليه بصمة انصراف بالفعل — استخدم «تصحيح بصمة»');
+    rec.checkOut = time;
+  } else {
+    if (rec.checkIn && type !== 'in') throw new Error('اليوم عليه بصمة حضور بالفعل — استخدم «تصحيح بصمة»');
+    rec.checkIn = time;
+  }
+  rec.note = rec.note ? (rec.note + ' · بصمة يدوية') : 'بصمة يدوية';
+  rec.updatedAt = nowIso_();
+  updateRow_('Attendance', rec);
+  cacheClear_();
+  return { ok: true, record: rec };
+}
+
+function saveTransaction_(t) {
+  var empId = String(t.employeeId || '');
+  if (!empId) throw new Error('الموظف مطلوب');
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === empId; })[0];
+  if (!emp) throw new Error('الموظف مش موجود');
+  var type = TX_TYPES[t.type] ? t.type : '';
+  if (!type) throw new Error('نوع الحركة مطلوب (إضافي/مكافأة/خصم)');
+  var date = String(t.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('التاريخ مطلوب');
+  var month = String(t.month || date.slice(0, 7)).slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('شهر الصرف مطلوب بصيغة YYYY-MM');
+  var amount = numOr0_(t.amount);
+  if (amount <= 0) throw new Error('المبلغ لازم يكون أكبر من صفر');
+  var rec = merge_({}, t);
+  rec.employeeId = empId; rec.employeeName = emp.name || '';
+  rec.type = type; rec.date = date; rec.month = month; rec.amount = amount;
+  rec.qty = numOr0_(t.qty); rec.note = String(t.note || '');
+  rec.status = t.status === 'approved' ? 'approved' : 'draft';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Transactions', rec.id);
+    if (!cur) throw new Error('الحركة مش موجودة');
+    rec = merge_(cur, rec); rec.updatedAt = nowIso_();
+    updateRow_('Transactions', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('Transactions', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteTransaction_(id) {
+  if (!deleteRow_('Transactions', id)) throw new Error('الحركة مش موجودة');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+function importTransactions_(rows) {
+  var emps = readAll_('Employees');
+  var okN = 0, skipN = 0, errors = [];
+  (rows || []).forEach(function (r, i) {
+    var code = String(r.code || '').trim();
+    var emp = emps.filter(function (e) { return String(e.code || '').trim() === code; })[0];
+    if (!emp) { skipN++; if (errors.length < 5) errors.push('سطر ' + (i + 1) + ': كود مش موجود (' + code + ')'); return; }
+    try {
+      saveTransaction_({ employeeId: emp.id, type: r.type, date: r.date, month: r.month, qty: r.qty, amount: r.amount, note: r.note, status: 'approved' });
+      okN++;
+    } catch (e) { skipN++; if (errors.length < 5) errors.push('سطر ' + (i + 1) + ': ' + String(e && e.message || e)); }
+  });
+  return { ok: true, created: okN, skipped: skipN, errors: errors };
+}
+
+function saveCurrency_(c) {
+  var code = String(c.code || '').trim().toUpperCase();
+  var name = String(c.name || '').trim();
+  if (!code) throw new Error('كود العملة مطلوب');
+  if (!name) throw new Error('اسم العملة مطلوب');
+  var rate = numOr0_(c.rate) || 1;
+  if (rate <= 0) throw new Error('سعر الصرف لازم يكون أكبر من صفر');
+  var dup = readAll_('Currencies').filter(function (x) { return String(x.code).toUpperCase() === code && String(x.id) !== String(c.id || ''); })[0];
+  if (dup) throw new Error('العملة ' + code + ' موجودة بالفعل');
+  var rec = merge_({}, c);
+  rec.code = code; rec.name = name; rec.rate = rate;
+  rec.symbol = String(c.symbol || code);
+  rec.isBase = (c.isBase === '1' || c.isBase === true || c.isBase === 'true') ? '1' : '0';
+  rec.active = (c.active === '0' || c.active === 'false') ? '0' : '1';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Currencies', rec.id);
+    if (!cur) throw new Error('العملة مش موجودة');
+    rec = merge_(cur, rec); rec.updatedAt = nowIso_();
+    updateRow_('Currencies', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('Currencies', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteCurrency_(id) {
+  var row = findRow_('Currencies', id);
+  if (!row) throw new Error('العملة مش موجودة');
+  if (String(row.isBase) === '1') throw new Error('ما ينفعش تحذف العملة الأساسية');
+  deleteRow_('Currencies', id);
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+function saveDimension_(d) {
+  var name = String(d.name || '').trim();
+  if (!name) throw new Error('اسم البُعد مطلوب');
+  var rec = merge_({}, d);
+  rec.name = name; rec.type = String(d.type || 'cost_center');
+  rec.values = Object.prototype.toString.call(d.values) === '[object Array]' ? d.values.join(',') : String(d.values || '');
+  rec.active = (d.active === '0' || d.active === 'false') ? '0' : '1';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Dimensions', rec.id);
+    if (!cur) throw new Error('البُعد مش موجود');
+    rec = merge_(cur, rec); rec.updatedAt = nowIso_();
+    updateRow_('Dimensions', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('Dimensions', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteDimension_(id) {
+  if (!deleteRow_('Dimensions', id)) throw new Error('البُعد مش موجود');
   cacheClear_();
   return { ok: true, id: id };
 }

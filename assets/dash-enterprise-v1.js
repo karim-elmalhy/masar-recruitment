@@ -884,6 +884,8 @@
       dashCard({ title: "الطلبات والشكاوى", value: openReq ? openReq : "", empty: openReq ? "" : "مفيش طلبات مفتوحة", note: openGrv ? openGrv + " تظلم مستني قرار" : "مفيش تظلمات معلقة", go: "requests" }),
       dashCard({ title: "العهد والأصول", value: custodyHeld ? custodyHeld : "", empty: custodyHeld ? "" : "مفيش عهد مسلّمة", note: "عهد بحوزة الموظفين", go: "assets" }),
       dashCard({ title: "الأداء", value: cycles ? cycles : "", empty: cycles ? "" : "مفيش دورات تقييم مفتوحة", note: "دورات تقييم جارية", go: "performance" }),
+      dashCard({ title: "الحركات المستقلة", value: dArr("transactions").length ? dArr("transactions").length : "", empty: dArr("transactions").length ? "" : "مفيش حركات", note: dArr("transactions").length ? "إضافي ومكافآت وخصومات" : "أضف حركة أو استوردها", go: "transactions" }),
+      dashCard({ title: "جدول الورديات", value: dArr("roster").length ? dArr("roster").length : "", empty: dArr("roster").length ? "" : "مفيش ورديات مجدولة", note: dArr("roster").length ? "يوم مخطّط للموظفين" : "جدول ورديات الشهر", go: "roster" }),
       dashCard({ title: "شجرة الحسابات", value: accounts ? accounts : "", empty: accounts ? "" : "مفيش حسابات", note: accounts ? dArr("postingMap").length + " بند ترحيل" : "ابدأ بالشجرة", go: "accounts" })
     ].join("");
 
@@ -1169,7 +1171,308 @@
     }).catch(function (e) { D.toast(e.message || "تعذّر الإرسال", true); });
   };
 
+  /* ======================= تحليل الرواتب ======================= */
+  VIEWS.payroll_analysis = function () {
+    var m = curMonth();
+    var lines = arr("payroll").filter(function (l) { return String(l.month) === m; });
+    var depts = arr("departments"), emps = arr("employees");
+    var deptOf = {};
+    emps.forEach(function (e) { deptOf[String(e.id)] = String(e.department || ""); });
+    var deptName = {};
+    depts.forEach(function (d) { deptName[String(d.id)] = d.name; });
+    var byDept = {};
+    var t = { gross: 0, net: 0, insurance: 0, employer: 0, tax: 0, absence: 0, overtime: 0, bonus: 0, cost: 0 };
+    lines.forEach(function (l) {
+      var g = num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus));
+      var dept = deptName[deptOf[String(l.employeeId)]] || "بدون إدارة";
+      if (!byDept[dept]) byDept[dept] = { dept: dept, count: 0, gross: 0, net: 0, insurance: 0, absence: 0, cost: 0 };
+      var b = byDept[dept];
+      b.count++; b.gross += g; b.net += num(l.net);
+      b.insurance += num(l.employeeInsurance || l.insurance);
+      b.absence += num(l.absenceDeduction);
+      b.cost += num(l.costToCompany) || (g + num(l.employerInsurance));
+      t.gross += g; t.net += num(l.net); t.insurance += num(l.employeeInsurance || l.insurance);
+      t.employer += num(l.employerInsurance); t.tax += num(l.tax); t.absence += num(l.absenceDeduction);
+      t.overtime += num(l.overtime); t.bonus += num(l.bonus);
+      t.cost += num(l.costToCompany) || (g + num(l.employerInsurance));
+    });
+    var rows = Object.keys(byDept).map(function (k) { return byDept[k]; }).sort(function (a, b) { return b.net - a.net; });
+    var html = guard() + '<div class="card"><div class="card-head"><h2>تحليل الرواتب — ' + esc(monthLabel(m)) + '</h2><span class="spacer"></span>' +
+      monthField("panMonth") +
+      '<button class="btn small" data-act="pan-export" type="button">Excel</button>' +
+      '<button class="btn small danger" data-act="pan-delrun" type="button">حذف مسير الشهر</button></div>';
+    if (!lines.length) html += '<div class="empty"><strong>مفيش مسير للشهر ده</strong>شغّل الرواتب من شاشة الرواتب.</div>';
+    else {
+      html += '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">' +
+        [["الإجمالي", m0(t.gross)], ["الصافي", m0(t.net)], ["التأمينات (عامل)", m0(t.insurance)], ["حصة الشركة", m0(t.employer)],
+         ["الضريبة", m0(t.tax)], ["خصم الغياب", m0(t.absence)], ["الإضافي", m0(t.overtime)], ["المكافآت", m0(t.bonus)], ["تكلفة الشركة", m0(t.cost)]]
+        .map(function (x) { return '<div class="card kpi-tile" style="margin:0"><div class="small muted">' + esc(x[0]) + '</div><div style="font-size:18px;font-weight:800">' + esc(x[1]) + "</div></div>"; }).join("") + "</div>" +
+        '<div class="table-wrap"><table class="data"><thead><tr><th>الإدارة</th><th>عدد</th><th class="money">الإجمالي</th><th class="money">الصافي</th><th class="money">تأمينات</th><th class="money">خصم غياب</th><th class="money">التكلفة</th></tr></thead><tbody>' +
+        rows.map(function (b) {
+          return "<tr><td>" + esc(b.dept) + "</td><td>" + b.count + '</td><td class="money">' + esc(m0(b.gross)) +
+            '</td><td class="money">' + esc(m0(b.net)) + '</td><td class="money">' + esc(m0(b.insurance)) +
+            '</td><td class="money">' + esc(m0(b.absence)) + '</td><td class="money">' + esc(m0(b.cost)) + "</td></tr>";
+        }).join("") +
+        '<tr><td><b>الإجمالي</b></td><td><b>' + lines.length + '</b></td><td class="money strong">' + esc(m0(t.gross)) +
+        '</td><td class="money strong">' + esc(m0(t.net)) + '</td><td class="money strong">' + esc(m0(t.insurance)) +
+        '</td><td class="money strong">' + esc(m0(t.absence)) + '</td><td class="money strong">' + esc(m0(t.cost)) + "</td></tr></tbody></table></div>";
+    }
+    html += "</div>";
+    return { title: "تحليل الرواتب", crumb: monthLabel(m), html: html, after: function () { bindMonth("panMonth"); } };
+  };
+  A["pan-export"] = function () {
+    var m = curMonth();
+    var lines = arr("payroll").filter(function (l) { return String(l.month) === m; });
+    if (!lines.length) { D.toast("مفيش بيانات تتصدّر", true); return; }
+    window.MasarExport.excel("masar-payroll-analysis-" + m, "تحليل الرواتب — " + monthLabel(m),
+      ["الموظف", "الإجمالي", "الصافي", "التأمينات", "خصم الغياب", "التكلفة"],
+      lines.map(function (l) { return [l.employeeName || "", l.gross || "", l.net || "", l.employeeInsurance || l.insurance || "", l.absenceDeduction || 0, l.costToCompany || ""]; }));
+    D.toast("اتنزّل ملف Excel");
+  };
+  A["pan-delrun"] = function () {
+    var m = curMonth();
+    if (!window.confirm("حذف كل سطور مسير " + monthLabel(m) + "؟ المسودة بس هي اللي بتتحذف.")) return;
+    D.api({ action: "deletePayrollRun", pin: S.pin, month: m }).then(function (res) {
+      D.toast("اتحذف المسير (" + (res.deleted || 0) + " سطر)"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  /* ======================= v15: جدول الورديات ======================= */
+  VIEWS.roster = function () {
+    var st = S.rosterF || (S.rosterF = { month: curMonth() });
+    var m = st.month;
+    var y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7));
+    var days = new Date(y, mo, 0).getDate();
+    var emps = arr("employees").filter(function (e) { return String(e.status) !== "ended"; });
+    var shifts = arr("shifts");
+    var shiftById = {};
+    shifts.forEach(function (s) { shiftById[String(s.id)] = s; });
+    var map = {};
+    arr("roster").forEach(function (r) { map[String(r.employeeId) + "|" + String(r.date).slice(0, 10)] = r; });
+    var head = "<tr><th>الموظف</th>";
+    for (var d = 1; d <= days; d++) head += '<th style="min-width:34px">' + d + "</th>";
+    head += "</tr>";
+    var rows = emps.map(function (e) {
+      var tds = "<td><div class=\"cell-name\">" + esc(e.name) + '</div></td>';
+      for (var d = 1; d <= days; d++) {
+        var iso = m + "-" + (d < 10 ? "0" : "") + d;
+        var r = map[String(e.id) + "|" + iso];
+        var sh = r ? shiftById[String(r.shiftId)] : null;
+        tds += '<td><button class="btn small" style="padding:2px 6px;min-width:30px" data-act="rst-edit" data-id="' + esc(e.id) + '" data-date="' + iso + '" title="' + esc(iso) + '">' + (sh ? esc(String(sh.name || "").slice(0, 2)) : "·") + "</button></td>";
+      }
+      return "<tr>" + tds + "</tr>";
+    }).join("");
+    var html = guard() + '<div class="card"><div class="card-head"><h2>جدول الورديات</h2><span class="spacer"></span>' + monthField("rstMonth") + "</div>" +
+      '<p class="small muted">اضغط أي خانة تحدد وردية الموظف في اليوم ده. الحضور والانصراف والغياب بيتبعوا الوردية.</p>' +
+      (emps.length ? '<div class="table-wrap" style="overflow-x:auto"><table class="data dense"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>"
+        : '<div class="empty"><strong>مفيش موظفين</strong>ضيف موظفين الأول.</div>') + "</div>";
+    return { title: "جدول الورديات", crumb: monthLabel(m), html: html, after: function () {
+      var el = document.getElementById("rstMonth");
+      if (el) el.addEventListener("change", function () { if (el.value) { S.rosterF = { month: el.value }; D.render(); } });
+    } };
+  };
+  A["rst-edit"] = function (empId, el) {
+    var date = el && el.getAttribute ? el.getAttribute("data-date") : "";
+    var e = empById(empId);
+    var cur = arr("roster").filter(function (r) { return String(r.employeeId) === String(empId) && String(r.date).slice(0, 10) === date; })[0];
+    var shifts = arr("shifts");
+    D.modal("<h2>وردية " + esc(e ? e.name : "") + " — " + esc(date) + "</h2>" +
+      '<div class="field"><label for="rstShift">الوردية</label><select class="select" id="rstShift"><option value="">— بدون وردية —</option>' +
+        shifts.map(function (s) { return '<option value="' + esc(s.id) + '"' + (cur && String(cur.shiftId) === String(s.id) ? " selected" : "") + ">" + esc(s.name + " · " + s.startTime + "–" + s.endTime) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="rst-save" data-id="' + esc(empId) + '" data-date="' + esc(date) + '">حفظ</button>' +
+        '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["rst-save"] = function (empId, el) {
+    var date = el && el.getAttribute ? el.getAttribute("data-date") : "";
+    var shiftId = (document.getElementById("rstShift") || {}).value || "";
+    D.api({ action: "saveRosterCell", pin: S.pin, cell: { employeeId: empId, date: date, shiftId: shiftId } }).then(function () {
+      D.closeModal(); D.toast("اتحفظت الوردية"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  /* ======================= v15: بصمة يدوية ======================= */
+  var origAtt = VIEWS.attendance;
+  if (origAtt) {
+    VIEWS.attendance = function () {
+      var out = origAtt();
+      if (!out || !out.html) return out;
+      out.html += '<div class="card" style="margin-top:12px"><div class="card-head"><h3>بصمة يدوية</h3><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="mp-new" type="button">＋ بصمة</button></div>' +
+        '<p class="small muted">سجّل حضور أو انصراف لموظف في يوم محدد. البصمة المستقبلية مرفوضة.</p></div>';
+      return out;
+    };
+  }
+  A["mp-new"] = function () {
+    var emps = arr("employees").filter(function (e) { return String(e.status) !== "ended"; });
+    D.modal("<h2>بصمة يدوية</h2>" +
+      '<div class="field"><label for="mpEmp">الموظف</label><select class="select" id="mpEmp">' +
+        emps.map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label for="mpDate">التاريخ</label><input class="input" type="date" id="mpDate" value="' + esc(D.todayISO ? D.todayISO() : "") + '"></div>' +
+      '<div class="field"><label for="mpTime">الوقت</label><input class="input" type="time" id="mpTime"></div>' +
+      '<div class="field"><label for="mpType">النوع</label><select class="select" id="mpType"><option value="auto">تلقائي</option><option value="in">حضور</option><option value="out">انصراف</option></select></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="mp-save">تسجيل البصمة</button><button class="btn" data-act="close-modal">إغلاق</button></div>');
+  };
+  A["mp-save"] = function () {
+    var payload = { employeeId: (document.getElementById("mpEmp") || {}).value, date: (document.getElementById("mpDate") || {}).value,
+      time: (document.getElementById("mpTime") || {}).value, type: (document.getElementById("mpType") || {}).value };
+    if (!payload.time) { D.toast("الوقت مطلوب", true); return; }
+    D.api({ action: "manualPunch", pin: S.pin, punch: payload }).then(function (res) {
+      D.closeModal(); D.toast("اتسجلت البصمة" + (res.action === "checkIn" ? " (حضور)" : "")); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر التسجيل", true); });
+  };
+
+  /* ======================= v15: الحركات المستقلة ======================= */
+  VIEWS.transactions = function () {
+    var list = arr("transactions");
+    var st = S.txFilter || (S.txFilter = { type: "" });
+    if (st.type) list = list.filter(function (t) { return String(t.type) === st.type; });
+    var TY = { overtime: "إضافي", bonus: "مكافأة", deduction: "خصم" };
+    var html = guard() + '<div class="card"><div class="card-head"><h2>الحركات المستقلة</h2><span class="spacer"></span>' +
+      '<select class="select" id="txTypeF" style="max-width:150px"><option value="">كل الأنواع</option>' +
+        Object.keys(TY).map(function (k) { return '<option value="' + k + '"' + (st.type === k ? " selected" : "") + ">" + TY[k] + "</option>"; }).join("") +
+      "</select>" +
+      '<button class="btn small" data-act="tx-import" type="button">استيراد</button>' +
+      '<button class="btn small primary" data-act="tx-new" type="button">حركة جديدة</button></div>' +
+      '<p class="small muted">إضافي ومكافآت وخصومات لشهر محدد — بتدخل مسير الشهر تلقائيًا وقت الحساب.</p>' +
+      (list.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>النوع</th><th>التاريخ</th><th>الشهر</th><th class="money">المبلغ</th><th>ملاحظة</th><th></th></tr></thead><tbody>' +
+        list.map(function (t) {
+          return "<tr><td>" + esc(t.employeeName || "—") + "</td><td>" + esc(TY[t.type] || t.type) + '</td><td class="nowrap">' + esc(t.date ? D.fmtDate(t.date) : "—") +
+            '</td><td class="ltr">' + esc(t.month || "") + '</td><td class="money">' + esc(m0(t.amount)) + "</td><td>" + esc(t.note || "") +
+            '</td><td><button class="btn small danger" data-act="tx-del" data-id="' + esc(t.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش حركات</strong>اضغط «حركة جديدة» أو «استيراد».</div>') + "</div>";
+    return { title: "الحركات المستقلة", crumb: list.length + " حركة", html: html, after: function () {
+      var sel = document.getElementById("txTypeF");
+      if (sel) sel.addEventListener("change", function () { S.txFilter = { type: sel.value }; D.render(); });
+    } };
+  };
+  A["tx-new"] = function () {
+    var emps = arr("employees").filter(function (e) { return String(e.status) !== "ended"; });
+    D.modal("<h2>حركة جديدة</h2>" +
+      '<div class="field"><label for="txEmp">الموظف</label><select class="select" id="txEmp">' + emps.map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label for="txType">النوع</label><select class="select" id="txType"><option value="overtime">إضافي</option><option value="bonus">مكافأة</option><option value="deduction">خصم</option></select></div>' +
+      '<div class="field"><label for="txDate">التاريخ</label><input class="input" type="date" id="txDate" value="' + esc(D.todayISO ? D.todayISO() : "") + '"></div>' +
+      '<div class="field"><label for="txMonth">شهر الصرف</label><input class="input" type="month" id="txMonth" value="' + esc(curMonth()) + '"></div>' +
+      '<div class="field"><label for="txAmount">المبلغ</label><input class="input" type="number" id="txAmount" min="0"></div>' +
+      '<div class="field"><label for="txNote">ملاحظة</label><input class="input" id="txNote"></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="tx-save">حفظ</button><button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["tx-save"] = function () {
+    var payload = { employeeId: (document.getElementById("txEmp") || {}).value, type: (document.getElementById("txType") || {}).value,
+      date: (document.getElementById("txDate") || {}).value, month: (document.getElementById("txMonth") || {}).value,
+      amount: num((document.getElementById("txAmount") || {}).value), note: (document.getElementById("txNote") || {}).value };
+    D.api({ action: "saveTransaction", pin: S.pin, transaction: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظت الحركة"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["tx-del"] = function (id) {
+    if (!window.confirm("تحذف الحركة؟")) return;
+    D.api({ action: "deleteTransaction", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذفت الحركة"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+  A["tx-import"] = function () {
+    D.modal("<h2>استيراد حركات</h2>" +
+      '<p class="small muted">أعمدة CSV: كود الموظف، النوع (overtime/bonus/deduction)، التاريخ YYYY-MM-DD، الشهر YYYY-MM، المبلغ، ملاحظة.</p>' +
+      '<div class="field"><label for="txImpText">الصق المحتوى</label><textarea class="input" id="txImpText" rows="7" dir="ltr" placeholder="MSR-010,bonus,2027-01-10,2027-01,500,مكافأة"></textarea></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="tx-imp-save">رفع</button>' +
+        '<button class="btn" data-act="tx-template">تحميل قالب</button>' +
+        '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["tx-template"] = function () {
+    var blob = new Blob(["\uFEFF" + "كود الموظف,النوع,التاريخ,الشهر,المبلغ,ملاحظة\nMSR-010,bonus,2027-01-10,2027-01,500,مكافأة"], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "masar-transactions-template.csv"; a.click();
+    D.toast("اتنزّل القالب");
+  };
+  A["tx-imp-save"] = function () {
+    var raw = ((document.getElementById("txImpText") || {}).value || "").trim();
+    if (!raw) { D.toast("الصق البيانات الأول", true); return; }
+    var lines = raw.split(/\r?\n/).filter(function (l) { return l.trim(); });
+    var rows = lines.map(function (l) {
+      var c = l.split(",").map(function (x) { return x.trim(); });
+      if (c[0] && /كود|code/i.test(c[0])) return null;
+      return { code: c[0], type: c[1], date: c[2], month: c[3], amount: num(c[4]), note: c[5] || "" };
+    }).filter(Boolean);
+    D.api({ action: "importTransactions", pin: S.pin, rows: rows }).then(function (res) {
+      D.closeModal();
+      D.toast("اتسجل " + (res.created || 0) + " حركة" + (res.skipped ? " · متخطى " + res.skipped : "") + ((res.errors && res.errors.length) ? " — " + res.errors[0] : ""), (res.skipped || 0) > 0);
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الاستيراد", true); });
+  };
+
+  /* ======================= v15: العملات والأبعاد ======================= */
+  VIEWS.currencies = function () {
+    var curs = arr("currencies"), dims = arr("dimensions");
+    var html = guard() +
+      '<div class="card"><div class="card-head"><h2>العملات</h2><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="cur-new" type="button">عملة جديدة</button></div>' +
+      (curs.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الكود</th><th>الاسم</th><th>الرمز</th><th>سعر الصرف</th><th>أساسية</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        curs.map(function (c) {
+          return '<tr><td class="ltr">' + esc(c.code) + "</td><td>" + esc(c.name) + "</td><td>" + esc(c.symbol || "") +
+            "</td><td>" + esc(c.rate) + "</td><td>" + (String(c.isBase) === "1" ? '<span class="badge ok">أساسية</span>' : "—") +
+            "</td><td>" + (String(c.active) === "0" ? '<span class="badge">موقوفة</span>' : '<span class="badge ok">مفعّلة</span>') +
+            '</td><td><button class="btn small danger" data-act="cur-del" data-id="' + esc(c.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش عملات مسجلة — أضف العملة الأساسية (مثل EGP).</p>') + "</div>" +
+      '<div class="card" style="margin-top:14px"><div class="card-head"><h2>الأبعاد المالية</h2><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="dim-new" type="button">بُعد جديد</button></div>' +
+      (dims.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>البُعد</th><th>النوع</th><th>القيم</th><th></th></tr></thead><tbody>' +
+        dims.map(function (d) {
+          return "<tr><td>" + esc(d.name) + "</td><td>" + esc(d.type === "branch" ? "فرع" : d.type === "project" ? "مشروع" : "مركز تكلفة") +
+            "</td><td>" + esc(d.values || "") + '</td><td><button class="btn small danger" data-act="dim-del" data-id="' + esc(d.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش أبعاد مسجلة.</p>') + "</div>";
+    return { title: "العملات والأبعاد المالية", crumb: "الإعدادات المحاسبية", html: html };
+  };
+  A["cur-new"] = function () {
+    D.modal("<h2>عملة جديدة</h2>" +
+      '<div class="field"><label for="cuCode">الكود</label><input class="input" id="cuCode" dir="ltr" placeholder="EGP"></div>' +
+      '<div class="field"><label for="cuName">الاسم</label><input class="input" id="cuName" placeholder="جنيه مصري"></div>' +
+      '<div class="field"><label for="cuSymbol">الرمز</label><input class="input" id="cuSymbol" placeholder="ج.م"></div>' +
+      '<div class="field"><label for="cuRate">سعر الصرف</label><input class="input" type="number" id="cuRate" value="1"></div>' +
+      '<div class="field"><label><input type="checkbox" id="cuBase"> العملة الأساسية</label></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="cur-save">حفظ</button><button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["cur-save"] = function () {
+    var payload = { code: (document.getElementById("cuCode") || {}).value, name: (document.getElementById("cuName") || {}).value,
+      symbol: (document.getElementById("cuSymbol") || {}).value, rate: num((document.getElementById("cuRate") || {}).value),
+      isBase: (document.getElementById("cuBase") || {}).checked ? "1" : "0" };
+    D.api({ action: "saveCurrency", pin: S.pin, currency: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظت العملة"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["cur-del"] = function (id) {
+    if (!window.confirm("تحذف العملة؟")) return;
+    D.api({ action: "deleteCurrency", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذفت العملة"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+  A["dim-new"] = function () {
+    D.modal("<h2>بُعد مالي جديد</h2>" +
+      '<div class="field"><label for="dmName">الاسم</label><input class="input" id="dmName"></div>' +
+      '<div class="field"><label for="dmType">النوع</label><select class="select" id="dmType"><option value="cost_center">مركز تكلفة</option><option value="branch">فرع</option><option value="project">مشروع</option></select></div>' +
+      '<div class="field"><label for="dmVals">القيم (مفصولة بفاصلة)</label><input class="input" id="dmVals"></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="dim-save">حفظ</button><button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["dim-save"] = function () {
+    var payload = { name: (document.getElementById("dmName") || {}).value, type: (document.getElementById("dmType") || {}).value, values: (document.getElementById("dmVals") || {}).value };
+    D.api({ action: "saveDimension", pin: S.pin, dimension: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ البُعد"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["dim-del"] = function (id) {
+    if (!window.confirm("تحذف البُعد؟")) return;
+    D.api({ action: "deleteDimension", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف البُعد"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
   /* ======================= تسجيل فتح الشاشات ======================= */
+
+
 
 
 
@@ -1185,13 +1488,16 @@
 
   /* ======================= القائمة ======================= */
   if (D.addNav) {
-    D.addNav("payroll", [["payroll_insurance", "ملف التأمينات"], ["payroll_journal", "القيد المحاسبي"]]);
+    D.addNav("payroll", [["payroll_insurance", "ملف التأمينات"], ["payroll_journal", "القيد المحاسبي"], ["payroll_analysis", "تحليل الرواتب"]]);
     D.addNav("reports", [["report_builder", "منشئ التقارير"], ["screen_log", "سجل الشاشات"]]);
     D.addNav("settings", [["accounts", "شجرة الحسابات"], ["devices", "أجهزة البصمة"], ["screen_log", "سجل الشاشات"]]);
     D.addNav("att", [["devices", "أجهزة البصمة"]]);
     D.addNav("perf", [["tasks", "المهام"], ["skills", "مكتبة المهارات"], ["skill_matrix", "مصفوفة المهارات"], ["job_skills", "متطلبات الوظائف"]]);
     D.addNav("perf", [["perf_templates", "نماذج التقييم"], ["rewards", "العلاوات والمكافآت"]]);
     D.addNav("home", [["alert_rules", "قواعد التنبيهات"]]);
+    D.addNav("att", [["roster", "جدول الورديات"]]);
+    D.addNav("payroll", [["transactions", "الحركات المستقلة"]]);
+    D.addNav("settings", [["currencies", "العملات والأبعاد"]]);
   }
 
   /* ======================= ملف الموظف: المهارات والمهام ======================= */

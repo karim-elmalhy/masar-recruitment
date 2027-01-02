@@ -1570,6 +1570,68 @@
             hw.rewards = (hw.rewards || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
           }
+          case "saveRosterCell": {
+            var rc = p.cell || {};
+            if (!need(rc.employeeId && rc.date, "الموظف والتاريخ مطلوبين.")) return;
+            hw.roster = (hw.roster || []).filter(function (x) { return !(String(x.employeeId) === String(rc.employeeId) && String(x.date) === String(rc.date)); });
+            if (rc.shiftId) { rc.id = "rst_" + Date.now().toString(36); hw.roster.push(rc); }
+            demoHrSave(hw); resolve({ ok: true }); return;
+          }
+          case "manualPunch": {
+            var mp = p.punch || {};
+            if (!need(mp.employeeId && mp.date && mp.time, "الموظف والتاريخ والوقت مطلوبين.")) return;
+            if (String(mp.date) > nowISO().slice(0, 10)) { resolve({ ok: false, error: "ما ينفعش تسجل بصمة بتاريخ مستقبلي." }); return; }
+            hw.attendance = hw.attendance || [];
+            var mrec = hw.attendance.filter(function (x) { return String(x.employeeId) === String(mp.employeeId) && String(x.date) === String(mp.date); })[0];
+            if (!mrec) { mrec = { id: "att_" + Date.now().toString(36), employeeId: mp.employeeId, date: mp.date, status: "present", checkIn: mp.time, checkOut: "", note: "بصمة يدوية" }; hw.attendance.push(mrec); }
+            else if (mrec.checkIn) { mrec.checkOut = mp.time; } else { mrec.checkIn = mp.time; }
+            demoHrSave(hw); resolve({ ok: true, record: mrec, action: mrec.checkOut === mp.time ? "checkOut" : "checkIn" }); return;
+          }
+          case "saveTransaction": {
+            var tx = p.transaction || {};
+            if (!need(tx.employeeId && tx.type && tx.amount > 0, "الموظف والنوع والمبلغ مطلوبين.")) return;
+            var txEmp = (hw.employees || []).filter(function (x) { return String(x.id) === String(tx.employeeId); })[0] || {};
+            tx.employeeName = txEmp.name || ""; tx.month = tx.month || String(tx.date || "").slice(0, 7);
+            upsert(hw.transactions = hw.transactions || [], tx, "txn_"); demoHrSave(hw); resolve({ ok: true, transaction: tx }); return;
+          }
+          case "deleteTransaction": {
+            hw.transactions = (hw.transactions || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "importTransactions": {
+            var made = 0, skipped = 0, errs = [];
+            (p.rows || []).forEach(function (r) {
+              var emp = (hw.employees || []).filter(function (e) { return String(e.code || "").trim() === String(r.code || "").trim(); })[0];
+              if (!emp || !(Number(r.amount) > 0)) { skipped++; return; }
+              hw.transactions = hw.transactions || [];
+              hw.transactions.push({ id: "txn_" + Date.now().toString(36) + made, employeeId: emp.id, employeeName: emp.name, type: r.type, date: r.date, month: r.month, amount: Number(r.amount), note: r.note || "", status: "approved" });
+              made++;
+            });
+            demoHrSave(hw); resolve({ ok: true, created: made, skipped: skipped, errors: errs }); return;
+          }
+          case "saveCurrency": {
+            var cu = p.currency || {}; if (!need(cu.code && cu.name, "الكود والاسم مطلوبين.")) return;
+            upsert(hw.currencies = hw.currencies || [], cu, "cur_"); demoHrSave(hw); resolve({ ok: true, currency: cu }); return;
+          }
+          case "deleteCurrency": {
+            hw.currencies = (hw.currencies || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "saveDimension": {
+            var dm = p.dimension || {}; if (!need(dm.name, "اسم البُعد مطلوب.")) return;
+            upsert(hw.dimensions = hw.dimensions || [], dm, "dim_"); demoHrSave(hw); resolve({ ok: true, dimension: dm }); return;
+          }
+          case "deleteDimension": {
+            hw.dimensions = (hw.dimensions || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "deletePayrollRun": {
+            var dr = (hw.payroll || []).filter(function (x) { return String(x.month) === String(p.month); });
+            if (!dr.length) { resolve({ ok: false, error: "مفيش مسير للشهر ده." }); return; }
+            if (dr.some(function (x) { return x.status === "approved" || x.status === "paid"; })) { resolve({ ok: false, error: "المسير معتمد أو مصروف." }); return; }
+            hw.payroll = (hw.payroll || []).filter(function (x) { return String(x.month) !== String(p.month); });
+            demoHrSave(hw); resolve({ ok: true, deleted: dr.length }); return;
+          }
           case "alertsData": resolve({ ok: true, rules: hw.alertRules || [], log: hw.alertLog || [], schedules: hw.alertSchedules || [] }); return;
           case "saveAlertSchedule": {
             var as2 = p.schedule || {}; if (!need(as2.name, "اسم الموعد مطلوب.")) return;

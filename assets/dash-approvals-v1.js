@@ -20,17 +20,17 @@
   function pending() {
     var out = [];
     arr("leaves").filter(function (l) { return String(l.status) === "pending"; }).forEach(function (l) {
-      out.push({ kind: "leave", id: l.id, who: l.employeeName || empName(l.employeeId), what: "طلب إجازة " + dt(l.fromDate) + " → " + dt(l.toDate), detail: num(l.days) ? D.pl(num(l.days), "يوم") : "", type: "إجازة" });
+      out.push({ kind: "leave", id: l.id, employeeId: l.employeeId, who: l.employeeName || empName(l.employeeId), what: "طلب إجازة " + dt(l.fromDate) + " → " + dt(l.toDate), detail: num(l.days) ? D.pl(num(l.days), "يوم") : "", type: "إجازة" });
     });
     arr("permissions").filter(function (p) { return String(p.status) === "pending"; }).forEach(function (p) {
-      out.push({ kind: "permission", id: p.id, who: p.employeeName || empName(p.employeeId), what: "إذن " + dt(p.date) + " " + (p.fromTime || "") + "–" + (p.toTime || ""), detail: p.reason || "", type: "إذن" });
+      out.push({ kind: "permission", id: p.id, employeeId: p.employeeId, who: p.employeeName || empName(p.employeeId), what: "إذن " + dt(p.date) + " " + (p.fromTime || "") + "–" + (p.toTime || ""), detail: p.reason || "", type: "إذن" });
     });
     arr("missions").filter(function (m) { return String(m.status) === "pending"; }).forEach(function (m) {
-      out.push({ kind: "mission", id: m.id, who: m.employeeName || empName(m.employeeId), what: "مأمورية " + (m.destination || "") + " · " + dt(m.fromDate), detail: m.purpose || "", type: "مأمورية" });
+      out.push({ kind: "mission", id: m.id, employeeId: m.employeeId, who: m.employeeName || empName(m.employeeId), what: "مأمورية " + (m.destination || "") + " · " + dt(m.fromDate), detail: m.purpose || "", type: "مأمورية" });
     });
     arr("requests").filter(function (r) { return String(r.status) === "pending"; }).forEach(function (r) {
       var isData = String(r.type) === "data_change";
-      out.push({ kind: "request", id: r.id, who: r.employeeName || empName(r.employeeId), what: r.subject || "طلب",
+      out.push({ kind: "request", id: r.id, employeeId: r.employeeId, who: r.employeeName || empName(r.employeeId), what: r.subject || "طلب",
         detail: r.note || "", type: isData ? "تعديل بيانات" : "طلب", done: isData,
         changes: isData ? dataChanges(r) : [] });
     });
@@ -54,7 +54,16 @@
   }
 
   VIEWS.approvals = function () {
-    var list = pending();
+    var all = pending();
+    var tab = S.apprTab || "mine";
+    /* طلبات فريقي: الموظفين اللي ليهم مدير مباشر مسجّل */
+    var list = tab === "team" ? all.filter(function (it) {
+      var e = arr("employees").filter(function (x) { return String(x.id) === String(it.employeeId); })[0];
+      return e && e.managerId;
+    }) : all;
+    var tabs = '<div class="file-actions" style="margin-bottom:10px">' +
+      '<button class="btn small' + (tab === "mine" ? " active" : "") + '" data-act="appr-tab" data-id="mine">بانتظاري</button>' +
+      '<button class="btn small' + (tab === "team" ? " active" : "") + '" data-act="appr-tab" data-id="team">طلبات فريقي</button></div>';
     var cards = list.map(function (it) {
       return '<div class="card" style="margin-bottom:10px"><div class="card-head"><h2>' + esc(it.type) + ' — ' + esc(it.who) + "</h2>" +
         '<span class="spacer"></span><span class="badge">' + esc(it.what) + "</span></div>" +
@@ -78,12 +87,14 @@
     }).join("");
     return {
       title: "موافقاتي", crumb: "طلبات مستنية قرارك",
-      html: list.length ? '<p class="approval-count" style="margin:0 0 10px">' + D.pl(list.length, "طلب") + " مستني قرارك — " +
+      html: tabs + (list.length ? '<p class="approval-count" style="margin:0 0 10px">' + D.pl(list.length, "طلب") + " مستني قرارك — " +
           list.map(function (x) { return x.type; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" · ") + "</p>" +
           '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">' + cards + "</div>"
-        : '<div class="card"><div class="empty"><strong>مفيش طلبات مستنية منك</strong>كل الطلبات اللي عليك اتقررت.</div></div>'
+        : '<div class="card"><div class="empty"><strong>مفيش طلبات مستنية منك</strong>كل الطلبات اللي عليك اتقررت.</div></div>')
     };
   };
+
+  A["appr-tab"] = function (id) { S.apprTab = id === "team" ? "team" : "mine"; D.render(); };
 
   function decide(kind, id, decision) {
     var reason = (document.getElementById("rsn_" + id) || {}).value || "";

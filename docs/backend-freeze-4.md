@@ -1,8 +1,8 @@
 # الباك-إند — النسخة الرابعة (v11 + v12)
 
-**SHA1:** `ce3f3ed4b43ec6509bb193fedd09725d9f36d2a8`
+**SHA1:** `fe268db0830af0274ec029a0049702618762c38a`
 **عدد السطور:** 6734
-**عدد الإجراءات:** 170 (كانت 133)
+**عدد الإجراءات:** 180 (كانت 133)
 
 الملف: `apps-script/masar-backend.js` — الصقه في Apps Script مرة واحدة، وبعدها Deploy → New version.
 
@@ -54,9 +54,21 @@
 | --- | --- |
 | `saveAlertSchedule` / `deleteAlertSchedule` | موعد تنبيه: وقت ثابت HH:MM أو بعد بداية/نهاية الوردية بإزاحة 0–720 دقيقة |
 
+### v15 — إغلاق الفجوات
+
+| الإجراء | اللي بيعمله |
+| --- | --- |
+| `saveRosterCell` | وردية موظف في يوم (أو مسحها) لجدول الورديات |
+| `manualPunch` | بصمة يدوية حضور/انصراف — المستقبلي مرفوض والتكرار مرفوض |
+| `saveTransaction` / `deleteTransaction` / `importTransactions` | حركات إضافي/مكافأة/خصم مستقلة، واستيراد بالجملة، وبتدخل المسير تلقائيًا |
+| `saveCurrency` / `deleteCurrency` / `saveDimension` / `deleteDimension` | العملات (أساسية وسعر صرف) والأبعاد المالية |
+| `deletePayrollRun` | حذف مسير شهر كامل — المسودة فقط |
+
+وحقول الموظف: `religion`, `maritalStatus`, `nationality`.
+
 ### جداول جديدة
 
-`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks`, `EvalTemplates`, `Rewards`, `AlertRules`, `AlertLog`, `AlertSchedules` — بتتعمل لوحدها أول استخدام.
+`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks`, `EvalTemplates`, `Rewards`, `AlertRules`, `AlertLog`, `AlertSchedules`, `Roster`, `Transactions`, `Currencies`, `Dimensions` — بتتعمل لوحدها أول استخدام.
 
 ### قاعدة الغياب (تصحيح من الدراسة)
 
@@ -79,6 +91,6 @@
 ## الاختبار
 
 - `node tests/run-backend-tests.js` — 203 نجاح، 0 فشل.
-- `node tests/run-sheets-tests.js` — 170 نجاح، 0 فشل.
-- `node tests/run-v11-tests.js` — 123 نجاح، 0 فشل (جديد: القيد، التأمينات، الفحص، التقارير، السجل، الأجهزة، قاعدة الغياب، المهارات والمهام).
+- `node tests/run-sheets-tests.js` — 180 نجاح، 0 فشل.
+- `node tests/run-v11-tests.js` — 152 نجاح، 0 فشل (جديد: القيد، التأمينات، الفحص، التقارير، السجل، الأجهزة، قاعدة الغياب، المهارات والمهام).
 - `node tests/run-nav-tests.js` / `run-design-tests.js` / `run-forms-tests.js` — كلها خضراء.

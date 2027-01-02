@@ -2639,6 +2639,16 @@
           '<option value="male"' + (e.gender === "male" ? " selected" : "") + ">ذكر</option>" +
           '<option value="female"' + (e.gender === "female" ? " selected" : "") + ">أنثى</option></select></div>" +
         f("فترة التجربة (شهور)", "eProbation", "number", e.probationMonths) +
+        '<div class="field"><label for="eReligion">الديانة</label><select class="select" id="eReligion"><option value="">— مش محدد —</option>' +
+          '<option value="muslim"' + (e.religion === "muslim" ? " selected" : "") + ">مسلم</option>" +
+          '<option value="christian"' + (e.religion === "christian" ? " selected" : "") + ">مسيحي</option>" +
+          '<option value="other"' + (e.religion === "other" ? " selected" : "") + ">أخرى</option></select></div>" +
+        '<div class="field"><label for="eMarital">الحالة الاجتماعية</label><select class="select" id="eMarital"><option value="">— مش محدد —</option>' +
+          '<option value="single"' + (e.maritalStatus === "single" ? " selected" : "") + ">أعزب</option>" +
+          '<option value="married"' + (e.maritalStatus === "married" ? " selected" : "") + ">متزوج</option>" +
+          '<option value="divorced"' + (e.maritalStatus === "divorced" ? " selected" : "") + ">مطلق</option>" +
+          '<option value="widowed"' + (e.maritalStatus === "widowed" ? " selected" : "") + ">أرمل</option></select></div>" +
+        f("الجنسية", "eNationality", "text", e.nationality) +
         f("العنوان", "eAddr", "text", e.address) +
         '<div class="field"><label for="eMgr">المدير المباشر</label><select class="select" id="eMgr"><option value="">— بدون —</option>' +
           (S.hr.employees || []).filter(function (x) { return String(x.id) !== String(e.id || ""); }).map(function (x) {
@@ -2741,6 +2751,7 @@
     var emp = {
       code: v("eCode"), name: v("eName"), nationalId: v("eNat"), phone: v("ePhone"), email: v("eEmail"), jobTitle: v("eJob"),
       birthDate: v("eBirth"), gender: v("eGender"), address: v("eAddr"), managerId: v("eMgr"), bankAccount: v("eBank"),
+      religion: v("eReligion"), maritalStatus: v("eMarital"), nationality: v("eNationality"),
       leaveGroupCode: v("eLeaveGroup"),
       department: v("eDept"), grade: v("eGrade"), hireDate: v("eHire"), contractType: v("eCType"),
       contractEnd: v("eCEnd"), basicSalary: v("eSalary"), allowances: v("eAllow"),
