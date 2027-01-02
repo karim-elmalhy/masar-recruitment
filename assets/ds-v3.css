@@ -229,7 +229,10 @@ html[data-mode="dark"][data-theme="olive"] { --brand-50:rgb(31 46 12); --brand-1
 .side-user .su-caret { color: var(--side-mut); font-size: 12px; }
 
 /* ---------- تابات المجموعة تحت عنوان الصفحة ---------- */
-.page-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 24px 6px; }
+.page-tabs { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 24px 6px; }
+.page-tabs::-webkit-scrollbar { display: none; }
+.page-tabs .ptab { flex: 0 0 auto; white-space: nowrap; }
+.page-tabs .ptab-back { border: 1px solid var(--line-2) !important; color: var(--ink-2); margin-inline-end: 4px; }
 .page-tabs .ptab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
 .page-tabs .ptab:hover { background: var(--surface-2); color: var(--ink); }
 .page-tabs .ptab.on { background: var(--grad); color: #fff; }

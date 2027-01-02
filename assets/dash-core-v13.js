@@ -2185,15 +2185,23 @@
     if (pah) pah.innerHTML = out.primary || "";
     var pth = document.getElementById("pageTabs");
     if (pth) {
-      var gItems = [];
-      NAV.forEach(function (g) { if (g && g.id === gid && g.items) gItems = g.items.slice(); });
-      gItems = gItems.filter(function (it) { return VIEWS[it[0]] && it[0] !== "emp_new" && it[0] !== "emp_import"; });
-      if (gItems.length > 1) {
-        pth.innerHTML = gItems.map(function (it) {
+      var gItems = [], lead = "";
+      var secItems = null;
+      try { if (window.MasarSettingsSectionOf) secItems = window.MasarSettingsSectionOf(S.view); } catch (e) {}
+      if (secItems) {
+        lead = '<button type="button" class="ptab ptab-back" data-nav="settings">الإعدادات</button>';
+        gItems = secItems.map(function (it) { return [it[0], it[1]]; }).filter(function (it) { return VIEWS[it[0]]; });
+      } else {
+        NAV.forEach(function (g) { if (g && g.id === gid && g.items) gItems = g.items.slice(); });
+        gItems = gItems.filter(function (it) { return VIEWS[it[0]] && it[0] !== "emp_new" && it[0] !== "emp_import"; });
+      }
+      if (lead || gItems.length > 1) {
+        pth.innerHTML = lead + gItems.map(function (it) {
           return '<button type="button" class="ptab' + (S.view === it[0] ? " on" : "") + '" data-nav="' + esc(it[0]) + '"' +
             (S.view === it[0] ? ' aria-current="page"' : "") + ">" + esc(it[1]) + "</button>";
         }).join("");
         pth.hidden = false;
+        if (window.MasarTabStrip) window.MasarTabStrip.bind(pth);
       } else { pth.innerHTML = ""; pth.hidden = true; }
     }
     var pfh = document.getElementById("pageFilters");

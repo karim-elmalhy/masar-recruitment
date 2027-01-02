@@ -187,6 +187,17 @@
     ] }
   ];
 
+  window.MasarSettingsSectionOf = function (view) {
+    if (view === "settings" || view === "setup") return [];
+    for (var i = 0; i < SECTIONS.length; i++) {
+      for (var k = 0; k < SECTIONS[i].items.length; k++) if (SECTIONS[i].items[k][0] === view) return SECTIONS[i].items;
+    }
+    if (view === "letters_official") {
+      for (var j = 0; j < SECTIONS.length; j++) if (SECTIONS[j].name === "الخطابات والتطبيق") return SECTIONS[j].items;
+    }
+    return null;
+  };
+
   VIEWS.settings = function () {
     var html = '<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>الإعدادات</h2><span class="spacer"></span>' +
       '<button class="btn small" type="button" data-act="go" data-id="setup">أول تشغيل</button></div>' +

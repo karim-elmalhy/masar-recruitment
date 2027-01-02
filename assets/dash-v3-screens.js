@@ -582,6 +582,13 @@
     Array.prototype.forEach.call(root.querySelectorAll(".card-head"), function (c) { c.classList.add("v3-card-head"); });
     Array.prototype.forEach.call(root.querySelectorAll(".empty"), function (c) { c.classList.add("v3-empty"); });
     if (window.MasarLocalizeDates) window.MasarLocalizeDates(root);
+    /* شيل أي عنوان جوه المحتوى مكرر عنوان الصفحة */
+    try {
+      var pt = (document.getElementById("pageTitle") && document.getElementById("pageTitle").textContent || "").trim();
+      if (pt) Array.prototype.forEach.call(root.querySelectorAll(".card-head h2, .card-head h3, h2.v3-dup, h3.v3-dup"), function (h) {
+        if ((h.textContent || "").trim() === pt) h.style.display = "none";
+      });
+    } catch (e) {}
   };
 
   /* توطين حقول التاريخ: dd/mm/yyyy في الواجهة والقيمة ISO في الكود */
