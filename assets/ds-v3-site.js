@@ -1,0 +1,1 @@
+(function(){try{var r=document.documentElement,m=localStorage.getItem("masar.ui.mode"),t=localStorage.getItem("masar.ui.theme");if(m==="dark")r.setAttribute("data-mode","dark");if(t&&t!=="violet")r.setAttribute("data-theme",t);}catch(e){}})();

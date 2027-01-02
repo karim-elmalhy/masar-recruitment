@@ -44,6 +44,7 @@
     var root = document.documentElement;
     var th = setting("ui.theme") || "violet";
     if (th && th !== "violet") root.setAttribute("data-theme", th); else root.removeAttribute("data-theme");
+    try { localStorage.setItem("masar.ui.theme", th || "violet"); } catch (e) {}
     root.removeAttribute("data-font");
     applyMode();
   }
@@ -51,6 +52,7 @@
   function applyMode() {
     var m = currentMode();
     if (m === "dark") document.documentElement.setAttribute("data-mode", "dark"); else document.documentElement.removeAttribute("data-mode");
+    try { localStorage.setItem("masar.ui.mode", m); } catch (e) {}
   }
   function setMode(m) {
     return D.api({ action: "saveSettings", pin: S.pin, settings: [{ key: "ui.mode", value: m }] }).then(function () {

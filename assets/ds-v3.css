@@ -326,3 +326,4 @@ html[dir="rtl"] .v3-kpi-top { justify-content: flex-end; }
 .v3-card .table-wrap { overflow-x: auto; }
 .v3-card table.data td.money, .v3-card table.data th { white-space: nowrap; }
 .v3-card table.data th, .v3-card table.data td { padding: 8px 6px; font-size: 12.5px; }
+.v3-pay-table table.data th, .v3-pay-table table.data td { padding: 8px 4px; font-size: 12px; }

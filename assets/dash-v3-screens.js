@@ -371,20 +371,20 @@
       return '<tr data-act="pay-edit" data-id="' + esc(l.id) + '" style="cursor:pointer">' +
         '<td>' + esc(l.employeeName || "—") + "</td>" +
         '<td class="money">' + esc(money(l.basic)) + "</td>" +
+        '<td class="money">' + esc(money(l.allowances)) + "</td>" +
         '<td class="money">' + esc(money(payDeductions(l))) + "</td>" +
-        '<td class="money"><b>' + esc(money(payNet(l))) + "</b></td>" +
-        '<td><span class="badge ' + (l.status === "paid" ? "ok" : l.status === "approved" ? "warn" : "") + '">' + (l.status === "paid" ? "مصروفة" : l.status === "approved" ? "معتمدة" : "مسودة") + "</span></td></tr>";
+        '<td class="money"><b>' + esc(money(payNet(l))) + "</b></td></tr>";
     }).join("");
 
     return {
       title: "الرواتب",
       crumb: "ملخص الرواتب لشهر " + monthLabel(month),
       primary: '<input class="input" id="payMonth" type="month" value="' + esc(month) + '" style="width:auto"><button class="btn" type="button" data-act="pay-csv">تصدير</button><button class="btn primary" type="button" data-act="pay-generate">إنشاء مسير الرواتب</button>',
-      html: hrGuard() + kpis + '<div class="v3-row two">' +
-        card("توزيع الرواتب خلال الأشهر", chart) +
+      html: hrGuard() + kpis + '<div class="v3-row">' +
         card("تفاصيل الرواتب — " + monthLabel(month),
-          (lines.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>الأساسي</th><th>الخصومات</th><th>الصافي</th><th>الحالة</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
-            : emptyBox("لا توجد دورة رواتب للشهر ده", "اضغط «إنشاء مسير الرواتب» عشان تبدأ."))) + "</div>",
+          (lines.length ? '<div class="table-wrap v3-pay-table"><table class="data"><thead><tr><th>الموظف</th><th>الأساسي</th><th>البدلات</th><th>الخصومات</th><th>الصافي</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+            : emptyBox("لا توجد دورة رواتب للشهر ده", "اضغط «إنشاء مسير الرواتب» عشان تبدأ."))) + "</div>" +
+        '<div class="v3-row">' + card("توزيع الرواتب خلال الأشهر", chart) + "</div>",
       after: function () { var m = document.getElementById("payMonth"); if (m) m.addEventListener("change", function () { S.payMonth = m.value; D.render(); }); }
     };
   };
