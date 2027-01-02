@@ -434,7 +434,8 @@
       .reduce(function (a, l) { return a + leaveDays(l); }, 0);
 
     var kv = function (label, val) {
-      return "<dt>" + esc(label) + "</dt><dd>" + (val ? esc(val) : "—") + "</dd>";
+      var v = String(val == null ? "" : val).trim();
+      return "<dt>" + esc(label) + "</dt><dd>" + (v && v !== "—" ? esc(v) : '<span class="kv-empty">مش مسجل</span>') + "</dd>";
     };
 
     var summary = '<div class="card"><div class="card-head"><h3>البيانات</h3><span class="spacer"></span>' +
@@ -729,7 +730,12 @@
              ["تاريخ التعيين", e.hireDate ? D.fmtDate(e.hireDate) : "—"],
              ["المدير المباشر", (empById(e.managerId) || {}).name || "—"],
              ["نوع العقد", e.contractType || "—"], ["سنوات الخدمة", serviceLabel(e.hireDate)]]
-              .map(function (c) { return '<span class="chip"><i>' + esc(c[0]) + "</i><b>" + esc(c[1]) + "</b></span>"; }).join("") +
+              .map(function (c) {
+                var val = String(c[1] == null ? "" : c[1]).trim();
+                var has = val && val !== "—" && val !== "-";
+                return '<span class="chip"><i>' + esc(c[0]) + "</i>" +
+                  (has ? "<b>" + esc(val) + "</b>" : '<span class="chip-empty">مش مسجل</span>') + "</span>";
+              }).join("") +
           "</div>" +
         "</div>" +
         tabsBar +
