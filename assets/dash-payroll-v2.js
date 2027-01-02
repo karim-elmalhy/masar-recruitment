@@ -389,7 +389,8 @@
      بقى يفتح شاشة الرواتب على تاب السلف مباشرةً — نفس الشاشة، نفس الأكشنز. */
   VIEWS.loans = function () {
     S.payTab = "loans";
-    var v = VIEWS.payroll();
+    var fn = window.MasarLegacyPayroll || VIEWS.payroll;
+    var v = fn();
     /* الشاشة نفسها هي شاشة الرواتب بتاب «السلف» — العنوان لازم يقول السلف */
     v.title = "السلف";
     return v;

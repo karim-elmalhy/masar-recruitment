@@ -338,6 +338,7 @@
   };
 
   /* ================= الرواتب ================= */
+  window.MasarLegacyPayroll = VIEWS.payroll;
   VIEWS.payroll = function () {
     var month = S.payMonth || today().slice(0, 7);
     S.payMonth = month;
