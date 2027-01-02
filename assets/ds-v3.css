@@ -366,3 +366,8 @@ html[dir="rtl"] .v3-kpi-top { justify-content: flex-end; }
 /* الحوارات: تفضل جوه الشاشة والفوتر ثابت فوق المحتوى من غير قطع */
 .modal { max-height: calc(100dvh - 32px) !important; overflow: auto !important; }
 .modal .modal-foot { position: sticky !important; bottom: 0 !important; background: var(--surface) !important; padding: 12px 0 6px !important; margin-bottom: 0 !important; box-shadow: 0 -10px 14px -10px rgba(0,0,0,.18); z-index: 2; }
+
+/* صف الجدول الحالي في cycles + شرائح الخطوات في الوضع الليلي: من توكنز الثيم */
+table.data tr.v3-cur-row td { background: var(--surface-2) !important; }
+html[data-mode="dark"] .chip { background: var(--surface-2) !important; border-color: var(--line) !important; color: var(--ink) !important; }
+html[data-mode="dark"] .chip.ok { background: var(--accent-2-soft) !important; border-color: var(--accent-2-text) !important; color: var(--accent-2-text) !important; }

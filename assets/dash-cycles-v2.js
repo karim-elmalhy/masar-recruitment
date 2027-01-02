@@ -64,7 +64,7 @@
   }
 
   function bar(pct, tone) {
-    return '<div style="height:8px;border-radius:99px;background:#eef4f2;overflow:hidden;min-width:80px">' +
+    return '<div style="height:8px;border-radius:99px;background:var(--surface-2,#eef4f2);overflow:hidden;min-width:80px">' +
       '<div style="height:100%;width:' + Math.max(0, Math.min(100, pct)) + "%;background:" +
       (tone === "ok" ? "var(--brand)" : tone === "warn" ? "#b7791f" : "#94a3a0") + '"></div></div>';
   }
@@ -76,7 +76,7 @@
 
     var cycleRows = list.map(function (c) {
       var p = progressOf(c.id);
-      return '<tr' + (cur && c.id === cur.id ? ' style="background:#f5fbf9"' : "") + ">" +
+      return '<tr' + (cur && c.id === cur.id ? ' class="v3-cur-row"' : "") + ">" +
         '<td><div style="font-weight:700">' + esc(c.name) + '</div><div class="cell-sub">' + esc(c.year) + " · " + esc(typeLabel(c.type)) + " · " + esc(CYCLE_STATUS[c.status] || c.status) + "</div></td>" +
         '<td class="nowrap">' + esc(c.selfFrom || "—") + " → " + esc(c.selfTo || "—") + "</td>" +
         '<td class="nowrap">' + esc(c.managerFrom || "—") + " → " + esc(c.managerTo || "—") + "</td>" +

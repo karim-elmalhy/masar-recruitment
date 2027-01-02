@@ -563,7 +563,14 @@
   window.MasarV3Enhance = function (root) {
     if (!root) return;
     var i = 0;
-    Array.prototype.forEach.call(root.querySelectorAll(".grid.kpis"), function (g) { g.classList.add("v3-kpis"); });
+    Array.prototype.forEach.call(root.querySelectorAll(".grid.kpis"), function (g) {
+      g.classList.add("v3-kpis");
+      try {
+        var n = g.children.length, cols = 4;
+        if (n > 0 && n <= 4) cols = n; else if (n <= 6) cols = 3;
+        if (n) g.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+      } catch (e) {}
+    });
     Array.prototype.forEach.call(root.querySelectorAll(".kpi"), function (k) {
       if (k.classList.contains("v3-kpi")) return;
       k.classList.add("v3-kpi");

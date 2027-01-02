@@ -255,7 +255,7 @@
           '<button class="btn small" data-act="copy-job-link" data-id="' + esc(j.id) + '">نسخ رابط التقديم</button>' +
           '<button class="btn small danger" data-act="delete-job" data-id="' + esc(j.id) + '">حذف</button></div>' +
         "</div>";
-    }).join("") || '<div class="empty"><strong>مفيش وظائف</strong>ضيف أول وظيفة.</div>';
+    }).join("") || '<div class="empty" style="grid-column:1/-1"><strong>مفيش وظائف</strong>ضيف أول وظيفة.</div>';
 
     return {
       title: "الوظائف",
