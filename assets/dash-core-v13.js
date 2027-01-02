@@ -1345,6 +1345,209 @@
             if (!need(nt2.title || nt2.text, "اكتب نص الإشعار.")) return;
             upsert(hw.notifications = hw.notifications || [], nt2, "nt_"); demoHrSave(hw);
             resolve({ ok: true, notification: nt2 }); return;
+          }          /* ===== v11/v12 demo ===== */
+          case "accountsData": {
+            if (!hw.accounts || !hw.accounts.length) {
+              hw.accounts = [
+                { id: "acc_1", code: "1100", name: "النقدية بالخزينة", type: "asset", active: "1" },
+                { id: "acc_2", code: "1200", name: "البنوك", type: "asset", active: "1" },
+                { id: "acc_3", code: "2100", name: "مستحقات الرواتب (صافي للموظفين)", type: "liability", active: "1" },
+                { id: "acc_4", code: "2200", name: "التأمينات الاجتماعية مستحقة", type: "liability", active: "1" },
+                { id: "acc_5", code: "2300", name: "مصلحة الضرائب — كسب العمل مستحق", type: "liability", active: "1" },
+                { id: "acc_6", code: "2400", name: "صندوق تكريم الشهداء مستحق", type: "liability", active: "1" },
+                { id: "acc_7", code: "2500", name: "سلف العاملين", type: "asset", active: "1" },
+                { id: "acc_8", code: "2600", name: "خصومات وجزاءات مستحقة", type: "liability", active: "1" },
+                { id: "acc_9", code: "5100", name: "مصروف الرواتب والأجور", type: "expense", active: "1" },
+                { id: "acc_10", code: "5200", name: "حصة صاحب العمل في التأمينات", type: "expense", active: "1" }
+              ];
+            }
+            if (!hw.postingMap || !hw.postingMap.length) {
+              hw.postingMap = [
+                { id: "pm_1", key: "salary", label: "الرواتب والبدلات والإضافي والمكافآت", debitAccount: "5100", creditAccount: "2100" },
+                { id: "pm_2", key: "absence", label: "خصم الغياب", debitAccount: "2100", creditAccount: "5100" },
+                { id: "pm_3", key: "late", label: "خصم التأخير", debitAccount: "2100", creditAccount: "5100" },
+                { id: "pm_4", key: "insurance_ee", label: "تأمينات — حصة العامل", debitAccount: "", creditAccount: "2200" },
+                { id: "pm_5", key: "insurance_er", label: "تأمينات — حصة صاحب العمل", debitAccount: "5200", creditAccount: "2200" },
+                { id: "pm_6", key: "tax", label: "ضريبة كسب العمل", debitAccount: "", creditAccount: "2300" },
+                { id: "pm_7", key: "martyrs", label: "صندوق تكريم الشهداء", debitAccount: "", creditAccount: "2400" },
+                { id: "pm_8", key: "loans", label: "أقساط السلف", debitAccount: "", creditAccount: "2500" },
+                { id: "pm_9", key: "other", label: "خصومات أخرى وجزاءات", debitAccount: "", creditAccount: "2600" }
+              ];
+            }
+            demoHrSave(hw);
+            resolve({ ok: true, accounts: hw.accounts, postingMap: hw.postingMap, types: { asset: "أصول", liability: "التزامات", equity: "حقوق ملكية", expense: "مصروفات", revenue: "إيرادات" } });
+            return;
+          }
+          case "saveAccount": {
+            var ac = p.account || {};
+            if (!need(ac.code && ac.name, "كود الحساب واسمه مطلوبين.")) return;
+            if ((hw.accounts || []).some(function (x) { return String(x.code) === String(ac.code) && String(x.id) !== String(ac.id || ""); })) { resolve({ ok: false, error: "كود الحساب مستخدم بالفعل." }); return; }
+            upsert(hw.accounts = hw.accounts || [], ac, "acc_"); demoHrSave(hw);
+            resolve({ ok: true, account: ac }); return;
+          }
+          case "deleteAccount": {
+            hw.accounts = (hw.accounts || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "savePostingMap": {
+            (p.rows || []).forEach(function (r) {
+              (hw.postingMap || []).forEach(function (x) { if (String(x.key) === String(r.key)) { x.debitAccount = r.debitAccount; x.creditAccount = r.creditAccount; } });
+            });
+            demoHrSave(hw); resolve({ ok: true, saved: (p.rows || []).length }); return;
+          }
+          case "payrollJournal": {
+            var jl = (hw.payroll || []).filter(function (x) { return String(x.month) === String(p.month); });
+            if (!need(jl.length, "مفيش سطر رواتب للشهر ده.")) return;
+            var jsum = { gross: 0, net: 0, absence: 0, late: 0, ee: 0, er: 0, tax: 0, martyrs: 0, loans: 0, other: 0 };
+            jl.forEach(function (l) {
+              jsum.gross += Number(l.gross) || 0; jsum.net += Number(l.net) || 0;
+              jsum.absence += Number(l.absenceDeduction) || 0; jsum.late += Number(l.lateDeduction) || 0;
+              jsum.ee += Number(l.employeeInsurance || l.insurance) || 0; jsum.er += Number(l.employerInsurance) || 0;
+              jsum.tax += Number(l.tax) || 0; jsum.martyrs += Number(l.martyrsFund) || 0;
+              jsum.loans += Number(l.loanDeduction) || 0; jsum.other += Number(l.otherDeductions) || 0;
+            });
+            var jacc = {};
+            function jadd(code, d, c, memo) {
+              var nm = ((hw.accounts || []).filter(function (x) { return String(x.code) === String(code); })[0] || {}).name || code;
+              if (!jacc[code]) jacc[code] = { account: code, accountName: nm, debit: 0, credit: 0 };
+              jacc[code].debit += d; jacc[code].credit += c;
+            }
+            jadd("5100", jsum.gross, jsum.absence + jsum.late, "");
+            jadd("2100", 0, jsum.net, "");
+            jadd("2200", 0, jsum.ee + jsum.er, "");
+            jadd("2300", 0, jsum.tax, "");
+            jadd("2400", 0, jsum.martyrs, "");
+            jadd("2500", 0, jsum.loans, "");
+            jadd("2600", 0, jsum.other, "");
+            jadd("5200", jsum.er, 0, "");
+            var jagg = Object.keys(jacc).map(function (k) { return jacc[k]; });
+            var jtd = jagg.reduce(function (a, x) { return a + x.debit; }, 0), jtc = jagg.reduce(function (a, x) { return a + x.credit; }, 0);
+            resolve({ ok: true, month: p.month, lines: [], accounts: jagg, totals: { debit: jtd, credit: jtc }, balanced: Math.abs(jtd - jtc) < 0.01, status: "draft" });
+            return;
+          }
+          case "insuranceFile": {
+            var il = (hw.payroll || []).filter(function (x) { return String(x.month) === String(p.month); });
+            if (!need(il.length, "مفيش سطر رواتب للشهر ده.")) return;
+            var irows = [], itot = { base: 0, ee: 0, er: 0, total: 0 };
+            il.forEach(function (l) {
+              var e = (hw.employees || []).filter(function (x) { return String(x.id) === String(l.employeeId); })[0] || {};
+              var base = Number(l.insuranceBase) || 0, ee = Number(l.employeeInsurance || l.insurance) || 0, er = Number(l.employerInsurance) || 0;
+              if (!base && !ee && !er) return;
+              irows.push({ employeeId: l.employeeId, code: e.code || "", name: e.name || l.employeeName, insuranceNo: e.insuranceNo || "", base: base, ee: ee, er: er, total: ee + er });
+              itot.base += base; itot.ee += ee; itot.er += er;
+            });
+            itot.total = itot.ee + itot.er;
+            resolve({ ok: true, month: p.month, rows: irows, totals: itot, count: irows.length }); return;
+          }
+          case "payrollCheck": {
+            var cl = (hw.payroll || []).filter(function (x) { return String(x.month) === String(p.month); });
+            var cnotes = [];
+            if (!cl.length) cnotes.push({ severity: "block", code: "no_run", message: "مفيش مسير رواتب للشهر ده." });
+            var curMonth = new Date().toISOString().slice(0, 7);
+            if (p.month === curMonth) cnotes.push({ severity: "info", code: "open_month", message: "الشهر لسه جاري — الأيام اللي ما خلصتش مش محسوبة غياب." });
+            resolve({ ok: true, month: p.month, period: { from: p.month + "-01", to: p.month + "-31" }, notes: cnotes,
+              blockers: cnotes.filter(function (n) { return n.severity === "block"; }).length,
+              infos: cnotes.filter(function (n) { return n.severity !== "block"; }).length });
+            return;
+          }
+          case "reportBuilderData": {
+            resolve({ ok: true, datasets: [
+              { id: "employees", label: "الموظفون", fields: [{ key: "code", label: "الكود" }, { key: "name", label: "الاسم" }, { key: "department", label: "الإدارة" }, { key: "jobTitle", label: "المسمى" }, { key: "status", label: "الحالة" }] },
+              { id: "payroll", label: "قسائم الرواتب", fields: [{ key: "month", label: "الشهر" }, { key: "employeeName", label: "الموظف" }, { key: "net", label: "الصافي" }] },
+              { id: "attendance", label: "الحضور", fields: [{ key: "date", label: "التاريخ" }, { key: "employeeName", label: "الموظف" }, { key: "status", label: "الحالة" }] },
+              { id: "leaves", label: "الإجازات", fields: [{ key: "employeeName", label: "الموظف" }, { key: "type", label: "النوع" }, { key: "days", label: "الأيام" }, { key: "status", label: "الحالة" }] },
+              { id: "loans", label: "السلف", fields: [{ key: "employeeName", label: "الموظف" }, { key: "amount", label: "المبلغ" }, { key: "remaining", label: "المتبقي" }] }
+            ], presets: [{ id: "p_active", name: "موظفون نشطون", datasetId: "employees", columns: ["code", "name", "jobTitle"], filters: {} }], defs: hw.reportDefs || [] });
+            return;
+          }
+          case "runReport": {
+            var rds = p.datasetId;
+            var rsrc = rds === "employees" ? (hw.employees || []) : rds === "payroll" ? (hw.payroll || []) : rds === "attendance" ? (hw.attendance || []) : rds === "leaves" ? (hw.leaves || []) : (hw.loans || []);
+            var rcols = p.columns || [];
+            var rrows = rsrc.map(function (r) { return rcols.map(function (c) { return r[c] === undefined ? "" : r[c]; }); });
+            resolve({ ok: true, datasetId: rds, columns: rcols.map(function (c) { return { key: c, label: c }; }), rows: rrows, count: rrows.length }); return;
+          }
+          case "saveReportDef": {
+            var rd = p.def || {}; if (!need(rd.name, "اسم التقرير مطلوب.")) return;
+            rd.columns = Object.prototype.toString.call(rd.columns) === "[object Array]" ? rd.columns.join(",") : rd.columns;
+            rd.filters = typeof rd.filters === "string" ? rd.filters : JSON.stringify(rd.filters || {});
+            upsert(hw.reportDefs = hw.reportDefs || [], rd, "rpt_"); demoHrSave(hw); resolve({ ok: true, def: rd }); return;
+          }
+          case "deleteReportDef": {
+            hw.reportDefs = (hw.reportDefs || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "logScreen": {
+            hw.screenLog = hw.screenLog || [];
+            hw.screenLog.push({ id: "sl_" + Date.now().toString(36), at: nowISO(), userId: "owner", userName: "المالك", role: "hr_admin", view: p.view || "", title: p.title || "" });
+            if (hw.screenLog.length > 500) hw.screenLog = hw.screenLog.slice(-500);
+            demoHrSave(hw); resolve({ ok: true }); return;
+          }
+          case "screenLogList": resolve({ ok: true, rows: (hw.screenLog || []).slice().reverse().slice(0, 300), total: (hw.screenLog || []).length }); return;
+          case "devicesData": resolve({ ok: true, devices: hw.devices || [], syncLog: hw.deviceSyncLog || [], locations: [] }); return;
+          case "saveDevice": {
+            var dv = p.device || {};
+            if (!need(dv.name && dv.serial, "اسم الجهاز والرقم التسلسلي مطلوبين.")) return;
+            upsert(hw.devices = hw.devices || [], dv, "dev_"); demoHrSave(hw); resolve({ ok: true, device: dv }); return;
+          }
+          case "deleteDevice": {
+            hw.devices = (hw.devices || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "skillsData": {
+            if (!hw.skillScales || !hw.skillScales.length) hw.skillScales = [{ level: 1, label: "مبتدئ" }, { level: 2, label: "أساسي" }, { level: 3, label: "متوسط" }, { level: 4, label: "متقدم" }, { level: 5, label: "خبير" }];
+            resolve({ ok: true, skills: hw.skills || [], scales: hw.skillScales, employeeSkills: hw.employeeSkills || [], jobSkills: hw.jobSkills || [], tasks: hw.tasks || [] }); return;
+          }
+          case "saveSkill": {
+            var sk = p.skill || {}; if (!need(sk.name, "اسم المهارة مطلوب.")) return;
+            if (!sk.code) sk.code = "SK" + String((hw.skills || []).length + 1).padStart(3, "0");
+            upsert(hw.skills = hw.skills || [], sk, "skl_"); demoHrSave(hw); resolve({ ok: true, skill: sk }); return;
+          }
+          case "deleteSkill": {
+            hw.skills = (hw.skills || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            hw.employeeSkills = (hw.employeeSkills || []).filter(function (x) { return String(x.skillId) !== String(p.id); });
+            hw.jobSkills = (hw.jobSkills || []).filter(function (x) { return String(x.skillId) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "saveSkillScale": {
+            var sc2 = p.scale || {};
+            hw.skillScales = (hw.skillScales || []).map(function (x) { return Number(x.level) === Number(sc2.level) ? Object.assign(x, sc2) : x; });
+            demoHrSave(hw); resolve({ ok: true, scale: sc2 }); return;
+          }
+          case "saveEmployeeSkill": {
+            var es2 = p.item || {};
+            if (!need(es2.employeeId && es2.skillId, "الموظف والمهارة مطلوبين.")) return;
+            if (!need(Number(es2.level) >= 1 && Number(es2.level) <= 5, "المستوى من 1 لـ5.")) return;
+            hw.employeeSkills = hw.employeeSkills || [];
+            var ex = hw.employeeSkills.filter(function (x) { return String(x.employeeId) === String(es2.employeeId) && String(x.skillId) === String(es2.skillId); })[0];
+            if (ex) { ex.level = Number(es2.level); ex.note = es2.note || ""; }
+            else { es2.id = "esk_" + Date.now().toString(36); hw.employeeSkills.push(es2); }
+            demoHrSave(hw); resolve({ ok: true, item: es2 }); return;
+          }
+          case "deleteEmployeeSkill": {
+            hw.employeeSkills = (hw.employeeSkills || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "saveJobSkill": {
+            var js2 = p.item || {};
+            if (!need(js2.jobTitle && js2.skillId, "الوظيفة والمهارة مطلوبين.")) return;
+            hw.jobSkills = hw.jobSkills || [];
+            var jex = hw.jobSkills.filter(function (x) { return String(x.jobTitle) === String(js2.jobTitle) && String(x.skillId) === String(js2.skillId); })[0];
+            if (jex) { jex.requiredLevel = Number(js2.requiredLevel); jex.note = js2.note || ""; }
+            else { js2.id = "jsk_" + Date.now().toString(36); hw.jobSkills.push(js2); }
+            demoHrSave(hw); resolve({ ok: true, item: js2 }); return;
+          }
+          case "deleteJobSkill": {
+            hw.jobSkills = (hw.jobSkills || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
+          case "saveTask": {
+            var tk = p.task || {}; if (!need(tk.title, "عنوان المهمة مطلوب.")) return;
+            upsert(hw.tasks = hw.tasks || [], tk, "tsk_"); demoHrSave(hw); resolve({ ok: true, task: tk }); return;
+          }
+          case "deleteTask": {
+            hw.tasks = (hw.tasks || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
           }
         }
         resolve({ ok: false, error: "أمر غير معروف: " + p.action });
