@@ -72,9 +72,10 @@
   var origRender = D.render;
   D.render = function () { applyTheme(); return origRender.apply(this, arguments); };
   document.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("#modeBtn") : null;
-    if (!b) return;
-    setMode(currentMode() === "dark" ? "light" : "dark");
+    if (!ev.target || !ev.target.closest) return;
+    if (ev.target.closest("#modeBtn")) { setMode(currentMode() === "dark" ? "light" : "dark"); return; }
+    if (ev.target.closest("#modeDay")) { if (currentMode() !== "light") setMode("light"); return; }
+    if (ev.target.closest("#modeNight")) { if (currentMode() !== "dark") setMode("dark"); return; }
   });
 
   /* ---------- الحقول القابلة للتخصيص في ملف الموظف ---------- */

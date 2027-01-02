@@ -110,3 +110,4 @@ html[data-mode="dark"] .ef-doc .ico.img { background: #241F45; color: #B9A6FF; }
 /* صافي الراتب: بار ملوّن زي المرجع */
 .ef-money .mtotal { background: var(--brand-50); color: var(--brand-2); }
 html[data-mode="dark"] .ef-money .mtotal { background: #241F45; color: #D9D2FB; }
+.ef-loading { color: var(--muted); font-size: 13px; padding: 14px 4px; }

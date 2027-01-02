@@ -1972,10 +1972,8 @@
       var isActive = v.groups.indexOf(cur) >= 0;
       var items = v3NavItems(v.id).filter(function (it) { return VIEWS[it[0]]; });
       var target = items.length ? items[0][0] : "";
+      /* من غير بادج أعداد على عناصر القائمة — التصوّر بيقفل على الأيقونة والاسم */
       var gc = 0;
-      if (v.id === "v3-people") gc = countFor("employees") || 0;
-      else if (v.id === "v3-att") gc = countFor("attendance") || 0;
-      else if (v.id === "v3-recruit") gc = countFor("candidates") || 0;
       return '<button class="nav-btn v3-nav-item' + (isActive ? " active" : "") + '" type="button" data-nav="' + esc(target) + '"' +
         ' data-group="' + esc(v.id) + '" title="' + esc(v.name) + '" aria-label="' + esc(v.name) + '"' + (isActive ? ' aria-current="page"' : "") + '>' +
         '<span class="nav-icon" aria-hidden="true">' + navIcon(v.icon) + "</span>" +

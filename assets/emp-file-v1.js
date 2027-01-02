@@ -68,7 +68,20 @@
     var D = window.D, S = D.S, hr = D.hr() || {};
     var e = (hr.employees || []).filter(function (x) { return String(x.id) === String(S.sel); })[0] ||
             (hr.employees || []).filter(function (x) { return x.status !== "ended"; })[0];
-    if (!e) return { title: "ملف الموظف", crumb: "", html: '<div class="card"><div class="empty"><strong>مفيش موظفين</strong>ضيف أول موظف عشان يظهر ملفه.</div></div>' };
+    if (!e) {
+      var noData = !(hr.employees || []).length;
+      return {
+        title: "", crumb: "الموظفون / ملف الموظف",
+        html: noData
+          ? '<div class="card"><div class="ef-loading">بنجيب بيانات الموظفين…</div></div>'
+          : '<div class="card"><div class="empty"><strong>مفيش موظفين</strong>ضيف أول موظف عشان يظهر ملفه.</div></div>',
+        /* البيانات ممكن تكون لسه بتوصل: نطلبها مرة ونعيد الرسم بدل ما نقول «مفيش موظفين» غلط */
+        after: function () {
+          if (!noData) return;
+          D.loadHr().then(function () { D.render(); }).catch(function () {});
+        }
+      };
+    }
 
     var EMP_STATUS = { active: "على رأس العمل", on_leave: "في إجازة", ended: "منتهي", suspended: "موقوف" };
     var manager = (hr.employees || []).filter(function (x) { return String(x.id) === String(e.managerId); })[0];
@@ -241,7 +254,6 @@
         '<button class="btn small primary" data-act="edit-employee" data-id="' + esc(e.id) + '">تعديل الملف</button>' +
         '<button class="btn small" data-act="new-request" data-id="' + esc(e.id) + '">إرسال رسالة</button>' +
         '<button class="btn small" data-act="emp-more" data-id="' + esc(e.id) + '">…</button>' +
-        '<button class="btn small" data-act="go" data-id="employees">كل الموظفين</button>' +
       "</div></div></div>";
 
     var html = '<div class="ef">' + head +
@@ -250,7 +262,7 @@
       '<div class="ef-row-bottom">' + docsCard + feedCard + "</div>" +
       "</div>";
     return {
-      title: "", crumb: e.department || "", html: html,
+      title: "", crumb: "الموظفون / ملف الموظف", html: html,
       after: function () {
         if ((hr.documents || []).length) return;
         if (S.__efDocsLoaded) return;

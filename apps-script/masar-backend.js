@@ -98,7 +98,7 @@ var SHEETS = {
   ServiceCatalog: ['code','name','category','description','approverRole','slaHours','fulfillmentSteps',
     'fields','audience','active','sortOrder'],
   CaseEvents: ['id','caseId','at','actorId','actorName','action','note','visibility'],
-  Documents: ['id','employeeId','type','title','number','issuedAt','expiresAt','fileUrl','note','uploadedBy','createdAt'],
+  Documents: ['id','employeeId','type','title','number','issuedAt','expiresAt','fileUrl','fileName','mimeType','size','note','uploadedBy','createdAt'],
   /* ===== المرحلة العاشرة: ورديات، أذونات، مأموريات ===== */
   Shifts: ['id','name','startTime','endTime','graceMinutes','breakStart','breakEnd','breakMinutes','workDays','active','note','patternHours','createdAt','updatedAt'],
   Permissions: ['id','employeeId','employeeName','date','type','fromTime','toTime','minutes','reason','status','decidedBy','decidedAt','note','createdAt','updatedAt'],
