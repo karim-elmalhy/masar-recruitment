@@ -220,30 +220,52 @@
     if (e && (String(e.archivedAt || "") || String(e.endDate || ""))) return "ended";
     return "active";
   }
+  /* ترقيم من السيرفر: الجدول الكبير بياخد صفحته من Apps Script — الفلترة والفرز
+     بيحصلوا على كل الصفوف جوه السيرفر، فالمتصفح بيستقبل 25 صف بس. لو الباك-إند
+     الملزوق قديم (مش فاهم listPage) بنرجع للتقسيم المحلي زي الأول، مفيش شاشة بتقف. */
+  var EMP_PAGE_SIZE = 25;
+  var EMP_SRV_MIN = 200;
   VIEWS.employees = function () {
     var f = S.empFilters || (S.empFilters = { q: "", dept: "", status: "" });
     var q = f.q.trim().toLowerCase();
     var all = S.hr.employees || [];
-    var list = all.filter(function (e) {
-      if (f.dept && e.department !== f.dept) return false;
-      if (f.status && empStatusOf(e) !== f.status) return false;
-      if (q && [e.name, e.code, e.phone, e.email, e.jobTitle, deptName(e.department)].join(" ").toLowerCase().indexOf(q) < 0) return false;
-      return true;
-    });
     var sort = S.empSort && S.empSort.key ? S.empSort : { key: "name", dir: "asc" };
-    var dir = sort.dir === "desc" ? -1 : 1;
-    list = list.slice().sort(function (a, b) {
-      var av = sort.key === "department" ? deptName(a.department) : String(a[sort.key] || "");
-      var bv = sort.key === "department" ? deptName(b.department) : String(b[sort.key] || "");
-      return av.localeCompare(bv, "ar") * dir;
-    });
-    var size = 25;
-    var pages = Math.max(1, Math.ceil(list.length / size));
-    var page = Math.min(Math.max(1, Number(S.empPage) || 1), pages);
+    var srv = !!D.listPage && !S.empSrvOff && all.length > EMP_SRV_MIN;
+    var key = [f.q, f.dept, f.status, sort.key, sort.dir].join("|");
+    var cache = S.empSrv;
+    var fresh = srv && cache && cache.key === key ? cache : null;
+    var res = fresh && fresh.page === (Number(S.empPage) || 1) ? fresh.res : null;
+    var list, page, pages, total;
+    if (srv) {
+      list = res ? res.rows : [];
+      total = fresh ? fresh.res.total : all.length;
+      pages = fresh ? Math.max(1, fresh.res.pages) : Math.max(1, Math.ceil(total / EMP_PAGE_SIZE));
+      page = Math.min(Math.max(1, Number(S.empPage) || 1), pages);
+    } else {
+      list = all.filter(function (e) {
+        if (f.dept && e.department !== f.dept) return false;
+        if (f.status && empStatusOf(e) !== f.status) return false;
+        if (q && [e.name, e.code, e.phone, e.email, e.jobTitle, deptName(e.department)].join(" ").toLowerCase().indexOf(q) < 0) return false;
+        return true;
+      });
+      var dir = sort.dir === "desc" ? -1 : 1;
+      list = list.slice().sort(function (a, b) {
+        var av = sort.key === "department" ? deptName(a.department) : String(a[sort.key] || "");
+        var bv = sort.key === "department" ? deptName(b.department) : String(b[sort.key] || "");
+        return av.localeCompare(bv, "ar") * dir;
+      });
+      total = list.length;
+      pages = Math.max(1, Math.ceil(list.length / EMP_PAGE_SIZE));
+      page = Math.min(Math.max(1, Number(S.empPage) || 1), pages);
+      list = list.slice((page - 1) * EMP_PAGE_SIZE, page * EMP_PAGE_SIZE);
+    }
     S.empPage = page;
-    var pageList = list.slice((page - 1) * size, page * size);
+    var pageList = list;
+    var waiting = srv && !res;
 
-    var rows = pageList.map(function (e) {
+    var rows = waiting
+      ? '<tr><td colspan="7" class="small muted" style="padding:18px;text-align:center">بيتم تحميل الصفحة من السيرفر…</td></tr>'
+      : pageList.map(function (e) {
       return '<tr data-act="open-employee" data-id="' + esc(e.id || e.code || "") + '" style="cursor:pointer">' +
         '<td><div class="v3-emp">' + (e.photoUrl ? '<span class="v3-av"><img src="' + esc(e.photoUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></span>' : '<span class="v3-av">' + esc(initials(e.name)) + '</span>') + '<div><div class="nm">' + esc(e.name || "—") + '</div><div class="cell-sub ltr">' + esc(e.code || "") + "</div></div></div></td>" +
         "<td>" + esc(e.jobTitle || "—") + "</td>" +
@@ -256,7 +278,7 @@
 
     var pager = pages > 1 ? '<div class="pager">' +
       '<button class="btn small" data-act="emp-page" data-id="' + (page - 1) + '"' + (page <= 1 ? " disabled" : "") + ">السابق</button>" +
-      '<span class="small muted">صفحة ' + page + " من " + pages + "</span>" +
+      '<span class="small muted">صفحة ' + page + " من " + pages + (srv || total !== all.length ? " · " + D.pl(total, "موظف") : "") + "</span>" +
       '<button class="btn small" data-act="emp-page" data-id="' + (page + 1) + '"' + (page >= pages ? " disabled" : "") + ">التالي</button></div>" : "";
 
     var toolbar = '<div class="v3-toolbar">' +
@@ -271,10 +293,29 @@
       crumb: all.length + " موظف · آخر تحديث " + D.fmtDateTime(new Date().toISOString()),
       primary: '<button class="btn primary" type="button" data-act="new-employee">إضافة موظف</button><button class="btn" type="button" data-act="export-menu">تصدير</button>',
       html: hrGuard() + toolbar + '<div class="v3-card" style="margin-top:12px">' +
-        (list.length
+        (list.length || waiting
           ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>القسم</th><th>رقم الجوال</th><th>البريد الإلكتروني</th><th>الحالة</th><th>تاريخ التعيين</th></tr></thead><tbody>' + rows + "</tbody></table></div>" + pager
           : emptyBox("لا يوجد موظفون", "ابدأ بإضافة أول موظف.")) + "</div>",
       after: function () {
+        /* الصفحة اللي مش محمّلة بنجيبها من السيرفر مرة واحدة لكل (فلتر + ترتيب + صفحة) */
+        if (srv && !res) {
+          var want = key + "#" + page;
+          if (S.empSrvBusy !== want) {
+            S.empSrvBusy = want;
+            D.listPage({ table: "employees", page: page, pageSize: EMP_PAGE_SIZE,
+              q: f.q, department: f.dept, status: f.status, sort: sort.key, dir: sort.dir })
+              .then(function (r) {
+                S.empSrvBusy = null;
+                if (r) S.empSrv = { key: key, page: page, res: r };
+                else { S.empSrv = null; S.empSrvOff = true; }   /* نسخة قديمة: منسألش تاني */
+                D.render();
+              })
+              .catch(function (err) {
+                S.empSrvBusy = null;
+                D.toast(err && err.message ? err.message : "تعذّر تحميل الصفحة", true);
+              });
+          }
+        }
         var qEl = document.getElementById("eq"), t;
         qEl.addEventListener("input", function () {
           clearTimeout(t);

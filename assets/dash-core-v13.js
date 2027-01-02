@@ -1705,6 +1705,30 @@
     return post(body).then(unwrap);
   }
 
+  /* ترقيم من السيرفر: بنطلب صفحة واحدة بس (والفلترة والفرز بيحصلوا على كل
+     الصفوف جوه Apps Script، فالعدد والترتيب صح على الجدول كله مش على الصفحة).
+     لو الباك-إند الملزوق قديم ومش فاهم listPage، بنرجّع null والواجهة بتكمّل
+     بالتقسيم المحلي زي ما كانت — مفيش شاشة بتقف. */
+  var SRV_PAGE = { ok: null };
+  function listPage(opts) {
+    opts = opts || {};
+    if (SRV_PAGE.ok === false) return Promise.resolve(null);
+    var p = { action: "listPage", table: opts.table, page: opts.page || 1, pageSize: opts.pageSize || 25 };
+    ["q", "department", "status", "sort", "dir", "month", "year", "typeCode", "employeeId", "excludeEnded"].forEach(function (k) {
+      var v = opts[k];
+      if (v !== undefined && v !== null && v !== "") p[k] = v;
+    });
+    return api(p).then(function (res) {
+      if (!res || !Array.isArray(res.rows)) { SRV_PAGE.ok = false; return null; }
+      SRV_PAGE.ok = true;
+      return res;
+    }).catch(function (err) {
+      /* إجراء مش موجود = نسخة قديمة: بنسكت ونكمّل محلي. أي خطأ تاني بيطلع للمستخدم */
+      if (err && err.code === "unknown_action") { SRV_PAGE.ok = false; return null; }
+      throw err;
+    });
+  }
+
   function adminData() {
     return api({ action: "adminData", pin: S.pin }).then(function (res) {
       S.jobs = res.jobs || [];
@@ -2812,7 +2836,7 @@
     daysBetween: daysBetween, waNumber: waNumber, stageLabel: stageLabel, bucketOf: bucketOf,
     parseNotes: parseNotes, noteLine: noteLine, hasOffer: hasOffer, jobById: jobById, candById: candById,
     compat: compat, scoreOf: scoreOf, avgScore: avgScore, filled: filled,
-    api: api, adminData: adminData, saveCandidate: saveCandidate, reload: reload,
+    api: api, adminData: adminData, saveCandidate: saveCandidate, reload: reload, listPage: listPage,
     loadHr: loadHr, hr: function () { return S.hr; },
     todayISO: todayISO, thisMonthISO: thisMonthISO,
     render: render, setView: setView, renderNav: renderNav, toast: toast, brandVars: brandVars,

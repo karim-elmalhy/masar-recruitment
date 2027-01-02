@@ -649,5 +649,21 @@ function load(env) {
   ok('الشيت بيتفتح من مكان واحد بس (sheet_)', direct.length === 0, direct.join(' | '));
 })();
 
+/* ---- الترقيم من السيرفر: صفحة واحدة + نفس قواعد الشاشة ---- */
+(function testListPage() {
+  console.log('\n[الترقيم من السيرفر]');
+  var src = fs.readFileSync(FILE, 'utf8');
+  var lp = src.slice(src.indexOf('function listPage_('), src.indexOf('function hrData_('));
+  ok('بيرجّع صفحة واحدة بس', /rows\.slice\(start, start \+ size\)/.test(lp));
+  ok('أقصى حجم صفحة 200', /if \(size > 200\) size = 200/.test(lp));
+  ok('الإجمالي وعدد الصفحات بيرجعوا مع الصفحة', /var total = rows\.length/.test(lp) && /pages: pages, total: total/.test(lp));
+  ok('الحالة الفعلية: المنتهي له endDate أو archivedAt', /archivedAt/.test(lp) && /'ended' : 'active'/.test(lp));
+  ok('البحث بيشمل اسم الإدارة', /deptName\[String\(e\.department/.test(lp));
+  ok('الفرز على اسم الإدارة مش الـid', /sortKey === 'department'/.test(lp) && /sortVal\(/.test(lp));
+  ok('حجب الرواتب للمدير والموظف شغال هنا كمان', /basicSalary', 'allowances', 'bankAccount', 'salary'/.test(lp));
+  ok('listPage متسجل كإجراء ومحمي بـcore.read', /listPage: 1/.test(src) && /listPage: 'core\.read'/.test(src));
+  ok('مفيش صفحة بترجع كل الصفوف لو الجدول مش معروف', /جدول غير معروف للترقيم/.test(src));
+})();
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);

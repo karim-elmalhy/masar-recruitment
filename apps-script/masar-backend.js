@@ -1424,16 +1424,27 @@ function listPage_(ctx, body) {
   if (body.employeeId) rows = rows.filter(function (r) { return String(r.employeeId) === String(body.employeeId); });
 
   if (key === 'employees') {
+    /* الحالة الفعلية: الشيت ممكن يسيب status فاضي — المنتهي له endDate أو archivedAt.
+       الفلتر لازم يعدّ بنفس القاعدة اللي الشاشة بتعرض بيها، وإلا العدد يطلع غلط. */
+    var effStatus = function (e) {
+      var st = String(e.status || '');
+      if (st) return st;
+      return (String(e.archivedAt || '') || String(e.endDate || '')) ? 'ended' : 'active';
+    };
+    /* اسم الإدارة للبحث والفرز — الجدول ممكن يخزّن id بس */
+    var deptName = {};
+    readAll_('Departments').forEach(function (d) { deptName[String(d.id)] = String(d.name || d.id || ''); });
     if (ctx && ctx.role === 'manager') {
       var tids = teamIds_(rows, ctx.user && ctx.user.employeeId);
       rows = rows.filter(function (e) { return tids[String(e.id)]; });
     }
     if (body.department) rows = rows.filter(function (e) { return String(e.department || '') === String(body.department); });
-    if (body.status) rows = rows.filter(function (e) { return String(e.status || '') === String(body.status); });
-    if (body.excludeEnded) rows = rows.filter(function (e) { return String(e.status || '') !== 'ended'; });
+    if (body.status) rows = rows.filter(function (e) { return effStatus(e) === String(body.status); });
+    if (body.excludeEnded) rows = rows.filter(function (e) { return effStatus(e) !== 'ended'; });
     if (q) {
       rows = rows.filter(function (e) {
-        return [e.name, e.code, e.nationalId, e.phone, e.email, e.jobTitle].join(' ').toLowerCase().indexOf(q) >= 0;
+        return [e.name, e.code, e.nationalId, e.phone, e.email, e.jobTitle,
+          deptName[String(e.department || '')] || e.department].join(' ').toLowerCase().indexOf(q) >= 0;
       });
     }
   } else {
@@ -1457,8 +1468,21 @@ function listPage_(ctx, body) {
   var sortKey = String(body.sort || '').trim();
   if (sortKey) {
     var dir = String(body.dir || 'asc').toLowerCase() === 'desc' ? -1 : 1;
+    /* الفرز على اسم الإدارة مش على الـid، والحالة على الحالة الفعلية */
+    var deptMap = {};
+    if (key === 'employees' && (sortKey === 'department' || sortKey === 'status')) {
+      readAll_('Departments').forEach(function (d) { deptMap[String(d.id)] = String(d.name || d.id || ''); });
+    }
+    var sortVal = function (r) {
+      if (sortKey === 'department') return deptMap[String(r.department || '')] || String(r.department || '');
+      if (sortKey === 'status') {
+        var st = String(r.status || '');
+        return st || ((String(r.archivedAt || '') || String(r.endDate || '')) ? 'ended' : 'active');
+      }
+      return r[sortKey];
+    };
     rows = rows.slice().sort(function (a, b) {
-      var x = a[sortKey], y = b[sortKey];
+      var x = sortVal(a), y = sortVal(b);
       if (typeof x === 'number' || typeof y === 'number') return (Number(x) || 0) - (Number(y) || 0) > 0 ? dir : ((Number(x) || 0) - (Number(y) || 0) < 0 ? -dir : 0);
       var sx = String(x == null ? '' : x), sy = String(y == null ? '' : y);
       return sx.localeCompare(sy) * dir;
