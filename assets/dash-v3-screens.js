@@ -36,7 +36,7 @@
   }
   function hrGuard() {
     if (!S.hrError) return "";
-    return '<div class="notice" style="margin-bottom:14px">بيانات الموظفين مش متاحة: <b>' + esc(S.hrError) + "</b></div>";
+    return '<div class="notice" style="margin-bottom:14px">تعذّر التحميل — إعادة المحاولة <button class="btn small" data-act="retry-hr" type="button">إعادة المحاولة</button></div>';
   }
   function kpiCard(o) {
     return '<' + (o.go ? 'button type="button" data-act="go" data-id="' + esc(o.go) + '"' : 'div') + ' class="v3-kpi' + (o.go ? " click" : "") + '">' +

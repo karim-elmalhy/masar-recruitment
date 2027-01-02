@@ -196,7 +196,10 @@
     return data;
   }
 
-  function post(payload) {
+  /* طابور طلبات: كل POST يمشي لوحده ورا اللي قبله — مفيش تزاحم على قفل السيرفر */
+  var __q = Promise.resolve();
+  function isLockErr_(msg) { return /lock timeout|another process was holding the lock/i.test(String(msg || "")); }
+  function postOnce(payload) {
     return fetch(apiUrl, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -212,6 +215,25 @@
     }, function () {
       throw new ApiError("network", "تعذّر الاتصال بالخادم. راجع الإنترنت وحاول تاني.");
     });
+  }
+  function post(payload) {
+    var run = function () {
+      var attempt = 0;
+      function tryOnce() {
+        attempt++;
+        return postOnce(payload).catch(function (err) {
+          if (isLockErr_(err && err.message) && attempt < 3) {
+            return new Promise(function (res) { setTimeout(res, 400 + Math.floor(Math.random() * 400)); }).then(tryOnce);
+          }
+          if (isLockErr_(err && err.message)) throw new ApiError("busy", "السيرفر مشغول، بنعيد المحاولة… جرّب تاني بعد لحظة.");
+          throw err;
+        });
+      }
+      return tryOnce();
+    };
+    var p = __q.then(run, run);
+    __q = p.catch(function () {});
+    return p;
   }
 
   /* ---------------- demo store (نفس شكل الباك-إند) ---------------- */
@@ -2020,6 +2042,12 @@
   }
   window.DashActions = window.DashActions || {};
   window.DashActions["logoutBtnMenu"] = function () { closeUserMenu(); logout(); };
+  window.DashActions["retry-hr"] = function () {
+    S.hrError = null; render();
+    bootstrap().then(function () { render(); }).catch(function (err) {
+      S.hrError = (err && err.message) || "تعذّر التحميل"; render();
+    });
+  };
 
   function setView(view, sel) {
     S.view = view;
@@ -2162,7 +2190,15 @@
     applyIdentity();
     renderNav();
     var fn = VIEWS[S.view] || VIEWS.hr_overview || VIEWS.overview;
-    var out = fn();
+    var out;
+    if (S.hrError && S.view !== "overview") {
+      out = { title: "تعذّر التحميل", crumb: "",
+        html: '<div class="card"><div class="empty"><strong>تعذّر التحميل — إعادة المحاولة</strong>' +
+          '<p class="small muted">' + esc(S.hrError) + '</p>' +
+          '<button class="btn primary" data-act="retry-hr" type="button">إعادة المحاولة</button></div></div>' };
+    } else {
+      out = fn();
+    }
     $("pageTitle").textContent = out.title || "";
     $("pageTitle").hidden = !out.title;
     var ph = document.querySelector(".page-head");
