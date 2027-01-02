@@ -448,7 +448,7 @@ function doPost(e) {
         saveSetting_('company.logoUrl', logoUrl);
         return json_({ ok: true, url: logoUrl });
       }
-      case 'adjustBalance':   requireAction_(body, 'adjustBalance'); return json_({ ok: true, balance: saveBalanceAdjust_(body.balance || {}) });
+      case 'adjustBalance':   requireAction_(body, 'adjustBalance'); return json_(merge_({ ok: true }, saveBalanceAdjust_(body.balance || {})));
       case 'generateBalances':requireAction_(body, 'generateBalances'); return json_(generateBalances_(body.year || ''));
       case 'myLeave':         return json_(myLeave_(body.token || ''));
       /* ===== المرحلة السادسة: الخطابات وتنبيهات الانتهاء ===== */
@@ -2496,6 +2496,7 @@ var SETTING_DEFAULTS = [
   { key: 'leave.notice.days', value: 7, label: 'أقل مدة إخطار قبل الإجازة (يوم)', note: 'سياسة داخلية قابلة للتغيير.' },
   { key: 'leave.allowNegative', value: 'false', label: 'السماح برصيد سالب', note: 'لو true، الطلب بيتقبل حتى لو الرصيد خلص — بيتسجل سالب.' },
   { key: 'leave.autoCarryover', value: 'true', label: 'ترحيل الرصيد المتبقي تلقائيًا', note: 'بيتنفّذ عند توليد أرصدة السنة الجديدة.' },
+  { key: 'leave.carryover.expiryMonths', value: 0, label: 'صلاحية الترحيل (شهور من بداية سنة الإجازة)', note: '0 = بدون انتهاء صلاحية.' },
   { key: 'company.name', value: 'شركة الفيافي للصناعات الغذائية', label: 'الاسم القانوني للشركة (عربي) — ترويسة كل النماذج والخطابات', note: 'بيتغيّر من هنا، مش من الكود، وبيظهر في كل مستند فورًا.' },
   { key: 'company.nameEn', value: 'Virginia Olive', label: 'اسم الشركة بالإنجليزي', note: '' },
   { key: 'company.brandName', value: 'Virginia Olive', label: 'اسم البراند (تحت الاسم القانوني)', note: 'لو الشركة ليها براند مختلف عن الاسم القانوني.' },
@@ -3144,6 +3145,18 @@ function balanceStatement_(empId, year, typeCode) {
       days: numOr0_(m.days), note: m.note || '', refId: m.refId || '', balance: Math.round(running * 100) / 100
     };
   });
+  /* تعديل يدوي على الرصيد: يظهر كسطر مستقل بسببِه ومَن عدّل وامتى */
+  var balRec = readAll_('LeaveBalances').filter(function (b) {
+    return String(b.employeeId) === String(empId) && String(b.year) === y && String(b.typeCode) === String(type.code);
+  })[0];
+  if (balRec && numOr0_(balRec.adjusted) !== 0) {
+    lines.push({
+      id: 'adj_' + balRec.id, date: String(balRec.adjustedAt || balRec.updatedAt || '').slice(0, 10),
+      kind: 'settlement', kindLabel: 'تعديل يدوي', days: numOr0_(balRec.adjusted),
+      note: String(balRec.note || '') + (balRec.adjustedBy ? ' — ' + balRec.adjustedBy : ''),
+      refId: balRec.id, balance: Math.round((running + numOr0_(balRec.adjusted)) * 100) / 100
+    });
+  }
   var sum = leaveMovementsSummary_(rows);
   return {
     ok: true, employeeId: empId, employeeName: emp.name, year: y,
@@ -3251,6 +3264,16 @@ function balanceFor_(empId, year, typeCode) {
   });
   var carried = 0, adjusted = 0;
   balRows.forEach(function (b) { carried += numOr0_(b.carried); adjusted += numOr0_(b.adjusted); });
+  /* صلاحية الترحيل: لو الإعداد محدد بشهور وعدّت من بداية سنة الإجازة، الترحيل يسقط */
+  var carryOn = String(settingVal_('leave.autoCarryover', 'true')) === 'true';
+  var expMonths = settingNum_('leave.carryover.expiryMonths', 0);
+  if (!carryOn) { carried = 0; }
+  else if (carried > 0 && expMonths > 0) {
+    var todayIso = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+    var exp = new Date(y + '-01-01T00:00:00Z');
+    exp.setUTCMonth(exp.getUTCMonth() + Number(expMonths));
+    if (todayIso > exp.toISOString().slice(0, 10)) carried = 0;
+  }
   var used = 0, pending = 0, approvedCount = 0;
   readAll_('Leaves').forEach(function (l) {
     if (String(l.employeeId) !== String(empId)) return;
@@ -3285,6 +3308,8 @@ function allBalances_(year) {
 
 function saveBalanceAdjust_(row) {
   if (!row.employeeId || !row.typeCode) throw new Error('الموظف ونوع الإجازة مطلوبين');
+  var reason = String(row.reason || row.note || '').trim();
+  if (!reason) throw new Error('سبب التعديل اليدوي مطلوب');
   var y = String(row.year || new Date().getFullYear());
   var cur = readAll_('LeaveBalances').filter(function (b) {
     return String(b.employeeId) === String(row.employeeId) && String(b.year) === y && String(b.typeCode) === String(row.typeCode);
@@ -3293,11 +3318,25 @@ function saveBalanceAdjust_(row) {
   rec.year = y;
   rec.adjusted = numOr0_(rec.adjusted);
   rec.carried = numOr0_(rec.carried);
-  rec.updatedAt = new Date().toISOString();
+  rec.note = reason;
+  rec.adjustedBy = String(row.adjustedBy || '');
+  rec.adjustedAt = new Date().toISOString();
+  rec.updatedAt = rec.adjustedAt;
   if (cur) updateRow_('LeaveBalances', rec);
   else { rec.id = uid_(); rec.createdAt = rec.updatedAt; appendRow_('LeaveBalances', rec); }
   cacheClear_();
-  return rec;
+  /* تحذير لو الرصيد نزل تحت الحد القانوني — مش منع */
+  var warn = '';
+  try {
+    var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(row.employeeId); })[0];
+    var t = leaveTypeOf_(row.typeCode);
+    if (emp && t && String(t.code) === 'annual') {
+      var legal = annualEntitlement_(emp, y + '-12-31').days;
+      var left = numOr0_(rec.entitled) + numOr0_(rec.carried) + numOr0_(rec.adjusted) - numOr0_(rec.used);
+      if (left < 0 || (legal > 0 && left < 0)) warn = 'الرصيد أقل من الحد القانوني (' + legal + ' يومًا)';
+    }
+  } catch (e) {}
+  return { balance: rec, warning: warn };
 }
 
 /* توليد أرصدة سنة جديدة لكل الموظفين، مع ترحيل المتبقي حسب الإعداد */

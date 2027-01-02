@@ -413,6 +413,13 @@
       "</div>" +
       '<div class="field" style="margin-top:8px"><label for="mvNote">السبب / ملاحظة</label><input class="input" id="mvNote" placeholder="تسوية يدوية معتمدة من HR"></div>' +
       '<div style="margin-top:10px"><button class="btn small primary" data-act="add-leave-movement" data-id="' + esc(id) + '">إضافة الحركة</button></div>' +
+      '<div class="card" style="margin-top:12px;padding:10px">' +
+        '<div class="grid two">' +
+          '<div class="field"><label for="balAdjust">تعديل يدوي على الرصيد (± أيام)</label><input class="input ltr" id="balAdjust" type="number" step="0.5" placeholder="-2"></div>' +
+          '<div class="field"><label for="balNote">سبب التعديل (إلزامي)</label><input class="input" id="balNote" placeholder="مثال: تسوية اتفاقية معتمدة"></div>' +
+        "</div>" +
+        '<div style="margin-top:8px"><button class="btn small" data-act="save-balance" data-id="' + esc(id) + '">حفظ التعديل اليدوي</button></div>' +
+      "</div>" +
       '<div id="balStatement" style="margin-top:14px"></div>' +
       '<div class="modal-foot"><button class="btn" data-act="print-statement">طباعة الكشف</button>' +
       '<button class="btn" data-act="close-modal">إغلاق</button></div>');
@@ -516,9 +523,11 @@
     function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
     D.api({
       action: "adjustBalance", pin: S.pin,
-      balance: { employeeId: id, year: balYear(), typeCode: v("balType"), carried: v("balCarry"), adjusted: v("balAdjust"), note: v("balNote") }
-    }).then(function () {
-      D.closeModal(); D.toast("اتحفظ الرصيد"); refresh();
+      balance: { employeeId: id, year: balYear(), typeCode: v("balType"), adjusted: v("balAdjust"), reason: v("balNote") }
+    }).then(function (r) {
+      if (r && r.warning) D.toast("اتحفظ التعديل — تنبيه: " + r.warning, true);
+      else D.toast("اتحفظ التعديل اليدوي");
+      loadStatement(id, v("balType") || (activeTypes()[0] || {}).code);
     }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
   };
   A["gen-balances"] = function () {
