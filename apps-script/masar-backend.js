@@ -183,19 +183,19 @@ function archiveEmployee_(id, status) {
 
 /* إجراءات قراءة بحتة: من غير قفل — القفل للكتابة بس */
 var READ_ACTIONS_ = {
-  publicJobs: 1, adminData: 1, hrData: 1, driveImportList: 1, login: 1, meData: 1, teamData: 1,
-  serviceCatalog: 1, caseList: 1, myDocuments: 1, employeeDocuments: 1, settlement: 1, listUsers: 1,
-  publicReview: 1, payrollSettings: 1, payslip: 1, salaryItems: 1, onboardingData: 1, myAttendance: 1,
+  publicJobs: 1, adminData: 1, hrData: 1, driveImportList: 1, meData: 1, teamData: 1,
+  serviceCatalog: 1, caseList: 1, employeeDocuments: 1, settlement: 1, listUsers: 1,
+  publicReview: 1, payslip: 1, salaryItems: 1, onboardingData: 1, myAttendance: 1,
   myProfile: 1, mySpace: 1, orgTree: 1, auditList: 1, auditTrail: 1, auditSummary: 1, auditSettings: 1,
   myNotifications: 1, listNotifications: 1, leavePolicy: 1, leaveGroups: 1, lateBrackets: 1,
   punchLocations: 1, leaveMovements: 1, balanceStatement: 1, myLeave: 1, lettersData: 1,
-  expiryAlerts: 1, myLetters: 1, companyInfo: 1, payslipDetail: 1, cyclesData: 1, accountsData: 1,
+  expiryAlerts: 1, companyInfo: 1, cyclesData: 1, accountsData: 1,
   payrollJournal: 1, insuranceFile: 1, payrollCheck: 1, reportBuilderData: 1, runReport: 1,
   screenLogList: 1, devicesData: 1, skillsData: 1, perfData: 1, alertsData: 1
 };
 
 /* كاش قصير للقراءات الساخنة — بيتفضّى بعد أي كتابة ناجحة */
-var EXT_CACHE_KEYS_ = ['pubjobs', 'hrdata', 'admindata'];
+var EXT_CACHE_KEYS_ = ['pubjobs'];
 function extCacheGet_(key, secs, fn) {
   try {
     var c = CacheService.getScriptCache();
@@ -240,7 +240,6 @@ function doPost(e) {
       case 'bootstrap': {
         /* طلب واحد لأول رسم للوحة: بيانات الإدارة + HR + سياسة الإجازات */
         var bctx = requireAction_(body, 'hrData');
-        /* بيانات الإدارة وHR حساسة وتختلف حسب صلاحيات المستخدم؛ لا تستخدم لها ScriptCache مشتركًا. */
         var badm = { ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') };
         var bhr = hrData_(bctx);
         var blp = leavePolicy_(body.year || '');
@@ -250,19 +249,13 @@ function doPost(e) {
         return { ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) };
       }));
       case 'apply':         return json_(apply_(body.candidate || {}, body.cvFile || null));
-      case 'adminData': {
-        requireAction_(body, 'adminData');
-        return json_({ ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') });
-      }
+      case 'adminData':     requireAction_(body, 'adminData'); return json_({ ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') });
       case 'saveJob':       requireAction_(body, 'saveJob'); return json_({ ok: true, job: saveJob_(body.job || {}) });
       case 'deleteJob':     requireAction_(body, 'deleteJob'); if (!deleteRow_('Jobs', body.id)) throw new Error('الوظيفة غير موجودة'); return json_({ ok: true });
       case 'saveCandidate': requireAction_(body, 'saveCandidate'); return json_({ ok: true, candidate: saveCandidate_(body.candidate || {}, body.logNote || '', body.expectedUpdatedAt || '') });
       case 'deleteCandidate': requireAction_(body, 'deleteCandidate'); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
       /* ===== نظام HR ===== */
-      case 'hrData': {
-        var hctx = requireAction_(body, 'hrData');
-        return json_(hrData_(hctx));
-      }
+      case 'hrData':          return json_(hrData_(requireAction_(body, 'hrData')));
       case 'driveImportList': {
         requireAction_(body, 'driveImportList');
         var fit = DriveApp.getFiles();
