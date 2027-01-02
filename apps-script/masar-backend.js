@@ -240,8 +240,8 @@ function doPost(e) {
       case 'bootstrap': {
         /* طلب واحد لأول رسم للوحة: بيانات الإدارة + HR + سياسة الإجازات */
         var bctx = requireAction_(body, 'hrData');
-        var badm = { ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') };
-        var bhr = hrData_(bctx);
+        var badm = body.withAdmin ? { ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') } : null;
+        var bhr = hrData_(bctx, body.parts || ['employees', 'departments', 'settings', 'attendance', 'leaves', 'payroll', 'leaveTypes', 'leaveGroups']);
         var blp = leavePolicy_(body.year || '');
         return json_({ ok: true, admin: badm, hr: bhr, leavePolicy: blp });
       }
@@ -255,7 +255,7 @@ function doPost(e) {
       case 'saveCandidate': requireAction_(body, 'saveCandidate'); return json_({ ok: true, candidate: saveCandidate_(body.candidate || {}, body.logNote || '', body.expectedUpdatedAt || '') });
       case 'deleteCandidate': requireAction_(body, 'deleteCandidate'); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
       /* ===== نظام HR ===== */
-      case 'hrData':          return json_(hrData_(requireAction_(body, 'hrData')));
+      case 'hrData':          return json_(hrData_(requireAction_(body, 'hrData'), body.parts || null));
       case 'driveImportList': {
         requireAction_(body, 'driveImportList');
         var fit = DriveApp.getFiles();
@@ -595,20 +595,23 @@ function sheet_(name) {
   var wanted = SHEETS[name];
   if (sh.getLastRow() === 0) {
     sh.appendRow(wanted);
+    CACHE_['hdr:' + name] = wanted.slice();
+    CACHE_['vals:' + name] = [wanted.slice()];
   } else {
-    /* توافق خلفي: نضيف الأعمدة الجديدة في النهاية فقط، دون إعادة ترتيب
-       أو الكتابة فوق عناوين/بيانات قديمة. */
-    var lastCol = Math.max(sh.getLastColumn(), 1);
-    var current = sh.getRange(1, 1, 1, lastCol).getValues()[0]
-      .map(function (h) { return String(h || ''); });
+    /* قراءة واحدة لكل شيت: العناوين من الصف الأول، والبيانات تتحفظ للطلب كله */
+    var values = sh.getDataRange().getValues();
+    CACHE_['vals:' + name] = values;
+    var current = (values[0] || []).map(function (h) { return String(h || ''); });
     var missing = wanted.filter(function (h) { return current.indexOf(h) < 0; });
     if (missing.length) {
       sh.getRange(1, current.length + 1, 1, missing.length).setValues([missing]);
       current = current.concat(missing);
+      CACHE_['vals:' + name] = [current].concat(values.slice(1));
     }
+    CACHE_['hdr:' + name] = current;
   }
   sh.setFrozenRows(1);
-  var headers = headers_(name, sh);
+  var headers = CACHE_['hdr:' + name] || headers_(name, sh);
   ['phone', 'availableStart', 'offerSentAt', 'targetDate'].forEach(function (field) {
     var col = headers.indexOf(field);
     if (col >= 0) sh.getRange(2, col + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
@@ -1322,8 +1325,8 @@ function teamIds_(employees, managerEmpId) {
   return ids;
 }
 
-function hrData_(ctx) {
-  var data = hrDataAll_();
+function hrData_(ctx, parts) {
+  var data = hrDataAll_(parts);
   /* صلاحيات الجلسة — باسم مختلف عن جدول Permissions اللي بيرجع في نفس الرد */
   if (ctx && ctx.owner) data.myPermissions = ['*'];
   else if (ctx && ctx.role) data.myPermissions = (ROLE_GROUPS[ctx.role] || []).concat(userGrants_(ctx.user));
@@ -1360,62 +1363,90 @@ function hrData_(ctx) {
   return data;
 }
 
-function hrDataAll_() {
-  return {
-    ok: true, schemaVersion: 10,
-    employees: readAll_('Employees'),
-    departments: readAll_('Departments'),
-    attendance: readAll_('Attendance'),
-    leaves: readAll_('Leaves'),
-    payroll: readAll_('Payroll'),
-    reviews: readAll_('Reviews'),
-    requests: readAll_('Requests'),
-    penalties: readAll_('Penalties'),
-    grievances: readAll_('Grievances'),
-    trainings: readAll_('Trainings'),
-    trainingEnrollments: readAll_('TrainingEnrollments'),
-    custody: readAll_('Custody'),
-    onboardingTasks: readAll_('OnboardingTasks'),
-    objectives: readAll_('Objectives'),
-    leaveTypes: leaveTypeRows_(),
-    leaveGroups: leaveGroupRows_(),
-    leaveBalances: readAll_('LeaveBalances'),
-    holidays: holidayRows_(),
-    approvalSteps: approvalRows_(),
-    loans: readAll_('Loans'),
-    letterTemplates: letterTemplateRows_(),
-    letters: readAll_('Letters'),
-    /* كل دورة ومعاها تقدّمها — الشاشة بتعرضه بدل ما تحسبه في المتصفح */
-    reviewCycles: reviewCycleRows_().map(function (c) { return merge_(c, { progress: cycleProgress_(c.id) }); }),
-    settings: settingRows_(),
-    shifts: readAll_('Shifts'),
-    permissions: readAll_('Permissions'),
-    missions: readAll_('Missions'),
-    documents: readAll_('Documents'),
-    jobs: readAll_('Jobs'),
-    candidates: readAll_('Candidates'),
-    logs: readAll_('Logs'),
-    accounts: (function () { seedAccounts_(); return readAll_('Accounts'); })(),
-    postingMap: readAll_('PostingMap'),
-    reportDefs: readAll_('ReportDefs'),
-    devices: readAll_('Devices'),
-    deviceSyncLog: readAll_('DeviceSyncLog'),
-    skills: (function () { seedSkills_(); return readAll_('Skills'); })(),
-    skillScales: (function () { seedSkills_(); return readAll_('SkillScales'); })(),
-    employeeSkills: readAll_('EmployeeSkills'),
-    jobSkills: readAll_('JobSkills'),
-    tasks: readAll_('Tasks'),
-    evalTemplates: readAll_('EvalTemplates'),
-    rewards: readAll_('Rewards'),
-    alertRules: (function () { seedAlertRules_(); return readAll_('AlertRules'); })(),
-    alertLog: readAll_('AlertLog').slice(0, 200),
-    alertSchedules: (function () { seedAlertSchedules_(); return readAll_('AlertSchedules'); })(),
-    roster: readAll_('Roster'),
-    transactions: readAll_('Transactions'),
-    currencies: readAll_('Currencies'),
-    dimensions: readAll_('Dimensions'),
-    capabilities: { reviewCycles: true, letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
-  };
+function hrDataAll_(parts) {
+  var want = null;
+  if (parts && parts.length) { want = {}; parts.forEach(function (k) { want[String(k)] = true; }); }
+  function w(k) { return !want || want[k]; }
+  var emps = (w('employees') || w('departments')) ? readAll_('Employees') : [];
+  var depts = (w('employees') || w('departments')) ? readAll_('Departments') : [];
+  /* جدول الإدارات فاضي والموظفين فيهم أسماء أقسام: نبني الإدارات من الأسماء
+     عشان التوزيع والفلتر والتقارير يقرأوا من نفس المصدر */
+  if (!depts.length) {
+    var seen = {}, out = [];
+    emps.forEach(function (e) {
+      var nm = String(e.department || '').trim();
+      if (!nm || seen[nm]) return;
+      seen[nm] = true;
+      out.push({ id: nm, name: nm, derived: true, employeesCount: 0 });
+    });
+    if (out.length) {
+      emps.forEach(function (e) {
+        var d = out.filter(function (x) { return x.id === String(e.department || '').trim(); })[0];
+        if (d) d.employeesCount++;
+      });
+      /* مزامنة: نزرع الإدارات في الشيت مرة واحدة عشان الاختيارات والفلتر يشتغلوا */
+      try {
+        out.forEach(function (d) {
+          appendRow_('Departments', { id: d.id, name: d.name, managerId: '', parentId: '', notes: 'اتبنى من أقسام الموظفين', createdAt: new Date().toISOString() });
+        });
+      } catch (e) {}
+      depts = out;
+    }
+  }
+  var out = { ok: true, schemaVersion: 10 };
+  function put(k, fn) { if (w(k)) out[k] = fn(); }
+  put('employees', function () { return emps; });
+  put('departments', function () { return depts; });
+  put('attendance', function () { return readAll_('Attendance'); });
+  put('leaves', function () { return readAll_('Leaves'); });
+  put('payroll', function () { return readAll_('Payroll'); });
+  put('reviews', function () { return readAll_('Reviews'); });
+  put('requests', function () { return readAll_('Requests'); });
+  put('penalties', function () { return readAll_('Penalties'); });
+  put('grievances', function () { return readAll_('Grievances'); });
+  put('trainings', function () { return readAll_('Trainings'); });
+  put('trainingEnrollments', function () { return readAll_('TrainingEnrollments'); });
+  put('custody', function () { return readAll_('Custody'); });
+  put('onboardingTasks', function () { return readAll_('OnboardingTasks'); });
+  put('objectives', function () { return readAll_('Objectives'); });
+  put('leaveTypes', function () { return leaveTypeRows_(); });
+  put('leaveGroups', function () { return leaveGroupRows_(); });
+  put('leaveBalances', function () { return readAll_('LeaveBalances'); });
+  put('holidays', function () { return holidayRows_(); });
+  put('approvalSteps', function () { return approvalRows_(); });
+  put('loans', function () { return readAll_('Loans'); });
+  put('letterTemplates', function () { return letterTemplateRows_(); });
+  put('letters', function () { return readAll_('Letters'); });
+  put('reviewCycles', function () { return reviewCycleRows_().map(function (c) { return merge_(c, { progress: cycleProgress_(c.id) }); }); });
+  put('settings', function () { return settingRows_(); });
+  put('shifts', function () { return readAll_('Shifts'); });
+  put('permissions', function () { return readAll_('Permissions'); });
+  put('missions', function () { return readAll_('Missions'); });
+  put('documents', function () { return readAll_('Documents'); });
+  put('jobs', function () { return readAll_('Jobs'); });
+  put('candidates', function () { return readAll_('Candidates'); });
+  put('logs', function () { return readAll_('Logs'); });
+  put('accounts', function () { seedAccounts_(); return readAll_('Accounts'); });
+  put('postingMap', function () { return readAll_('PostingMap'); });
+  put('reportDefs', function () { return readAll_('ReportDefs'); });
+  put('devices', function () { return readAll_('Devices'); });
+  put('deviceSyncLog', function () { return readAll_('DeviceSyncLog'); });
+  put('skills', function () { seedSkills_(); return readAll_('Skills'); });
+  put('skillScales', function () { seedSkills_(); return readAll_('SkillScales'); });
+  put('employeeSkills', function () { return readAll_('EmployeeSkills'); });
+  put('jobSkills', function () { return readAll_('JobSkills'); });
+  put('tasks', function () { return readAll_('Tasks'); });
+  put('evalTemplates', function () { return readAll_('EvalTemplates'); });
+  put('rewards', function () { return readAll_('Rewards'); });
+  put('alertRules', function () { seedAlertRules_(); return readAll_('AlertRules'); });
+  put('alertLog', function () { return readAll_('AlertLog').slice(0, 200); });
+  put('alertSchedules', function () { seedAlertSchedules_(); return readAll_('AlertSchedules'); });
+  put('roster', function () { return readAll_('Roster'); });
+  put('transactions', function () { return readAll_('Transactions'); });
+  put('currencies', function () { return readAll_('Currencies'); });
+  put('dimensions', function () { return readAll_('Dimensions'); });
+  out.capabilities = { reviewCycles: true, letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true };
+  return out;
 }
 
 function numOr0_(v) {

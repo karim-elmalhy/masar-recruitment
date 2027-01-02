@@ -2654,7 +2654,7 @@
             return '<option value="' + esc(x.id) + '"' + (String(e.shiftId) === String(x.id) ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.startTime + "–" + x.endTime) + "</option>";
           }).join("") + "</select></div>" +
         '<div class="field"><label for="eLeaveGroup">مجموعة الإجازات</label><select class="select" id="eLeaveGroup">' +
-          '<option value="">— كل الأنواع —</option>' + (S.hr.leaveGroups || []).filter(function (g) { return String(g.active) !== "false"; }).map(function (g) {
+          '<option value="">— بدون مجموعة —</option>' + (S.hr.leaveGroups || []).filter(function (g) { return String(g.active) !== "false"; }).map(function (g) {
             return '<option value="' + esc(g.code) + '"' + (String(e.leaveGroupCode) === String(g.code) ? " selected" : "") + ">" + esc(g.name) + "</option>";
           }).join("") + "</select></div>" +
         '<div class="field"><label for="eWeeklyOff">يوم الراحة الأسبوعي</label><select class="select" id="eWeeklyOff">' +

@@ -213,13 +213,20 @@
 
   /* ================= الموظفين ================= */
   var EMP_STATUS = { active: "على رأس العمل", on_leave: "في إجازة", ended: "انتهى" };
+  /* الحالة المشتقة: الشيت ممكن يسيب status فاضي — المنتهي له endDate أو مؤرشف، والباقي على رأس العمل */
+  function empStatusOf(e) {
+    var st = String((e && e.status) || "");
+    if (EMP_STATUS[st]) return st;
+    if (e && (String(e.archivedAt || "") || String(e.endDate || ""))) return "ended";
+    return "active";
+  }
   VIEWS.employees = function () {
     var f = S.empFilters || (S.empFilters = { q: "", dept: "", status: "" });
     var q = f.q.trim().toLowerCase();
     var all = S.hr.employees || [];
     var list = all.filter(function (e) {
       if (f.dept && e.department !== f.dept) return false;
-      if (f.status && e.status !== f.status) return false;
+      if (f.status && empStatusOf(e) !== f.status) return false;
       if (q && [e.name, e.code, e.phone, e.email, e.jobTitle, deptName(e.department)].join(" ").toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
@@ -243,7 +250,7 @@
         "<td>" + esc(deptName(e.department) || "—") + "</td>" +
         '<td class="ltr nowrap">' + esc(e.phone || "—") + "</td>" +
         '<td class="ltr">' + esc(e.email || "—") + "</td>" +
-        '<td><span class="badge ' + (e.status === "active" ? "ok" : e.status === "on_leave" ? "warn" : "") + '">' + esc(EMP_STATUS[e.status] || e.status || "—") + "</span></td>" +
+        '<td><span class="badge ' + (empStatusOf(e) === "active" ? "ok" : empStatusOf(e) === "on_leave" ? "warn" : "") + '">' + esc(EMP_STATUS[empStatusOf(e)] || "—") + "</span></td>" +
         "<td>" + (e.hireDate ? esc(D.fmtDate(e.hireDate)) : "—") + "</td></tr>";
     }).join("");
 
@@ -356,6 +363,12 @@
       kpi({ value: money(totals.deductions).replace(" ج.م",""), label: "إجمالي الخصومات (ج.م)", sub: "غياب وتأمينات وضرايب", ico: IC.clock, tone: "amber" }) +
       kpi({ value: money(totals.net).replace(" ج.م",""), label: "صافي المستحقات (ج.م)", sub: monthLabel(month), ico: IC.check, tone: "violet" }) + "</div>";
 
+    /* جودة البيانات: موظفين نشطين من غير راتب أساسي — المسير هيطلع أصفار */
+    var noSalary = activeEmps().filter(function (e) { return !(num(e.basicSalary) > 0); });
+    var quality = noSalary.length
+      ? '<div class="notice" style="margin-bottom:12px">' + D.pl(noSalary.length, "موظف") + ' من غير راتب أساسي — المسير هيطلع أصفار. ' +
+        '<button class="btn small" type="button" data-act="go" data-id="employees">شوفهم في الموظفين</button></div>'
+      : "";
     /* توزيع الرواتب على الشهور */
     var byM = {};
     (S.hr.payroll || []).forEach(function (l) { var m = String(l.month); byM[m] = (byM[m] || 0) + num(l.net); });
@@ -381,7 +394,7 @@
       title: "الرواتب",
       crumb: "ملخص الرواتب لشهر " + monthLabel(month),
       primary: '<input class="input" id="payMonth" type="month" value="' + esc(month) + '" style="width:auto"><button class="btn" type="button" data-act="pay-csv">تصدير</button><button class="btn primary" type="button" data-act="pay-generate">إنشاء مسير الرواتب</button>',
-      html: hrGuard() + kpis + '<div class="v3-row">' +
+      html: hrGuard() + quality + kpis + '<div class="v3-row">' +
         card("تفاصيل الرواتب — " + monthLabel(month),
           (lines.length ? '<div class="table-wrap v3-pay-table"><table class="data"><thead><tr><th>الموظف</th><th>الأساسي</th><th>البدلات</th><th>الخصومات</th><th>الصافي</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
             : emptyBox("لا توجد دورة رواتب للشهر ده", "اضغط «إنشاء مسير الرواتب» عشان تبدأ."))) + "</div>" +
@@ -589,6 +602,35 @@
     Array.prototype.forEach.call(root.querySelectorAll(".card"), function (c) { c.classList.add("v3-card"); });
     Array.prototype.forEach.call(root.querySelectorAll(".card-head"), function (c) { c.classList.add("v3-card-head"); });
     Array.prototype.forEach.call(root.querySelectorAll(".empty"), function (c) { c.classList.add("v3-empty"); });
+    /* ترقيم أي جدول كبير (أكتر من 80 صف) — نفس الشكل والبيانات، 50 صف في الصفحة */
+    try {
+      window.__masarPages = window.__masarPages || {};
+      Array.prototype.forEach.call(root.querySelectorAll("table.data"), function (tbl, ti) {
+        var tb = tbl.querySelector("tbody");
+        if (!tb) return;
+        var trs = Array.prototype.slice.call(tb.querySelectorAll("tr"));
+        if (trs.length <= 80) return;
+        var key = "t" + ti + "_" + trs.length;
+        window.__masarPages[key] = trs;
+        var size = 50;
+        function show(p) {
+          trs.forEach(function (tr, i) { tr.style.display = (i >= p * size && i < (p + 1) * size) ? "" : "none"; });
+          var pg = tbl.__pager;
+          if (pg) {
+            var pages = Math.ceil(trs.length / size);
+            pg.innerHTML = '<span class="small muted">صفحة ' + (p + 1) + " من " + pages + " · " + trs.length + ' صف</span> ' +
+              '<button class="btn small" type="button" data-mp="' + key + '" data-p="' + (p - 1) + '"' + (p <= 0 ? " disabled" : "") + '>السابق</button> ' +
+              '<button class="btn small" type="button" data-mp="' + key + '" data-p="' + (p + 1) + '"' + (p >= pages - 1 ? " disabled" : "") + '>التالي</button>';
+          }
+        }
+        var pager = document.createElement("div");
+        pager.className = "file-actions";
+        pager.style.cssText = "justify-content:flex-start;gap:8px;margin-top:10px";
+        tbl.__pager = pager;
+        tbl.parentNode.insertBefore(pager, tbl.nextSibling);
+        show(0);
+      });
+    } catch (e) {}
     if (window.MasarLocalizeDates) window.MasarLocalizeDates(root);
     /* شيل أي عنوان جوه المحتوى مكرر عنوان الصفحة */
     try {
@@ -638,4 +680,22 @@
     else document.addEventListener("DOMContentLoaded", function () { mo.observe(document.body, { childList: true, subtree: true }); });
     locDates(document);
   } catch (e) {}
+})();
+
+(function () {
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-mp]") : null;
+    if (!btn) return;
+    ev.preventDefault();
+    var key = btn.getAttribute("data-mp"), p = Number(btn.getAttribute("data-p"));
+    var trs = (window.__masarPages || {})[key];
+    if (!trs) return;
+    var size = 50, pages = Math.ceil(trs.length / size);
+    if (p < 0 || p >= pages) return;
+    trs.forEach(function (tr, i) { tr.style.display = (i >= p * size && i < (p + 1) * size) ? "" : "none"; });
+    var pager = btn.parentNode;
+    pager.innerHTML = '<span class="small muted">صفحة ' + (p + 1) + " من " + pages + " · " + trs.length + ' صف</span> ' +
+      '<button class="btn small" type="button" data-mp="' + key + '" data-p="' + (p - 1) + '"' + (p <= 0 ? " disabled" : "") + '>السابق</button> ' +
+      '<button class="btn small" type="button" data-mp="' + key + '" data-p="' + (p + 1) + '"' + (p >= pages - 1 ? " disabled" : "") + '>التالي</button>';
+  });
 })();

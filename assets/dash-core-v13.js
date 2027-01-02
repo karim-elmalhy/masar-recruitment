@@ -2054,6 +2054,11 @@
     S.view = view;
     if (sel !== undefined) S.sel = sel;
     render();
+    /* الأجزاء الإضافية للشاشة (سلف، جزاءات، ...) بتتجاب عند الطلب */
+    try {
+      var p = ensureViewParts_(view);
+      if (p && p.then) p.then(function () { if (S.view === view) render(); });
+    } catch (e) {}
   }
 
   /* الحروف الأولى من أول كلمتين — للصور الرمزية، ومفيش علامة تعجب ولا شرطة */
@@ -2330,8 +2335,11 @@
   function bootstrap() {
     return api({ action: "bootstrap", pin: S.pin }).then(function (res) {
       if (!res || !res.ok) throw new Error((res && res.error) || "تعذّر تحميل البيانات");
-      applyAdmin_(res.admin);
+      if (res.admin) applyAdmin_(res.admin);
       applyHr_(res.hr, res.leavePolicy);
+      HR_CORE_PARTS.forEach(function (k) { hrPartsLoaded_()[k] = true; });
+      /* بيانات التوظيف تكمل في الخلفية بعد أول رسم */
+      setTimeout(function () { if (S.pin || S.token) adminData().catch(function () {}); }, 50);
       return res;
     }).catch(function (err) {
       /* الباك-إند القديم مش فيه bootstrap: رجوع للطلبين قبل أي تصنيف تاني */
@@ -2342,6 +2350,39 @@
       S.hrError = err && err.message ? err.message : "تعذّر تحميل بيانات الموظفين";
       throw err;
     });
+  }
+
+  var HR_CORE_PARTS = ["employees", "departments", "settings", "attendance", "leaves", "payroll", "leaveTypes", "leaveGroups"];
+  var HR_VIEW_PARTS = {
+    loans: ["loans"], penalties: ["penalties"], grievances: ["grievances"], training: ["trainings", "trainingEnrollments"],
+    training_matrix: ["trainings", "trainingEnrollments"], onboarding: ["onboardingTasks"], assets: ["custody"],
+    objectives: ["objectives"], performance: ["reviews", "reviewCycles"], requests: ["requests"],
+    letters: ["letters", "letterTemplates"], letters_official: ["letterTemplates"], documents: ["documents"],
+    devices: ["devices", "deviceSyncLog"], accounts: ["accounts", "postingMap"], skills: ["skills", "skillScales", "employeeSkills"],
+    skill_matrix: ["skills", "employeeSkills"], job_skills: ["jobSkills"], tasks: ["tasks"], rewards: ["rewards"],
+    alerts: ["alertRules", "alertLog", "alertSchedules"], alert_center: ["alertRules", "alertLog", "alertSchedules"],
+    alert_rules: ["alertRules", "alertSchedules"], roster: ["roster"], transactions: ["transactions", "currencies", "dimensions"],
+    permissions: ["permissions", "missions"], missions: ["missions"], reports_hub: ["penalties", "grievances", "trainings", "trainingEnrollments", "custody", "loans"],
+    reports: ["penalties", "grievances", "trainings", "custody", "loans"], cycles: ["reviewCycles"], expiry: ["letters", "documents"],
+    screen_log: [], payroll_insurance: [], payroll_journal: [], payroll_analysis: [], kpis: ["penalties", "grievances", "trainings", "custody", "loans"]
+  };
+  function hrPartsLoaded_() { return S.hrParts || (S.hrParts = {}); }
+  function loadHrParts_(parts) {
+    var have = hrPartsLoaded_();
+    var need = (parts || []).filter(function (k) { return !have[k]; });
+    if (!need.length) return Promise.resolve();
+    return api({ action: "hrData", pin: S.pin, parts: need }).then(function (res) {
+      S.hr = S.hr || {};
+      Object.keys(res || {}).forEach(function (k) {
+        if (k === "ok" || k === "capabilities" || k === "schemaVersion" || k === "roleMatrix" || k === "myPermissions") return;
+        if (Object.prototype.toString.call(res[k]) === "[object Array]") S.hr[k] = res[k];
+      });
+      need.forEach(function (k) { have[k] = true; });
+    }).catch(function () {});
+  }
+  function ensureViewParts_(view) {
+    var extra = HR_VIEW_PARTS[view] || [];
+    return loadHrParts_(extra);
   }
 
   function loadHr() {
