@@ -176,7 +176,8 @@
       ["users", "المستخدمون", "ربط الحساب بملف الموظف"],
       ["permissions", "الصلاحيات", "الأدوار والشاشات"],
       ["audit", "سجل التغييرات", "مين غيّر إيه"],
-      ["screen_log", "سجل الشاشات", "من فتح أي شاشة"]
+      ["screen_log", "سجل الشاشات", "من فتح أي شاشة"],
+      ["st_testdata", "البيانات التجريبية", "إضافة وحذف سجلات تجريبية"]
     ] },
     { name: "الخطابات والتطبيق", items: [
       ["letters", "الخطابات", "القوالب والترقيم"],
@@ -412,6 +413,45 @@
   };
 
   /* ---------- الدرجات ---------- */
+  VIEWS.st_testdata = function () {
+    var hr = S.hr || {};
+    var tables = ["employees", "departments", "shifts", "attendance", "leaves", "requests", "loans", "payroll", "jobs", "candidates"];
+    var counts = tables.map(function (k) {
+      var n = (hr[k] || []).filter(function (r) { return String(r.testData) === "true" || r.testData === true; }).length;
+      return { k: k, n: n };
+    });
+    var total = counts.reduce(function (a, c) { return a + c.n; }, 0);
+    var list = counts.filter(function (c) { return c.n > 0; }).map(function (c) { return esc(c.k) + ": " + c.n; }).join(" · ");
+    return {
+      title: "البيانات التجريبية", crumb: "الإعدادات · الأمان والصلاحيات",
+      html: '<div class="card"><div class="card-head"><h2>البيانات التجريبية</h2></div>' +
+        '<p>عدد السجلات التجريبية الحالية: <b>' + total + '</b>' + (list ? " (" + list + ")" : "") + "</p>" +
+        '<p class="small muted">الإضافة بتعلّم كل سجل بـ testData=true. الحذف بيمسح السجلات المعلّمة بس ومش بيلمس أي سجل حقيقي، والحذف نهائي.</p>' +
+        '<div class="file-actions" style="justify-content:flex-start;gap:8px">' +
+        '<button class="btn primary" type="button" data-act="testdata-add">إضافة بيانات تجريبية</button>' +
+        '<button class="btn danger" type="button" data-act="testdata-purge"' + (total ? "" : " disabled") + '>حذف البيانات التجريبية</button>' +
+        "</div></div>"
+    };
+  };
+  A["testdata-add"] = function () {
+    D.api({ action: "seedTestData", pin: S.pin }).then(function (r) {
+      D.toast("اتضاف " + (r.total || 0) + " سجل تجريبي");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّرت الإضافة", true); });
+  };
+  A["testdata-purge"] = function () {
+    var hr = S.hr || {};
+    var total = 0;
+    ["employees", "departments", "shifts", "attendance", "leaves", "requests", "loans", "payroll", "jobs", "candidates"].forEach(function (k) {
+      total += (hr[k] || []).filter(function (r) { return String(r.testData) === "true" || r.testData === true; }).length;
+    });
+    if (!window.confirm("حذف " + total + " سجل تجريبي؟ الحذف نهائي ومش بيرجع.")) return;
+    D.api({ action: "purgeTestData", pin: S.pin }).then(function (r) {
+      D.toast("اتمسح " + (r.total || 0) + " سجل تجريبي");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
   VIEWS.st_grades = function () {
     var list = gradesList();
     var html = '<div class="card"><div class="card-head"><h2>الدرجات الوظيفية</h2><span class="spacer"></span>' +

@@ -214,6 +214,61 @@ function extCachePurge_() {
   } catch (e) {}
 }
 
+/* ===== بيانات تجريبية: كل سجل عليها testData=true وtestBatch ===== */
+var TEST_TABLES_ = ['Employees', 'Departments', 'Shifts', 'Attendance', 'Leaves', 'Requests', 'Loans', 'Payroll', 'Jobs', 'Candidates'];
+TEST_TABLES_.forEach(function (t) { if (SHEETS[t] && SHEETS[t].indexOf('testData') < 0) SHEETS[t] = SHEETS[t].concat(['testData', 'testBatch']); });
+function seedTestData_(body) {
+  var batch = 'test_' + uid_();
+  var now = new Date().toISOString();
+  function tag(o) { o.testData = true; o.testBatch = batch; return o; }
+  var made = {};
+  var depts = ['إدارة تجريبية أ', 'إدارة تجريبية ب'];
+  depts.forEach(function (nm) { appendRow_('Departments', tag({ id: uid_(), name: nm, createdAt: now })); made.Departments = (made.Departments || 0) + 1; });
+  var emps = [];
+  for (var i = 1; i <= 8; i++) {
+    var id = uid_();
+    emps.push(id);
+    appendRow_('Employees', tag({ id: id, code: 'TEST-' + i, name: 'موظف تجريبي ' + i, status: 'active', department: depts[i % 2], jobTitle: 'وظيفة تجريبية', grade: 'G1', basicSalary: 6000 + i * 250, allowances: 500, hireDate: '2024-0' + ((i % 9) + 1) + '-01', contractEnd: '2028-01-01', phone: '0100000000' + i, email: 'test' + i + '@example.invalid', createdAt: now }));
+    made.Employees = (made.Employees || 0) + 1;
+  }
+  var shiftId = uid_();
+  appendRow_('Shifts', tag({ id: shiftId, name: 'وردية تجريبية صباحية', startTime: '09:00', endTime: '17:00', active: 'true', createdAt: now })); made.Shifts = 1;
+  var m = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM');
+  emps.forEach(function (eid, k) {
+    for (var d = 1; d <= 4; d++) {
+      appendRow_('Attendance', tag({ id: uid_(), employeeId: eid, date: m + '-0' + d, status: d === 4 && k % 2 ? 'late' : 'present', checkIn: '09:00', checkOut: '17:00', minutesLate: d === 4 && k % 2 ? 10 : 0, createdAt: now }));
+      made.Attendance = (made.Attendance || 0) + 1;
+    }
+    appendRow_('Leaves', tag({ id: uid_(), employeeId: eid, type: 'annual', fromDate: m + '-10', toDate: m + '-11', days: 2, status: k % 2 ? 'approved' : 'pending', createdAt: now }));
+    made.Leaves = (made.Leaves || 0) + 1;
+    appendRow_('Requests', tag({ id: uid_(), employeeId: eid, type: 'letter', subject: 'طلب تجريبي', status: k % 3 ? 'open' : 'closed', createdAt: now }));
+    made.Requests = (made.Requests || 0) + 1;
+    if (k < 3) { appendRow_('Loans', tag({ id: uid_(), employeeId: eid, amount: 6000, monthlyDeduction: 500, remaining: 3000, status: 'active', createdAt: now })); made.Loans = (made.Loans || 0) + 1; }
+    appendRow_('Payroll', tag({ id: uid_(), month: m, employeeId: eid, employeeName: 'موظف تجريبي ' + (k + 1), basic: 6000 + (k + 1) * 250, allowances: 500, gross: 6500 + (k + 1) * 250, employeeInsurance: 0, tax: 0, martyrsFund: 0, net: 6500 + (k + 1) * 250, status: 'draft', createdAt: now }));
+    made.Payroll = (made.Payroll || 0) + 1;
+  });
+  for (var j = 1; j <= 3; j++) {
+    appendRow_('Jobs', tag({ id: uid_(), title: 'وظيفة تجريبية ' + j, department: depts[0], status: 'open', createdAt: now })); made.Jobs = (made.Jobs || 0) + 1;
+    appendRow_('Candidates', tag({ id: uid_(), name: 'مرشح تجريبي ' + j, stage: ['new', 'interview', 'offer'][j - 1], createdAt: now })); made.Candidates = (made.Candidates || 0) + 1;
+  }
+  cacheClear_();
+  return { ok: true, batch: batch, made: made, total: Object.keys(made).reduce(function (a, k) { return a + made[k]; }, 0) };
+}
+function purgeTestData_() {
+  var removed = {};
+  TEST_TABLES_.forEach(function (t) {
+    var rows = readAll_(t);
+    var n = 0;
+    rows.forEach(function (r) {
+      if (String(r.testData) !== 'true' && r.testData !== true) return;
+      if (deleteRow_(t, r.id)) n++;
+    });
+    if (n) removed[t] = n;
+  });
+  cacheClear_();
+  return { ok: true, removed: removed, total: Object.keys(removed).reduce(function (a, k) { return a + removed[k]; }, 0) };
+}
+
 function doPost(e) {
   cacheClear_();
   var body = {};
@@ -245,6 +300,8 @@ function doPost(e) {
         var blp = leavePolicy_(body.year || '');
         return json_({ ok: true, admin: badm, hr: bhr, leavePolicy: blp });
       }
+      case 'seedTestData':   requireAction_(body, 'seedTestData'); return json_(seedTestData_(body));
+      case 'purgeTestData':  requireAction_(body, 'purgeTestData'); return json_(purgeTestData_());
       case 'publicJobs':    return json_(extCacheGet_('pubjobs', 45, function () {
         return { ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) };
       }));
@@ -1545,6 +1602,8 @@ var ACTION_DOMAIN = {
   saveSetting: 'settings',
   saveSettings: 'settings',
   uploadLogo: 'settings',
+  seedTestData: 'settings',
+  purgeTestData: 'settings',
   adjustBalance: 'leaves',
   generateBalances: 'leaves',
   lettersData: 'letters',
