@@ -1799,37 +1799,40 @@
      القائمة الرسمية: 15 موديول من دليل الهوية ص8، بالاسم الحرفي.
      الـ id بتاع كل مجموعة ثابت — الموديولات بتضيف صفحاتها عليه.
      ============================================================ */
+  /* الترتيب حسب طريقة شغل HR: اليوم ← الأفراد ← الوقت ← المالية ← التطوير ← الخدمات ← المتابعة */
+  var NAV_SECTIONS = {
+    work: "العمل اليومي", people: "الأفراد", time: "الحضور والإجازات",
+    money: "المالية", growth: "الأداء والتطوير", service: "الخدمات", insight: "التقارير والإعدادات"
+  };
   var NAV = [
-    { id: "home", name: "لوحة التحكم", sub: "المؤشرات والموافقات", icon: "overview",
-      items: [["hr_overview", "نظرة عامة"], ["notices", "الإشعارات"]] },
-    { id: "people", name: "الموظفين", sub: "الملفات والعقود", icon: "users",
-      items: [["employees", "القائمة"], ["emp_new", "إضافة موظف"], ["emp_import", "استيراد CSV"], ["documents", "المستندات"]] },
-    { id: "org", name: "الهيكل التنظيمي", sub: "الإدارات والمناصب", icon: "home",
-      items: [["org_structure", "الإدارات والمناصب"]] },
-    { id: "recruit", name: "التوظيف", sub: "الاحتياج حتى العرض", icon: "briefcase",
+    { id: "home", section: "work", name: "لوحة التحكم", sub: "المؤشرات والموافقات", icon: "overview",
+      items: [["hr_overview", "نظرة عامة"], ["approvals", "موافقاتي"], ["alert_center", "مركز التنبيهات"], ["notices", "الإشعارات"]] },
+    { id: "people", section: "people", name: "الموظفين", sub: "الملفات والعقود", icon: "users",
+      items: [["employees", "القائمة"], ["emp_new", "إضافة موظف"], ["emp_import", "استيراد CSV"], ["documents", "المستندات"], ["org_structure", "الهيكل التنظيمي"]] },
+    { id: "recruit", section: "people", name: "التوظيف", sub: "الاحتياج حتى العرض", icon: "briefcase",
       items: [["candidates", "المرشحين"], ["jobs", "الوظائف"], ["offers", "العروض"], ["interviews", "المقابلات"]] },
-    { id: "onboarding", name: "التأهيل", sub: "استقبال الجدد", icon: "check",
+    { id: "onboarding", section: "people", name: "التأهيل", sub: "استقبال الجدد", icon: "check",
       items: [["onboarding", "استقبال الجدد"]] },
-    { id: "att", name: "الحضور", sub: "البصمة والورديات", icon: "clock",
-      items: [["attendance", "سجل الحضور"], ["shifts", "الورديات"], ["att_requests", "الأذونات والمأموريات"], ["weekly_offs", "الإجازات الأسبوعية"], ["fingerprint", "البصمة"], ["att_report", "التقرير الشهري"]] },
-    { id: "leaves", name: "الإجازات", sub: "الأرصدة والطلبات", icon: "calendar",
+    { id: "att", section: "time", name: "الحضور", sub: "البصمة والورديات", icon: "clock",
+      items: [["attendance", "سجل الحضور"], ["roster", "جدول الورديات"], ["shifts", "الورديات"], ["att_requests", "الأذونات والمأموريات"], ["weekly_offs", "الإجازات الأسبوعية"], ["fingerprint", "البصمة"], ["att_report", "التقرير الشهري"]] },
+    { id: "leaves", section: "time", name: "الإجازات", sub: "الأرصدة والطلبات", icon: "calendar",
       items: [["leave_requests", "طلبات الإجازة"], ["leave_balances", "الأرصدة"], ["leave_policy", "سياسة الإجازات"], ["holidays", "العطلات الرسمية"]] },
-    { id: "payroll", name: "الرواتب", sub: "المسيرات والقسائم", icon: "wallet",
-      items: [["payroll", "دورات الرواتب"], ["payslips", "تفاصيل الرواتب"], ["loans", "السلف"]] },
-    { id: "perf", name: "الأداء", sub: "الأهداف والتقييم", icon: "star",
-      items: [["performance", "التقييم"], ["objectives", "الأهداف"]] },
-    { id: "training", name: "التدريب", sub: "البرامج والشهادات", icon: "target",
+    { id: "payroll", section: "money", name: "الرواتب", sub: "المسيرات والقسائم", icon: "wallet",
+      items: [["payroll", "دورات الرواتب"], ["payslips", "تفاصيل الرواتب"], ["payroll_analysis", "تحليل الرواتب"], ["payroll_insurance", "ملف التأمينات"], ["payroll_journal", "القيد المحاسبي"], ["transactions", "الحركات المستقلة"], ["loans", "السلف"]] },
+    { id: "perf", section: "growth", name: "الأداء والتطوير", sub: "التقييم والمهارات", icon: "star",
+      items: [["performance", "التقييم"], ["objectives", "الأهداف"], ["skills", "مكتبة المهارات"], ["skill_matrix", "مصفوفة المهارات"], ["job_skills", "متطلبات الوظائف"], ["tasks", "المهام"]] },
+    { id: "training", section: "growth", name: "التدريب", sub: "البرامج والشهادات", icon: "target",
       items: [["training", "البرامج التدريبية"], ["training_matrix", "مصفوفة التدريب"]] },
-    { id: "relations", name: "علاقات العاملين", sub: "الشكاوى ونهاية الخدمة", icon: "inbox",
+    { id: "relations", section: "service", name: "علاقات العاملين", sub: "الشكاوى ونهاية الخدمة", icon: "inbox",
       items: [["requests", "الطلبات والشكاوى"], ["grievances", "التظلمات"], ["penalties", "الجزاءات"]] },
-    { id: "assets", name: "العهد والأصول", sub: "التسليم والاسترداد", icon: "key",
+    { id: "assets", section: "service", name: "العهد والأصول", sub: "التسليم والاسترداد", icon: "key",
       items: [["assets", "العهد والأصول"]] },
-    { id: "reports", name: "التقارير", sub: "التحليلات والتصدير", icon: "chart",
-      items: [["reports", "التقارير"]] },
-    { id: "settings", name: "الإعدادات", sub: "الصلاحيات وسير العمل", icon: "settings",
-      items: [["settings", "الإعدادات العامة"], ["audit", "سجل التغييرات"], ["letters", "الخطابات"]] },
-    { id: "self_service", name: "الخدمة الذاتية", sub: "تطبيق الموظف", icon: "user",
-      items: [["self_service", "بوابة الموظف والمدير"]] }
+    { id: "self_service", section: "service", name: "الخدمة الذاتية", sub: "تطبيق الموظف", icon: "user",
+      items: [["self_service", "بوابة الموظف والمدير"]] },
+    { id: "reports", section: "insight", name: "التقارير", sub: "التحليلات والتصدير", icon: "chart",
+      items: [["reports", "التقارير"], ["reports_hub", "لوحة التقارير"], ["report_builder", "منشئ التقارير"], ["screen_log", "سجل الشاشات"]] },
+    { id: "settings", section: "insight", name: "الإعدادات", sub: "الصلاحيات وسير العمل", icon: "settings",
+      items: [["settings", "الإعدادات العامة"], ["audit", "سجل التغييرات"], ["letters", "الخطابات"]] }
   ];
 
   /* الصفحات اللي مش في القائمة (تفاصيل) بتنتمي لمجموعة معينة */
@@ -1905,7 +1908,10 @@
 
   function renderNav() {
     var cur = groupOfView(S.view);
+    var lastSec = "";
     $("nav").innerHTML = NAV.filter(function (g) { return g && g.items && navAllowed(g.id); }).map(function (g) {
+      var sec = "";
+      if (g.section && g.section !== lastSec) { lastSec = g.section; sec = '<div class="nav-section">' + esc(NAV_SECTIONS[g.section] || g.section) + "</div>"; }
       var open = navGroupOpen(g.id);
       var isActive = cur === g.id;
       var items = g.items.map(function (n) {
@@ -1917,7 +1923,7 @@
           (c ? '<span class="count">' + c + "</span>" : "") + "</button>";
       }).join("");
       var gc = g.id === "people" ? countFor("employees") : g.id === "att" ? countFor("attendance") : g.id === "recruit" ? countFor("candidates") : 0;
-      return '<div class="nav-grp' + (open ? " open" : "") + (isActive ? " active" : "") + '">' +
+      return sec + '<div class="nav-grp' + (open ? " open" : "") + (isActive ? " active" : "") + '">' +
         '<button class="nav-grp-btn" type="button" data-navgrp="' + g.id + '" title="' + esc(g.name) + '" aria-label="' + esc(g.name) + '" aria-expanded="' + (open ? "true" : "false") + '">' +
           '<span class="nav-icon" aria-hidden="true">' + navIcon(g.icon) + "</span>" +
           '<span class="nav-grp-name">' + esc(g.name) + "</span>" +
@@ -1931,6 +1937,76 @@
     var nt = document.getElementById("navToggle");
     if (nt) nt.setAttribute("aria-expanded", "false");
   }
+
+
+  /* ---------- منتقي الوحدات (Ctrl+K) وقائمة المستخدم ---------- */
+  function navIndex() {
+    var out = [];
+    NAV.forEach(function (g) {
+      if (!g || !g.items || !navAllowed(g.id)) return;
+      g.items.forEach(function (it) { out.push({ view: it[0], label: it[1], group: g.name, section: NAV_SECTIONS[g.section] || "" }); });
+    });
+    return out;
+  }
+  var cmdkEl = null;
+  function closeCmdk() { if (cmdkEl) { cmdkEl.remove(); cmdkEl = null; } }
+  function openCmdk() {
+    closeCmdk();
+    var idx = navIndex();
+    var back = document.createElement("div");
+    back.className = "cmdk-back";
+    back.innerHTML = '<div class="cmdk" role="dialog" aria-modal="true" aria-label="الانتقال إلى شاشة">' +
+      '<input id="cmdkInput" type="search" placeholder="اكتب اسم الشاشة أو الوحدة…" autocomplete="off">' +
+      '<div class="cmdk-list" id="cmdkList"></div></div>';
+    document.body.appendChild(back);
+    cmdkEl = back;
+    var input = back.querySelector("#cmdkInput");
+    var list = back.querySelector("#cmdkList");
+    var sel = 0;
+    function renderList() {
+      var q = String(input.value || "").trim().toLowerCase();
+      var rows = idx.filter(function (x) { return !q || (x.label + " " + x.group + " " + x.section).toLowerCase().indexOf(q) >= 0; });
+      if (sel >= rows.length) sel = 0;
+      list.innerHTML = rows.length ? rows.map(function (x, i) {
+        return '<button type="button" class="cmdk-item' + (i === sel ? " sel" : "") + '" data-cmdk="' + esc(x.view) + '">' +
+          "<span>" + esc(x.label) + '</span><span class="grp">' + esc(x.group) + "</span></button>";
+      }).join("") : '<div class="cmdk-empty">مفيش نتيجة</div>';
+    }
+    input.addEventListener("input", function () { sel = 0; renderList(); });
+    input.addEventListener("keydown", function (ev) {
+      var rows = list.querySelectorAll(".cmdk-item");
+      if (ev.key === "ArrowDown") { ev.preventDefault(); sel = Math.min(rows.length - 1, sel + 1); renderList(); }
+      else if (ev.key === "ArrowUp") { ev.preventDefault(); sel = Math.max(0, sel - 1); renderList(); }
+      else if (ev.key === "Enter") { ev.preventDefault(); var r = rows[sel]; if (r) { var v = r.getAttribute("data-cmdk"); closeCmdk(); setView(v); } }
+      else if (ev.key === "Escape") closeCmdk();
+    });
+    back.addEventListener("click", function (ev) {
+      if (ev.target === back) { closeCmdk(); return; }
+      var it = ev.target.closest ? ev.target.closest("[data-cmdk]") : null;
+      if (it) { var v = it.getAttribute("data-cmdk"); closeCmdk(); setView(v); }
+    });
+    renderList();
+    setTimeout(function () { input.focus(); }, 20);
+  }
+  function closeUserMenu() { var m = document.getElementById("userMenu"); if (m) m.remove(); }
+  function toggleUserMenu() {
+    if (document.getElementById("userMenu")) { closeUserMenu(); return; }
+    var idn = identity();
+    var m = document.createElement("div");
+    m.id = "userMenu"; m.className = "user-menu"; m.setAttribute("role", "menu");
+    m.innerHTML = '<div class="um-head"><b>' + esc(idn.name) + "</b><span>" + esc(idn.role) + "</span></div>" +
+      '<button type="button" data-act="go" data-id="settings">الإعدادات</button>' +
+      '<button type="button" data-act="go" data-id="users">المستخدمون</button>' +
+      '<button type="button" data-act="logoutBtnMenu">خروج</button>';
+    document.body.appendChild(m);
+    setTimeout(function () {
+      document.addEventListener("click", function once(ev) {
+        if (!ev.target.closest || !ev.target.closest("#userMenu")) { closeUserMenu(); document.removeEventListener("click", once); }
+      });
+    }, 0);
+  }
+  window.DashActions = window.DashActions || {};
+  window.DashActions["logoutBtnMenu"] = function () { closeUserMenu(); logout(); };
 
   function setView(view, sel) {
     S.view = view;
@@ -2077,8 +2153,16 @@
     if (crumbCur) {
       crumbCur.textContent = "";
       var cr = document.getElementById("crumbs");
-      if (cr && gname) cr.innerHTML = '<span>' + esc(gname) + "</span>";
+      var secName = "";
+      for (var si = 0; si < NAV.length; si++) if (NAV[si] && NAV[si].id === gid && NAV[si].section) secName = NAV_SECTIONS[NAV[si].section] || "";
+      if (cr) cr.innerHTML = (secName ? "<span>" + esc(secName) + "</span>" : "") +
+        (gname ? "<span>" + esc(gname) + "</span>" : "") +
+        (out.title ? '<span class="cur">' + esc(out.title) + "</span>" : "");
     }
+    var pah = document.getElementById("pageActions");
+    if (pah) pah.innerHTML = out.primary || "";
+    var pfh = document.getElementById("pageFilters");
+    if (pfh) { pfh.innerHTML = out.filters || ""; pfh.hidden = !out.filters; }
     var nd = document.getElementById("notifDot");
     if (nd) nd.hidden = !((S.hr && (S.hr.leaves || []).filter(function (l) { return l.status === "pending"; }).length) || 0);
     /* شريط «مفلتر على موظف» — بيظهر في أي شاشة اتفتحت من ملف الموظف */
@@ -2326,6 +2410,17 @@
       loginUser(id, pw);
     });
     $("logoutBtn").addEventListener("click", function () { logout(); });
+    var gs = $("globalSearch");
+    if (gs) gs.addEventListener("focus", function () { gs.blur(); openCmdk(); });
+    var gsBox = gs && gs.closest ? gs.closest(".tb-search") : null;
+    if (gsBox) gsBox.addEventListener("click", function () { openCmdk(); });
+    var ub = $("userBtn");
+    if (ub) ub.addEventListener("click", function (ev) { ev.stopPropagation(); toggleUserMenu(); });
+    document.addEventListener("keydown", function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === "k" || ev.key === "K")) { ev.preventDefault(); openCmdk(); }
+      else if (ev.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "")) { ev.preventDefault(); openCmdk(); }
+      else if (ev.key === "Escape") closeCmdk();
+    });
     $("refreshBtn").addEventListener("click", function () {
       reload().then(function () { toast("اتحدّثت البيانات"); });
     });

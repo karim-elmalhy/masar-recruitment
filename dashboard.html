@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="assets/ds-olive-v4.css">
 <link rel="stylesheet" href="assets/ds-c-restore-v2.css">
 <link rel="stylesheet" href="assets/ds-brand-v2.css">
+<link rel="stylesheet" href="assets/ds-rebuild-v1.css">
 <link rel="stylesheet" href="assets/letters-v1.css">
 <script src="assets/masar-icons-v1.js" defer></script>
 <style>
@@ -108,10 +109,14 @@
         </div>
       </header>
       <div class="page-head">
-        <nav class="crumbs" id="crumbs" aria-label="مسار الصفحة"><span class="cur" id="crumbCur">نظرة عامة</span></nav>
-        <h1 id="pageTitle">نظرة عامة</h1>
-        <div class="sub" id="pageCrumb"></div>
+        <div>
+          <nav class="crumbs" id="crumbs" aria-label="مسار الصفحة"><span class="cur" id="crumbCur">نظرة عامة</span></nav>
+          <h1 id="pageTitle">نظرة عامة</h1>
+          <div class="sub" id="pageCrumb"></div>
+        </div>
+        <div class="page-actions" id="pageActions"></div>
       </div>
+      <div class="page-filters" id="pageFilters" hidden></div>
       <div class="content" id="content"></div>
     </main>
   </div>
@@ -155,5 +160,6 @@
 <script src="assets/dash-users-v1.js"></script>
 <script src="assets/dash-setup-v1.js"></script>
 <script src="assets/dash-enterprise-v1.js"></script>
+<script src="assets/dash-settings-v2.js"></script>
 </body>
 </html>
