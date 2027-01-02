@@ -691,5 +691,18 @@ function load(env) {
   ok('نهاية الوردية المسائية بتتحسب اليوم اللي بعده', ex.endNextDay === true && ex.end === 24 * 60);
 })();
 
+/* ---- تصنيف الأجزاء الحساسة: بنود الراتب وشعار الشركة ---- */
+(function testSensitivePartMapping() {
+  console.log('\n[تصنيف الأجزاء الحساسة]');
+  var src = fs.readFileSync(FILE, 'utf8');
+  var mapBlock = (src.match(/var HRDATA_KEY_DOMAIN = \{([\s\S]*?)\n\};/) || [])[1] || '';
+  ok('بنود الراتب متصنفة على نطاق payroll في hrData', /salaryItems:\s*'payroll'/.test(mapBlock));
+  var domain = (src.match(/var ACTION_DOMAIN = \{([\s\S]*?)\n\};/) || [])[1] || '';
+  ok('salaryItems ليها نطاق صلاحية', /salaryItems:\s*'payroll'/.test(domain));
+  ok('uploadLogo مصنّف على settings', /uploadLogo:\s*'settings'/.test(domain));
+  ok('uploadLogo بيتطلب مجموعة settings.write', /uploadLogo:\s*'settings\.write'/.test(src));
+  ok('فلتر hrData بيمسح أي جزء مش مسموح للدور', /HRDATA_KEY_DOMAIN\[k\]/.test(src) && /delete data\[k\]/.test(src));
+})();
+
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
 process.exit(fail ? 1 : 0);

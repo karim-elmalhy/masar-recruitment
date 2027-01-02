@@ -892,7 +892,9 @@ var HRDATA_KEY_DOMAIN = {
   jobSkills: 'performance', tasks: 'performance',
   evalTemplates: 'performance', rewards: 'performance',
   alertRules: 'audit', alertLog: 'audit', alertSchedules: 'audit',
-  roster: 'attendance', transactions: 'payroll', currencies: 'settings', dimensions: 'settings'
+  roster: 'attendance', transactions: 'payroll', currencies: 'settings', dimensions: 'settings',
+  /* بنود الراتب: بيانات رواتب — تخرج لأصحاب payroll بس (والمالك)، وتتشال من رد أي دور تاني */
+  salaryItems: 'payroll'
 };
 
 /* جزاء: بيتحفظ كمسودة أو معتمد. المعتمد بس هو اللي بيتخصم في الرواتب. */

@@ -1,6 +1,6 @@
 # حزمة اللصقة — ملف واحد
 
-آخر بناء: 2027-01-02 19:39 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
+آخر بناء: 2027-01-02 19:43 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
 
 الملف ده فيه كل حاجة: **الواجهة** (الملفات وبصماتها) + **الباك-إند** كامل جاهز للّصق + **SHA1** + **خطوات النشر**.
 
@@ -9,8 +9,8 @@
 ## 1) الباك-إند (إجباري — من غيره الشاشات الجديدة مش هتشتغل)
 
 - الملف: `apps-script/masar-backend.js`
-- **SHA1: `4261e1a0aa3e9b6ef960e9b73181bc31a5bedc56`**
-- عدد الأسطر: **7493**
+- **SHA1: `378c8c2e8f80200afcdc6f061dde9abb09a16aff`**
+- عدد الأسطر: **7495**
 
 ### الخطوات (5 دقايق)
 
@@ -1013,7 +1013,9 @@ var HRDATA_KEY_DOMAIN = {
   jobSkills: 'performance', tasks: 'performance',
   evalTemplates: 'performance', rewards: 'performance',
   alertRules: 'audit', alertLog: 'audit', alertSchedules: 'audit',
-  roster: 'attendance', transactions: 'payroll', currencies: 'settings', dimensions: 'settings'
+  roster: 'attendance', transactions: 'payroll', currencies: 'settings', dimensions: 'settings',
+  /* بنود الراتب: بيانات رواتب — تخرج لأصحاب payroll بس (والمالك)، وتتشال من رد أي دور تاني */
+  salaryItems: 'payroll'
 };
 
 /* جزاء: بيتحفظ كمسودة أو معتمد. المعتمد بس هو اللي بيتخصم في الرواتب. */
