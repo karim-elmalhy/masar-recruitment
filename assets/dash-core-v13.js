@@ -2090,9 +2090,20 @@
     return ":root{--brand:" + v("--brand", "") + ";--brand-2:" + v("--brand-2", "") + ";--lime:" + v("--lime", "") + ";--on-dark-3:" + v("--on-dark-3", "") + "}";
   }
   function identity() {
-    var name = (S.user && S.user.name) ? S.user.name : "المالك";
-    var role = ROLE_LABEL[S.role] || "مدير الموارد البشرية";
-    return { name: name, role: role, initial: initials(name) };
+    /* الاسم والمسمى من جلسة الدخول، وبعدها من إعدادات الشركة.
+       لو مش مسجل بنكتب «مش مسجل» مرة واحدة بدل ما نكرر «المالك / المالك» */
+    function sv(k) {
+      var rows = (S.hr && S.hr.settings) || [];
+      var r = rows.filter(function (x) { return String(x.key) === k; })[0];
+      return r && r.value ? String(r.value).trim() : "";
+    }
+    var name = (S.user && String(S.user.name || "").trim()) || sv("company.ownerName") || "";
+    var role = (S.user && String(S.user.jobTitle || "").trim()) || ROLE_LABEL[S.role] || "";
+    if (!name) name = "مش مسجل";
+    /* «مش مسجل» مرة واحدة: لو الاسم مش مسجل، المسمى بيفضل فاضي بدل ما يتكرر */
+    if (name === "مش مسجل") role = "";
+    else if (!role || role === name) role = "مش مسجل";
+    return { name: name, role: role, initial: name === "مش مسجل" ? "؟" : initials(name) };
   }
   function applyBrandMark() {
     try {
@@ -2288,7 +2299,7 @@
     if (out.after) out.after();
     tablesToCards($("content"));
     mountExportInScreen();
-    $("sideNote").textContent = DEMO ? "وضع تجريبي — بيانات وهمية" : "متصل بالباك-إند";
+    if ($("sideNote")) $("sideNote").textContent = DEMO ? "وضع تجريبي — بيانات وهمية" : "متصل بالباك-إند";
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
     if (typeof window.MasarScreenLog === "function") window.MasarScreenLog(S.view, out.title || "");
   }
@@ -2632,7 +2643,7 @@
     $("refreshBtn").addEventListener("click", function () {
       reload().then(function () { toast("اتحدّثت البيانات"); });
     });
-    $("openApply").addEventListener("click", function () { window.open("careers.html", "_blank", "noopener"); });
+    if ($("openApply")) $("openApply").addEventListener("click", function () { window.open("careers.html", "_blank", "noopener"); });
 
     /* ---- الشل: طي السايدبار، بحث عام، إشعارات، حساب ---- */
     var sideToggle = document.getElementById("sideToggle");
