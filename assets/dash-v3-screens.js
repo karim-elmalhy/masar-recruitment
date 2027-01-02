@@ -581,5 +581,46 @@
     Array.prototype.forEach.call(root.querySelectorAll(".card"), function (c) { c.classList.add("v3-card"); });
     Array.prototype.forEach.call(root.querySelectorAll(".card-head"), function (c) { c.classList.add("v3-card-head"); });
     Array.prototype.forEach.call(root.querySelectorAll(".empty"), function (c) { c.classList.add("v3-empty"); });
+    if (window.MasarLocalizeDates) window.MasarLocalizeDates(root);
   };
+
+  /* توطين حقول التاريخ: dd/mm/yyyy في الواجهة والقيمة ISO في الكود */
+  function locDates(root) {
+    if (!root || !root.querySelectorAll) return;
+    Array.prototype.forEach.call(root.querySelectorAll('input[type="date"]'), function (inp) {
+      if (inp.__loc) return;
+      inp.__loc = 1;
+      var iso = inp.value || "";
+      var nativeSet = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      inp.type = "text";
+      inp.setAttribute("placeholder", "يوم/شهر/سنة");
+      inp.setAttribute("inputmode", "numeric");
+      inp.setAttribute("dir", "ltr");
+      inp.classList.add("date-loc");
+      function show(v) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : ""; }
+      nativeSet.call(inp, show(iso));
+      Object.defineProperty(inp, "value", {
+        configurable: true,
+        get: function () { return iso; },
+        set: function (v) { iso = String(v || ""); nativeSet.call(inp, show(iso)); }
+      });
+      inp.addEventListener("input", function () {
+        var d = inp.value.replace(/[^\d]/g, "").slice(0, 8);
+        var out = d.length > 4 ? d.slice(0, 2) + "/" + d.slice(2, 4) + "/" + d.slice(4) : d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
+        nativeSet.call(inp, out);
+        iso = d.length === 8 ? d.slice(4, 8) + "-" + d.slice(2, 4) + "-" + d.slice(0, 2) : "";
+      });
+    });
+  }
+  window.MasarLocalizeDates = locDates;
+  try {
+    var mo = new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        Array.prototype.forEach.call(m.addedNodes || [], function (n) { if (n.nodeType === 1) locDates(n); });
+      });
+    });
+    if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+    else document.addEventListener("DOMContentLoaded", function () { mo.observe(document.body, { childList: true, subtree: true }); });
+    locDates(document);
+  } catch (e) {}
 })();

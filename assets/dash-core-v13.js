@@ -1808,7 +1808,7 @@
     { id: "home", section: "work", name: "لوحة التحكم", sub: "المؤشرات والموافقات", icon: "overview",
       items: [["hr_overview", "نظرة عامة"], ["approvals", "موافقاتي"], ["alert_center", "مركز التنبيهات"], ["notices", "الإشعارات"]] },
     { id: "people", section: "people", name: "الموظفين", sub: "الملفات والعقود", icon: "users",
-      items: [["employees", "القائمة"], ["emp_new", "إضافة موظف"], ["emp_import", "استيراد CSV"], ["documents", "المستندات"], ["org_structure", "الهيكل التنظيمي"]] },
+      items: [["employees", "القائمة"], ["emp_import", "استيراد CSV"], ["documents", "المستندات"], ["org_structure", "الهيكل التنظيمي"]] },
     { id: "recruit", section: "people", name: "التوظيف", sub: "الاحتياج حتى العرض", icon: "briefcase",
       items: [["candidates", "المرشحين"], ["jobs", "الوظائف"], ["offers", "العروض"], ["interviews", "المقابلات"]] },
     { id: "onboarding", section: "people", name: "التأهيل", sub: "استقبال الجدد", icon: "check",
@@ -2186,7 +2186,8 @@
     var pth = document.getElementById("pageTabs");
     if (pth) {
       var gItems = [];
-      V3_NAV.forEach(function (v) { if (v.groups.indexOf(gid) >= 0) gItems = v3NavItems(v.id).filter(function (it) { return VIEWS[it[0]]; }); });
+      NAV.forEach(function (g) { if (g && g.id === gid && g.items) gItems = g.items.slice(); });
+      gItems = gItems.filter(function (it) { return VIEWS[it[0]] && it[0] !== "emp_new" && it[0] !== "emp_import"; });
       if (gItems.length > 1) {
         pth.innerHTML = gItems.map(function (it) {
           return '<button type="button" class="ptab' + (S.view === it[0] ? " on" : "") + '" data-nav="' + esc(it[0]) + '"' +
