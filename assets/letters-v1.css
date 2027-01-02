@@ -110,6 +110,15 @@ table.data .cell-sub, .cell-sub { font-size: var(--fs-min); color: var(--muted);
   .fh-chips .chip { font-size: 12px; padding: 5px 8px; }
   .fh-chips .chip:nth-child(n+5) { flex: 1 1 calc(50% - 6px); }
 }
+/* الوضع الليلي: الكارت كان بيفضل أبيض والنص بيقلب فاتح — النص كان بيختفي */
+html[data-mode="dark"] .file-card { background: var(--surface); border-color: var(--line); color: var(--ink); }
+html[data-mode="dark"] .file-card .fh-name { color: var(--ink); }
+html[data-mode="dark"] .file-card .fh-photo { background: #241F45; color: #EEF0FF; }
+html[data-mode="dark"] .file-card .fh-chips { border-top-color: var(--line); }
+html[data-mode="dark"] .file-card .fh-chips .chip { background: var(--surface-2); color: var(--ink); }
+html[data-mode="dark"] .file-card .fh-chips .chip i { color: var(--muted); }
+html[data-mode="dark"] .file-card .extra-data { border-top-color: var(--line); }
+html[data-mode="dark"] .file-card .extra-data > summary { color: var(--brand-2); }
 .file-layout.single { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .file-layout.single { max-width: 980px; } }
 @media (max-width: 720px) {
