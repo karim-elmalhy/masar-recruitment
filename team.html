@@ -82,6 +82,12 @@
   function session() {
     try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; }
   }
+function friendlyErr(e, fallback) {
+    var m = String((e && e.message) || e || "");
+    if (!m || /failed to fetch|networkerror|load failed|network request failed/i.test(m)) return "تعذّر الاتصال بالخادم. راجع الإنترنت وحاول تاني.";
+    if (/lock timeout|another process was holding the lock/i.test(m)) return "السيرفر مشغول، بنعيد المحاولة… جرّب تاني بعد لحظة.";
+    return m;
+  }
   function api(payload) {
     if (window.MasarDemo) return window.MasarDemo.answer(payload);
     if (!API) return Promise.reject(new Error("الإعدادات مش مظبوطة."));
@@ -158,7 +164,7 @@
       btn.disabled = false;
       if (!res || !res.ok) { alert((res && res.error) || "تعذّر تنفيذ القرار"); return; }
       load();
-    }).catch(function (e) { btn.disabled = false; alert(e.message || "تعذّر الاتصال"); });
+    }).catch(function (e) { btn.disabled = false; alert(friendlyErr(e, "تعذّر الاتصال")); });
   }
 
   function load() {

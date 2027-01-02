@@ -185,13 +185,14 @@
       var msg = typeof err === "string" ? err : (err && (err.message || err.error)) || "الخادم رفض الطلب.";
       /* الباك إند القديم بيرد «إجراء غير معروف» — بنقولها بهدوء: النسخة محتاجة تحديث،
          وبنسمّي الإجراء عشان يبقى واضح الشاشة دي بتفتح إيه. مش بنرمي خطأ خام. */
-      if (msg.indexOf("إجراء غير معروف") >= 0) {
+      var unknownAction = msg.indexOf("إجراء غير معروف") >= 0 || msg.indexOf("أمر غير معروف") >= 0;
+      if (unknownAction) {
         var act = actionName || (data && data.action) || "";
         msg = "الباك-إند محتاج تحديث: الشاشة دي بتستخدم إجراء مش موجود في النسخة اللي على السيرفر" +
           (act ? " (" + act + ")" : "") +
           ". الصق ملف masar-backend.js الجديد في Apps Script واعمل Deploy → New version، وبعدها الشاشة هتشتغل زي ما هي.";
       }
-      throw new ApiError((err && err.code) || "server", msg);
+      throw new ApiError(unknownAction ? "unknown_action" : ((err && err.code) || "server"), msg);
     }
     return data;
   }
@@ -2321,11 +2322,11 @@
       applyHr_(res.hr, res.leavePolicy);
       return res;
     }).catch(function (err) {
-      if (err && err.code === "server") throw err;
-      /* لو الباك-إند القديم مش فيه bootstrap: رجوع للطلبين */
-      if (/غير معروف/.test(String(err && err.message || ""))) {
+      /* الباك-إند القديم مش فيه bootstrap: رجوع للطلبين قبل أي تصنيف تاني */
+      if (err && (err.code === "unknown_action" || /غير معروف/.test(String(err.message || "")))) {
         return Promise.all([adminData(), loadHr()]).then(function () { return { ok: true }; });
       }
+      if (err && err.code === "server") throw err;
       S.hrError = err && err.message ? err.message : "تعذّر تحميل بيانات الموظفين";
       throw err;
     });

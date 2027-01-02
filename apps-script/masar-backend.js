@@ -1513,6 +1513,7 @@ var ACTION_DOMAIN = {
   deleteApprovalStep: 'leaves',
   saveSetting: 'settings',
   saveSettings: 'settings',
+  uploadLogo: 'settings',
   adjustBalance: 'leaves',
   generateBalances: 'leaves',
   lettersData: 'letters',
@@ -6500,14 +6501,19 @@ function deleteReportDef_(id) {
 /* ---------- سجل الشاشات ---------- */
 function logScreen_(body) {
   var ctx = requireSession_(body);
-  var view = String(body.view || '').slice(0, 80);
-  if (!view) return { ok: true, skipped: true };
   var u = ctx.user || {};
-  appendRow_('ScreenLog', {
-    id: uid_(), at: nowIso_(), userId: String(u.id || ''), userName: String(u.name || (ctx.owner ? 'المالك' : '')),
-    role: String(ctx.role || ''), view: view, title: String(body.title || '').slice(0, 120)
+  var list = Array.isArray(body.views) ? body.views : [{ view: body.view, title: body.title }];
+  var added = 0;
+  list.slice(0, 50).forEach(function (v) {
+    var view = String((v && v.view) || '').slice(0, 80);
+    if (!view) return;
+    appendRow_('ScreenLog', {
+      id: uid_(), at: nowIso_(), userId: String(u.id || ''), userName: String(u.name || (ctx.owner ? 'المالك' : '')),
+      role: String(ctx.role || ''), view: view, title: String((v && v.title) || '').slice(0, 120)
+    });
+    added++;
   });
-  return { ok: true };
+  return { ok: true, added: added };
 }
 
 function screenLogList_(params) {

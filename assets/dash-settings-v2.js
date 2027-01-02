@@ -434,7 +434,7 @@
       '<div style="display:flex;gap:10px"><div class="field" style="flex:1"><label>من (راتب)</label><input class="input" type="number" id="gr_min" value="' + esc(g.min) + '"></div>' +
       '<div class="field" style="flex:1"><label>إلى (راتب)</label><input class="input" type="number" id="gr_max" value="' + esc(g.max) + '"></div></div>' +
       '<div class="modal-foot"><button class="btn primary" type="button" data-act="st-grade-save" data-id="' + (i >= 0 ? i : -1) + '">حفظ</button>' +
-      '<button class="btn" type="button" data-act="modal-close">إلغاء</button></div>');
+      '<button class="btn" type="button" data-act="close-modal">إلغاء</button></div>');
   }
   A["st-grade-new"] = function () { gradeModal(-1); };
   A["st-grade-edit"] = function (id) { gradeModal(Number(id)); };

@@ -1477,14 +1477,23 @@
 
 
   var lastLogged = "";
+  var logQueue = [], logTimer = null;
+  function flushScreenLog() {
+    if (logTimer) { clearTimeout(logTimer); logTimer = null; }
+    if (!logQueue.length) return;
+    var batch = logQueue.slice(0, 50); logQueue = [];
+    try { D.api({ action: "logScreen", views: batch }).catch(function () {}); } catch (e) {}
+  }
   window.MasarScreenLog = function (view, title) {
     if (D.DEMO || !view) return;
     if (lastLogged === view) return;
     lastLogged = view;
-    try {
-      D.api({ action: "logScreen", view: view, title: title || "" }).catch(function () {});
-    } catch (e) {}
+    logQueue.push({ view: view, title: title || "" });
+    if (logQueue.length >= 25) { flushScreenLog(); return; }
+    if (!logTimer) logTimer = setTimeout(flushScreenLog, 8000);
   };
+  window.addEventListener("pagehide", flushScreenLog);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushScreenLog(); });
 
   /* ======================= القائمة ======================= */
   if (D.addNav) {

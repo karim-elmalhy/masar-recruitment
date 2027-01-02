@@ -123,6 +123,12 @@
     try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) { return null; }
   }
 
+function friendlyErr(e, fallback) {
+    var m = String((e && e.message) || e || "");
+    if (!m || /failed to fetch|networkerror|load failed|network request failed/i.test(m)) return "تعذّر الاتصال بالخادم. راجع الإنترنت وحاول تاني.";
+    if (/lock timeout|another process was holding the lock/i.test(m)) return "السيرفر مشغول، بنعيد المحاولة… جرّب تاني بعد لحظة.";
+    return m;
+  }
   function api(payload) {
     if (window.MasarDemo) return window.MasarDemo.answer(payload);
     if (!API) return Promise.reject(new Error("الإعدادات مش مظبوطة."));
@@ -262,7 +268,7 @@
         btn.disabled = false;
         alert((res && res.error) || "تعذّر التعليم");
       }
-    }).catch(function (e) { btn.disabled = false; alert(e.message || "تعذّر التعليم"); });
+    }).catch(function (e) { btn.disabled = false; alert(friendlyErr(e, "تعذّر التعليم")); });
   }
 
   function viewNew(d) {
@@ -692,7 +698,7 @@
       }).catch(function () { render(); });
     }).catch(function (e) {
       btn.disabled = false;
-      window.alert(e.message || "تعذّر الإقرار");
+      window.alert(friendlyErr(e, "تعذّر الإقرار"));
     });
   }
 
@@ -871,7 +877,7 @@
     api({ action: "payslipDetail", token: ss && ss.token, id: id }).then(function (r) {
       if (!r || !r.ok) { alert((r && r.error) || "تعذّر فتح القسيمة"); return; }
       renderSlip(r.payslip);
-    }).catch(function (e) { alert(e.message || "تعذّر فتح القسيمة"); });
+    }).catch(function (e) { alert(friendlyErr(e, "تعذّر فتح القسيمة")); });
   }
 
   function renderSlip(l) {
