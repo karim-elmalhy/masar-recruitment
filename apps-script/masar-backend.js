@@ -72,7 +72,7 @@ var SHEETS = {
   TrainingEnrollments: ['id','trainingId','employeeId','employeeName','status','score','certificateUrl','completedAt','note','createdAt','updatedAt'],
   Custody: ['id','employeeId','employeeName','itemType','itemName','serial','value','handedAt','dueBack','returnedAt','status','note','createdAt','updatedAt'],
   OnboardingTasks: ['id','employeeId','candidateId','employeeName','task','owner','dueDate','done','doneAt','note','createdAt','updatedAt'],
-  Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','note','createdAt','updatedAt'],
+  Attendance: ['id','employeeId','date','status','checkIn','checkOut','minutesLate','overtimeMinutes','note','createdAt','updatedAt'],
   /* بنود المرتب: مصدر واحد للإجمالي والتأمينات وحصة صاحب العمل */
   SalaryItems: ['id','employeeId','name','kind','amount','insurable','active','note','sortOrder','createdAt','updatedAt'],
   Leaves: ['id','employeeId','type','fromDate','toDate','days','reason','status','decidedBy','decidedAt','note','createdAt','deliveryDate',
@@ -2141,6 +2141,26 @@ function saveDepartment_(dept) {
 
 /* سجل حضور واحد لكل موظف في اليوم: لو موجود بيتحدّث */
 
+/* الإضافي من نمط الوردية: أي شغل أطول من النمط (8/9/12) بيتحسب دقايق إضافي */
+function minutesOfTime_(t) {
+  var m = String(t || '').match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+function overtimeMinutesFor_(shift, checkIn, checkOut) {
+  var a = minutesOfTime_(checkIn), b = minutesOfTime_(checkOut);
+  if (a === null || b === null) return 0;
+  if (b <= a) b += 24 * 60; /* وردية ليلية */
+  var worked = b - a - numOr0_(shift && shift.breakMinutes);
+  var pattern = numOr0_(shift && shift.patternHours) || 8;
+  var extra = worked - pattern * 60;
+  return extra > 0 ? Math.round(extra) : 0;
+}
+function shiftOfEmp_(emp) {
+  var sh = readAll_('Shifts').filter(function (x) { return String(x.id) === String(emp && emp.shiftId); })[0];
+  return sh || null;
+}
+
 function saveAttendance_(record) {
   if (!record.employeeId) throw new Error('الموظف مطلوب');
   if (!record.date) throw new Error('التاريخ مطلوب');
@@ -2151,6 +2171,11 @@ function saveAttendance_(record) {
   })[0];
   var rec = merge_(existing || {}, record);
   rec.minutesLate = numOr0_(rec.minutesLate);
+  try {
+    var aemp = findEmp_(rec.employeeId);
+    var ash = shiftOfEmp_(aemp);
+    rec.overtimeMinutes = (rec.status === 'present' || rec.status === 'late' || rec.status === 'remote') ? overtimeMinutesFor_(ash, rec.checkIn, rec.checkOut) : 0;
+  } catch (e) {}
   rec.updatedAt = new Date().toISOString();
   if (existing) {
     updateRow_('Attendance', rec);
@@ -4284,6 +4309,9 @@ function runPayroll_(month) {
   });
   if (!emps.length) throw new Error('مفيش موظفين نشطين');
   var penaltiesAll = readAll_('Penalties');
+  var attMonth = readAll_('Attendance').filter(function (a) { return String(a.date || '').slice(0, 7) === String(month); });
+  var shiftsAll = readAll_('Shifts');
+  var otRate = settingNum_('payroll.overtime.rate', 1.5);
   var runId = 'run_' + month + '_' + Date.now().toString(36);
   var made = 0, skipped = 0, total = 0;
   emps.forEach(function (e) {
@@ -4292,9 +4320,19 @@ function runPayroll_(month) {
     })[0];
     if (existing) { skipped++; total += numOr0_(existing.net); return; }
     var pen = penaltyDeductionFor_(penaltiesAll, e.id, month);
+    /* إضافي الشهر من الحضور: مجموع الدقايق الزيادة عن نمط الوردية */
+    var otMin = 0;
+    var esh = shiftsAll.filter(function (x) { return String(x.id) === String(e.shiftId); })[0] || null;
+    attMonth.forEach(function (a) {
+      if (String(a.employeeId) !== String(e.id)) return;
+      if (['present', 'late', 'remote'].indexOf(String(a.status)) < 0) return;
+      otMin += numOr0_(a.overtimeMinutes) || overtimeMinutesFor_(esh, a.checkIn, a.checkOut);
+    });
+    var hourly = (numOr0_(e.basicSalary) + numOr0_(e.allowances)) / 30 / 8;
+    var otAmount = Math.round((otMin / 60) * hourly * otRate * 100) / 100;
     var line = savePayrollLine_({
       month: month, employeeId: e.id, employeeName: e.name,
-      basic: e.basicSalary, allowances: e.allowances, overtime: 0, bonus: 0,
+      basic: e.basicSalary, allowances: e.allowances, overtime: otAmount, bonus: 0,
       otherDeductions: pen.total,
       note: pen.count ? 'خصم ' + pen.count + ' جزاء معتمد بقيمة ' + pen.total : '',
       runId: runId

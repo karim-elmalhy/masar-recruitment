@@ -601,7 +601,15 @@
     });
     Array.prototype.forEach.call(root.querySelectorAll(".card"), function (c) { c.classList.add("v3-card"); });
     Array.prototype.forEach.call(root.querySelectorAll(".card-head"), function (c) { c.classList.add("v3-card-head"); });
-    Array.prototype.forEach.call(root.querySelectorAll(".empty"), function (c) { c.classList.add("v3-empty"); });
+    Array.prototype.forEach.call(root.querySelectorAll(".empty"), function (c) {
+      c.classList.add("v3-empty");
+      if (!c.querySelector("svg")) {
+        var box = document.createElement("div");
+        box.className = "v3-empty-ico";
+        box.innerHTML = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><path d="M8 13h8M8 16h5"/></svg>';
+        c.insertBefore(box, c.firstChild);
+      }
+    });
     /* ترقيم أي جدول كبير (أكتر من 80 صف) — نفس الشكل والبيانات، 50 صف في الصفحة */
     try {
       window.__masarPages = window.__masarPages || {};

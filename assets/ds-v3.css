@@ -371,3 +371,5 @@ html[dir="rtl"] .v3-kpi-top { justify-content: flex-end; }
 table.data tr.v3-cur-row td { background: var(--surface-2) !important; }
 html[data-mode="dark"] .chip { background: var(--surface-2) !important; border-color: var(--line) !important; color: var(--ink) !important; }
 html[data-mode="dark"] .chip.ok { background: var(--accent-2-soft) !important; border-color: var(--accent-2-text) !important; color: var(--accent-2-text) !important; }
+
+.v3-empty-ico { color: var(--muted); opacity: .7; margin-bottom: 6px; display: flex; justify-content: center; }
