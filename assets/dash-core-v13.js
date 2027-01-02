@@ -2410,7 +2410,20 @@
     alert_rules: ["alertRules", "alertSchedules"], roster: ["roster"], transactions: ["transactions", "currencies", "dimensions"],
     permissions: ["permissions", "missions"], missions: ["missions"], reports_hub: ["penalties", "grievances", "trainings", "trainingEnrollments", "custody", "loans"],
     reports: ["penalties", "grievances", "trainings", "custody", "loans"], cycles: ["reviewCycles"], expiry: ["letters", "documents"],
-    screen_log: [], payroll_insurance: [], payroll_journal: [], payroll_analysis: [], kpis: ["penalties", "grievances", "trainings", "custody", "loans"]
+    screen_log: [], payroll_insurance: [], payroll_journal: [], payroll_analysis: [], kpis: ["penalties", "grievances", "trainings", "custody", "loans"],
+    /* الشاشات اللي كانت بتفتح فاضية على اللايف لأن أجزاءها مكانتش في الخريطة:
+       الملف الشخصي، الطلبات والإذون، البصمة، العطلات، المسيرات، القوالب، باني التقارير،
+       الإعدادات، الورديات، الأجازات الأسبوعية، العملات. */
+    employee: ["documents", "leaveBalances", "shifts", "trainings", "tasks", "objectives", "employeeSkills", "jobSkills"],
+    att_requests: ["permissions", "missions"],
+    attendance: ["permissions", "missions"],
+    fingerprint: ["shifts"],
+    perf_templates: ["evalTemplates"],
+    report_builder: ["reportDefs"],
+    settings: ["shifts", "skills", "skillScales"],
+    shifts: ["shifts"],
+    weekly_offs: ["shifts"],
+    currencies: ["currencies", "dimensions"]
   };
   function hrPartsLoaded_() { return S.hrParts || (S.hrParts = {}); }
   function loadHrParts_(parts) {
@@ -2432,14 +2445,23 @@
   }
 
   function loadHr() {
-    return api({ action: "hrData", pin: S.pin }).then(function (res) {
+    /* بعد أي حفظ: بنجيب الأجزاء اللي الشاشات فتحتها فعلاً، مش الجدول كله من أول وجديد.
+       أول تحميل (مفيش أجزاء معروفة) بيفضل طلب كامل زي الأول. */
+    var have = hrPartsLoaded_();
+    var loaded = Object.keys(have).filter(function (k) { return have[k]; });
+    var body = { action: "hrData", pin: S.pin };
+    if (loaded.length) body.parts = loaded;
+    return api(body).then(function (res) {
       /* بناخد كل المصفوفات اللي الباك-إند بيرجعها، مش قائمة ثابتة،
          عشان أي جدول جديد يظهر من غير ما نلمس الملف ده تاني. */
-      var hr = {
-        employees: [], departments: [], attendance: [], leaves: [], settings: [],
-        payroll: [], reviews: [], requests: [], objectives: [],
-        leaveTypes: [], leaveGroups: [], leaveBalances: [], holidays: [], approvalSteps: [], salaryItems: []
-      };
+      /* بنبدأ من اللي محمّل أصلاً عشان طلب جزئي ما يمسحش باقي الشاشات */
+      var hr = {};
+      Object.keys(S.hr || {}).forEach(function (k) { hr[k] = S.hr[k]; });
+      ["employees", "departments", "attendance", "leaves", "settings",
+        "payroll", "reviews", "requests", "objectives",
+        "leaveTypes", "leaveGroups", "leaveBalances", "holidays", "approvalSteps", "salaryItems"].forEach(function (k) {
+        if (hr[k] === undefined) hr[k] = [];
+      });
       Object.keys(res || {}).forEach(function (k) {
         if (k === "ok" || k === "capabilities" || k === "schemaVersion") return;
         if (Object.prototype.toString.call(res[k]) === "[object Array]") hr[k] = res[k];
@@ -2454,6 +2476,8 @@
          (المستحق − المستخدم) بيتحسب في الباك إند في leavePolicy، فبنحلّ محل
          الصفوف الخام بالرصيد المحسوب مرة واحدة هنا — كل الشاشات بتقرا
          leaveBalances من مكان واحد، فمفيش شاشة بتقول «مفيش أرصدة» وهي فيها رصيد. */
+      /* leavePolicy بيتطلب بس لو الأرصدة جزء من اللي بنعيد تحميله */
+      if (loaded.length && loaded.indexOf("leaveBalances") < 0) return res;
       return api({ action: "leavePolicy", pin: S.pin }).then(function (lp) {
         var bals = (lp && lp.balances) || [];
         if (bals.length) {

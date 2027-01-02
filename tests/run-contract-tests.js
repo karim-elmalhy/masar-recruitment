@@ -43,5 +43,38 @@ t("ملف قواعد الطباعة بينص على @page", read("design/rules/p
 t("ملف القواعد العربية بينص على الأرقام الغربية", read("design/rules/typography.md").includes("Western digits"));
 t("عقد الأسماء: لا يوجد جمع بين كلمتين لنفس المفهوم في قائمة المصطلحات", read("design/rules/arabic-ui-terms.md").includes("One term per concept"));
 
+/* ---- أجزاء hrData: كل شاشة بتقرا جزء لازم تكون في الخريطة، وإلا تفتح فاضية على اللايف ---- */
+(function viewPartsCoverage() {
+  const core = read("assets/dash-core-v13.js");
+  const mapBlock = (core.match(/var HR_VIEW_PARTS = \{([\s\S]*?)\n  \};/) || [])[1] || "";
+  const mapped = new Set([...mapBlock.matchAll(/(\w+):\s*\[/g)].map((m) => m[1]));
+  const ALWAYS = ["employees", "departments", "settings", "attendance", "leaves", "payroll",
+    "leaveTypes", "leaveGroups", "leaveBalances"];
+  const parts = new Set([...read("apps-script/masar-backend.js").matchAll(/put\('(\w+)'/g)].map((m) => m[1]));
+  const views = new Map();
+  for (const f of fs.readdirSync(path.join(root, "assets")).filter((x) => x.endsWith(".js"))) {
+    const src = read("assets/" + f);
+    const re = /VIEWS\.(\w+)\s*=\s*function/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const rest = src.slice(m.index + m[0].length);
+      const nx = rest.search(/VIEWS\.\w+\s*=\s*function/);
+      const blk = rest.slice(0, nx < 0 ? rest.length : nx);
+      const used = new Set([...blk.matchAll(/S\.hr\.(\w+)/g)].map((x) => x[1]));
+      for (const x of blk.matchAll(/(?:arr|dArr|hrArr)\("(\w+)"\)/g)) used.add(x[1]);
+      if (!views.has(m[1])) views.set(m[1], new Set());
+      used.forEach((u) => views.get(m[1]).add(u));
+    }
+  }
+  const gaps = [];
+  for (const [v, used] of views) {
+    const need = [...used].filter((p) => parts.has(p) && !ALWAYS.includes(p));
+    if (need.length && !mapped.has(v)) gaps.push(v + "→" + need.join(","));
+  }
+  t("كل شاشة بتقرا جزء من hrData ليها خريطة أجزاء", gaps.length === 0, gaps.join(" | "));
+  t("إعادة التحميل بعد الحفظ بتطلب الأجزاء المحمّلة بس", /if \(loaded\.length\) body\.parts = loaded/.test(core));
+  t("طلب جزئي مش بيمسح باقي البيانات", /Object\.keys\(S\.hr \|\| \{\}\)\.forEach/.test(core));
+})();
+
 console.log("\n" + pass + " نجح، " + fail + " فشل");
 if (fail) process.exit(1);
