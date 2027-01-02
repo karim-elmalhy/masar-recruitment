@@ -238,7 +238,7 @@
       '<div class="field" style="flex:1 1 260px"><label for="stLogoUrl">أو رابط اللوجو</label><input class="input" id="stLogoUrl" value="' + esc(logo) + '" placeholder="https://…"></div>' +
       '</div><p class="small muted" style="margin-top:6px">اللوجو بيظهر في الطباعة والتقارير والخطابات وقسائم الرواتب.</p>' +
       '<div class="preview-box" id="stPreview" style="margin-top:16px"><div class="pv-head">' +
-      (logo ? '<img class="pv-logo" src="' + esc(logo) + '" alt="لوجو الشركة">' : '<span class="side-mark" style="width:34px;height:34px;display:grid;place-items:center">م</span>') +
+      (logo ? '<img class="pv-logo" src="' + esc(logo) + '" alt="لوجو الشركة">' : '<span class="side-mark" style="width:34px;height:34px;display:grid;place-items:center;font-size:14px">م</span>') +
       '<b>' + esc(setting("company.brandName") || setting("company.name") || "اسم الشركة") + "</b></div>" +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><span class="badge ok">حاضر</span><span class="badge warn">محتاج قرار</span><span class="badge bad">متأخر</span>' +
       '<button class="btn small primary" type="button">إجراء أساسي</button></div>' +
@@ -583,9 +583,6 @@
   };
 
   /* ======================= التنقل في القائمة ======================= */
-  if (D.addNav) {
-    D.addNav("settings", [["st_brand", "المظهر والهوية"], ["st_dash", "تخصيص لوحة التحكم"], ["st_emp_fields", "حقول ملف الموظف"],
-      ["st_grades", "الدرجات"], ["st_self_service", "الخدمة الذاتية"], ["st_manager_perms", "صلاحيات المدير"],
-      ["st_mobile", "تطبيق الموبايل"], ["st_company", "بيانات المنشأة"]]);
-  }
+  /* صفحات الإعدادات بتوصل من فهرس الإعدادات (نقرتين) — مش بتتكرر في القائمة */
+  if (D.addNav) D.addNav("settings", []);
 })();

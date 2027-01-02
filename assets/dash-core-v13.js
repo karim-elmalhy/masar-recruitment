@@ -1832,7 +1832,7 @@
     { id: "reports", section: "insight", name: "التقارير", sub: "التحليلات والتصدير", icon: "chart",
       items: [["reports", "التقارير"], ["reports_hub", "لوحة التقارير"], ["report_builder", "منشئ التقارير"], ["screen_log", "سجل الشاشات"]] },
     { id: "settings", section: "insight", name: "الإعدادات", sub: "الصلاحيات وسير العمل", icon: "settings",
-      items: [["settings", "الإعدادات العامة"], ["audit", "سجل التغييرات"], ["letters", "الخطابات"]] }
+      items: [["settings", "الإعدادات"], ["users", "المستخدمون"], ["permissions", "الصلاحيات"], ["audit", "سجل التغييرات"], ["letters", "الخطابات"], ["setup", "أول تشغيل"]] }
   ];
 
   /* الصفحات اللي مش في القائمة (تفاصيل) بتنتمي لمجموعة معينة */
