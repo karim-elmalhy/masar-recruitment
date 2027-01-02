@@ -125,12 +125,22 @@
       var days = isNaN(d2.getTime()) ? 1 : Math.round((d2 - d1) / 86400000) + 1;
       usedByType[l.type] = (usedByType[l.type] || 0) + Math.max(1, days);
     });
-    var TYPE_LABEL = { annual: "الإجازة السنوية", casual: "إجازة اعتيادية", sick: "إجازة مرضية", unpaid: "إجازة بدون أجر", maternity: "إجازة وضع", paternity: "إجازة أبوة", hajj: "إجازة حج", marriage: "إجازة زواج" };
-    var leaveRows = bals.map(function (b) {
-      var entitled = num(b.entitled) + num(b.carried) + num(b.adjusted);
-      var used = usedByType[b.typeCode] || 0;
-      return { code: b.typeCode, label: TYPE_LABEL[b.typeCode] || b.typeCode, entitled: entitled, used: used, left: Math.max(0, entitled - used) };
+    var TYPE_LABEL = { annual: "الإجازة السنوية", casual: "إجازة اعتيادية", sick: "إجازة مرضية", unpaid: "إجازة بدون أجر", maternity: "إجازة وضع", paternity: "إجازة أبوة", hajj: "إجازة حج", marriage: "إجازة زواج", exam: "إجازة امتحان", death: "إجازة وفاة", umrah: "إجازة عمرة" };
+    /* صف واحد لكل نوع إجازة: بنجمع سجلات النوع نفسه (سنة/تسويات) في صف واحد،
+       بدل ما اللجند يرسم سطر لكل سجل ويتكرر النوع 4-5 مرات. */
+    var byType = {};
+    bals.forEach(function (b) {
+      var code = String(b.typeCode || b.type || "");
+      if (!code) return;
+      var ent = num(b.entitled) + num(b.carried) + num(b.adjusted);
+      var row = byType[code] || (byType[code] = { code: code, entitled: 0 });
+      row.entitled += ent;
     });
+    var leaveRows = Object.keys(byType).map(function (code) {
+      var entitled = byType[code].entitled;
+      var used = usedByType[code] || 0;
+      return { code: code, label: TYPE_LABEL[code] || code, entitled: entitled, used: used, left: Math.max(0, entitled - used) };
+    }).sort(function (a, b) { return b.entitled - a.entitled; });
     var totEntitled = leaveRows.reduce(function (a, r) { return a + r.entitled; }, 0);
     var totLeft = leaveRows.reduce(function (a, r) { return a + r.left; }, 0);
     var pctLeft = totEntitled ? Math.round(totLeft / totEntitled * 100) : 0;

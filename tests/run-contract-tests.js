@@ -76,5 +76,20 @@ t("عقد الأسماء: لا يوجد جمع بين كلمتين لنفس ال
   t("طلب جزئي مش بيمسح باقي البيانات", /Object\.keys\(S\.hr \|\| \{\}\)\.forEach/.test(core));
 })();
 
+/* ---- حزمة اللصقة لازم تكون مطابقة للباك-إند الحالي، وإلا تبقى ورقة قديمة ---- */
+(function pastePackageFresh() {
+  const pkgPath = path.join(root, "docs/paste-package.md");
+  t("حزمة اللصقة موجودة", fs.existsSync(pkgPath));
+  if (!fs.existsSync(pkgPath)) return;
+  const pkg = fs.readFileSync(pkgPath, "utf8");
+  const backend = fs.readFileSync(path.join(root, "apps-script/masar-backend.js"), "utf8");
+  const sha = require("crypto").createHash("sha1").update(backend).digest("hex");
+  t("SHA1 جوه الحزمة = SHA1 الباك-إند الحالي", pkg.includes("SHA1: `" + sha + "`"), sha.slice(0, 12));
+  const m = pkg.match(/## 3\) كود الباك-إند كامل[\s\S]*?```javascript\n([\s\S]*?)\n```\n/);
+  t("كود الباك-إند كامل جوه الحزمة", !!m && m[1].replace(/``\\`/g, "```").trim() === backend.trim());
+  t("الحزمة فيها خطوات النشر وفحص ما بعد اللصق", pkg.includes("New version") && pkg.includes("فحص سريع بعد اللصق"));
+  t("الحزمة فيها بصمات ملفات الواجهة", (pkg.match(/^\| `[^`]+` \| [0-9a-f]{12}… \|/gm) || []).length >= 20);
+})();
+
 console.log("\n" + pass + " نجح، " + fail + " فشل");
 if (fail) process.exit(1);
