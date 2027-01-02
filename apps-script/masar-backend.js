@@ -183,7 +183,7 @@ function archiveEmployee_(id, status) {
 
 /* إجراءات قراءة بحتة: من غير قفل — القفل للكتابة بس */
 var READ_ACTIONS_ = {
-  publicJobs: 1, adminData: 1, hrData: 1, driveImportList: 1, meData: 1, teamData: 1,
+  publicJobs: 1, adminData: 1, hrData: 1, listPage: 1, driveImportList: 1, meData: 1, teamData: 1,
   serviceCatalog: 1, caseList: 1, employeeDocuments: 1, settlement: 1, listUsers: 1,
   publicReview: 1, payslip: 1, salaryItems: 1, onboardingData: 1, myAttendance: 1,
   myProfile: 1, mySpace: 1, orgTree: 1, auditList: 1, auditTrail: 1, auditSummary: 1, auditSettings: 1,
@@ -327,6 +327,7 @@ function doPost(e) {
       case 'deleteCandidate': requireAction_(body, 'deleteCandidate'); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
       /* ===== نظام HR ===== */
       case 'hrData':          return json_(hrData_(requireAction_(body, 'hrData'), body.parts || null));
+      case 'listPage':        return json_(listPage_(requireAction_(body, 'listPage'), body));
       case 'driveImportList': {
         requireAction_(body, 'driveImportList');
         var fit = DriveApp.getFiles();
@@ -1396,6 +1397,99 @@ function teamIds_(employees, managerEmpId) {
   return ids;
 }
 
+/* ===== قراءة صفحة واحدة من جدول كبير =====
+   الشاشات اللي بتكبر (الموظفين، الأرصدة، الحضور، المرتبات، الطلبات) مش لازم
+   تستقبل الجدول كله: السيرفر بيقصّ الصفحة ويبعت الإجمالي، والواجهة بتطلب
+   اللي بعده لما المستخدم يدوس. الفلترة والفرز بيحصلوا هنا عشان الترتيب
+   والعدد يفضلوا صح على كل الصفوف مش على الصفحة المعروضة بس. */
+var PAGE_TABLES_ = {
+  employees: 'Employees', leaveBalances: 'LeaveBalances', attendance: 'Attendance',
+  payroll: 'Payroll', leaves: 'Leaves', requests: 'Requests', custody: 'Custody', documents: 'Documents'
+};
+
+function listPage_(ctx, body) {
+  body = body || {};
+  var key = String(body.table || '');
+  var sheet = PAGE_TABLES_[key];
+  if (!sheet) throw new Error('جدول غير معروف للترقيم: ' + key);
+  var rows = readAll_(sheet);
+  var q = String(body.q || '').trim().toLowerCase();
+
+  /* نطاق المدير: فريقه بس — نفس قاعدة hrData */
+  if (ctx && ctx.role === 'manager' && key !== 'employees') {
+    var ids = teamIds_(readAll_('Employees'), ctx.user && ctx.user.employeeId);
+    rows = rows.filter(function (r) { return ids[String(r.employeeId)]; });
+  }
+
+  if (body.employeeId) rows = rows.filter(function (r) { return String(r.employeeId) === String(body.employeeId); });
+
+  if (key === 'employees') {
+    if (ctx && ctx.role === 'manager') {
+      var tids = teamIds_(rows, ctx.user && ctx.user.employeeId);
+      rows = rows.filter(function (e) { return tids[String(e.id)]; });
+    }
+    if (body.department) rows = rows.filter(function (e) { return String(e.department || '') === String(body.department); });
+    if (body.status) rows = rows.filter(function (e) { return String(e.status || '') === String(body.status); });
+    if (body.excludeEnded) rows = rows.filter(function (e) { return String(e.status || '') !== 'ended'; });
+    if (q) {
+      rows = rows.filter(function (e) {
+        return [e.name, e.code, e.nationalId, e.phone, e.email, e.jobTitle].join(' ').toLowerCase().indexOf(q) >= 0;
+      });
+    }
+  } else {
+    if (body.month) {
+      var m = String(body.month);
+      rows = rows.filter(function (r) {
+        return String(r.month || r.date || r.fromDate || '').slice(0, 7) === m;
+      });
+    }
+    if (body.year) rows = rows.filter(function (r) { return String(r.year || '') === String(body.year); });
+    if (body.typeCode) rows = rows.filter(function (r) { return String(r.typeCode || r.type || '') === String(body.typeCode); });
+    if (body.status) rows = rows.filter(function (r) { return String(r.status || '') === String(body.status); });
+    if (q) {
+      rows = rows.filter(function (r) {
+        return [r.employeeName, r.employeeId, r.note, r.subject, r.title, r.reason].join(' ').toLowerCase().indexOf(q) >= 0;
+      });
+    }
+  }
+
+  /* الفرز: مفتاح واحد واتجاه، ولو المفتاح مش موجود نرجع للترتيب الأصلي */
+  var sortKey = String(body.sort || '').trim();
+  if (sortKey) {
+    var dir = String(body.dir || 'asc').toLowerCase() === 'desc' ? -1 : 1;
+    rows = rows.slice().sort(function (a, b) {
+      var x = a[sortKey], y = b[sortKey];
+      if (typeof x === 'number' || typeof y === 'number') return (Number(x) || 0) - (Number(y) || 0) > 0 ? dir : ((Number(x) || 0) - (Number(y) || 0) < 0 ? -dir : 0);
+      var sx = String(x == null ? '' : x), sy = String(y == null ? '' : y);
+      return sx.localeCompare(sy) * dir;
+    });
+  }
+
+  var total = rows.length;
+  var size = Number(body.pageSize) || 50;
+  if (!isFinite(size) || size < 5) size = 50;
+  if (size > 200) size = 200;
+  var pages = Math.max(1, Math.ceil(total / size));
+  var page = Number(body.page) || 1;
+  if (!isFinite(page) || page < 1) page = 1;
+  if (page > pages) page = pages;
+  var start = (page - 1) * size;
+
+  var out = rows.slice(start, start + size);
+  /* نفس حجب الرواتب اللي في hrData: المدير والموظف مايشوفوش رواتب غيرهم */
+  if (key === 'employees' && ctx && (ctx.role === 'manager' || ctx.role === 'employee')) {
+    var meId = String((ctx.user && ctx.user.employeeId) || '');
+    out = out.map(function (e) {
+      if (String(e.id) === meId) return e;
+      var c = {};
+      Object.keys(e).forEach(function (k) { if (['basicSalary', 'allowances', 'bankAccount', 'salary'].indexOf(k) < 0) c[k] = e[k]; });
+      return c;
+    });
+  }
+
+  return { ok: true, table: key, page: page, pageSize: size, pages: pages, total: total, rows: out, schemaVersion: 10 };
+}
+
 function hrData_(ctx, parts) {
   var data = hrDataAll_(parts);
   /* صلاحيات الجلسة — باسم مختلف عن جدول Permissions اللي بيرجع في نفس الرد */
@@ -1534,6 +1628,7 @@ var ACTION_DOMAIN = {
   saveCandidate: 'recruitment',
   deleteCandidate: 'recruitment',
   hrData: 'core',
+  listPage: 'core',
   saveEmployee: 'employees',
   driveImportList: 'employees',
   driveImportFile: 'employees',
@@ -1668,7 +1763,7 @@ var ROLE_DOMAINS = {
    الافتراضي إن HR مايقدرش يؤرشف أو يلمس الرواتب أو الإعدادات إلا بمنح صريح. */
 var ACTION_GROUP = {};
 var GROUP_OVERRIDE = {
-  adminData: 'core.read', hrData: 'core.read', employeeDocuments: 'employees.read',
+  adminData: 'core.read', hrData: 'core.read', listPage: 'core.read', employeeDocuments: 'employees.read',
   driveImportList: 'employees.read', driveImportFile: 'employees.read',
   listUsers: 'users.read', saveUser: 'users.write',
   auditList: 'audit.read', auditTrail: 'audit.read', auditSummary: 'audit.read', auditSettings: 'audit.read',
