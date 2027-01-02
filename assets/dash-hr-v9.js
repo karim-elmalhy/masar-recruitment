@@ -921,6 +921,8 @@
     var w = window.open("", "_blank");
     if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
     var rows = [
+      ["تاريخ التعيين", r.hireDate ? D.fmtDate(r.hireDate) : "—"],
+      ["تاريخ نهاية الخدمة", r.endDate ? D.fmtDate(r.endDate) : "—"],
       ["مكافأة نهاية الخدمة", r.gratuity],
       ["بدل الإجازات المتبقية", r.leavePayout]
     ];
@@ -2657,7 +2659,7 @@
         f("رقم التأمينات", "eIns", "text", e.insuranceNo) +
         '<div class="field"><label for="eShift">الوردية</label><select class="select" id="eShift">' +
           '<option value="">— بدون —</option>' + (S.hr.shifts || []).filter(function (x) { return String(x.active) !== "0"; }).map(function (x) {
-            return '<option value="' + esc(x.id) + '"' + (String(e.shiftId) === String(x.id) ? " selected" : "") + ">" + esc(x.name) + " · " + esc(x.startTime + "–" + x.endTime) + "</option>";
+            return '<option value="' + esc(x.id) + '"' + (String(e.shiftId) === String(x.id) ? " selected" : "") + ">" + esc(x.name) + " · " + esc(hm(x.startTime) + "–" + hm(x.endTime)) + "</option>";
           }).join("") + "</select></div>" +
         '<div class="field"><label for="eLeaveGroup">مجموعة الإجازات</label><select class="select" id="eLeaveGroup">' +
           '<option value="">— بدون مجموعة —</option>' + (S.hr.leaveGroups || []).filter(function (g) { return String(g.active) !== "false"; }).map(function (g) {
@@ -2920,6 +2922,18 @@
   /* الورديات الأربعة الأساسية: بمواعيد من كذا لكذا + راحة، مش عدد ساعات.
      بتتعمل كسجلات فعلية في شيت Shifts (مش قيم افتراضية في الكود) — الزرار بيظهر
      لما مفيش ورديات، وكل وردية بتتحفظ عن طريق saveShift زي أي وردية يدوية. */
+  /* الشيت بيرجّع وقت الوردية كـISO بتاريخ 1899 (مثال 1899-12-30T13:54:51Z).
+     بنعرضه HH:MM بتوقيت القاهرة، عشان الشاشة ما تعرضش تاريخ 1899 ولا وقت غلط. */
+  function hm(v) {
+    var s = String(v === undefined || v === null ? "" : v);
+    if (!s) return "";
+    if (/^\d{1,2}:\d{2}/.test(s)) return ("0" + s).slice(-5).slice(0, 5);
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(s)) return s;
+    try {
+      var out = new Date(s).toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
+      return /^\d{2}:\d{2}$/.test(out) ? out : s;
+    } catch (e) { return s; }
+  }
   var DEFAULT_SHIFTS = [
     { name: "صباحي", startTime: "08:00", endTime: "16:00", patternHours: "8", graceMinutes: "10", breakStart: "12:00", breakEnd: "12:30", breakMinutes: "30", workDays: "0,1,2,3,4", active: "1" },
     { name: "مسائي", startTime: "16:00", endTime: "00:00", patternHours: "8", graceMinutes: "10", breakStart: "20:00", breakEnd: "20:30", breakMinutes: "30", workDays: "0,1,2,3,4", active: "1" },
@@ -3063,8 +3077,8 @@
       var used = (S.hr.employees || []).filter(function (e) { return String(e.shiftId) === String(x.id); }).length;
       return "<tr><td><b>" + esc(x.name) + "</b>" + (String(x.active) === "0" ? ' <span class="badge warn">موقوفة</span>' : "") +
         ' <span class="badge">نمط ' + esc(x.patternHours || "8") + " ساعة</span>" +
-        '</td><td><span class="badge">' + esc(x.patternHours || "8") + ' ساعات</span></td><td class="ltr nowrap">' + esc((x.startTime || "") + " – " + (x.endTime || "")) + "</td><td>" + esc(x.graceMinutes || 0) + " دقيقة" +
-        "</td><td>" + esc(x.breakStart ? x.breakStart + " – " + (x.breakEnd || "") + " (" + (x.breakMinutes || 0) + " د)" : (x.breakMinutes || 0) + " د") +
+        '</td><td><span class="badge">' + esc(x.patternHours || "8") + ' ساعات</span></td><td class="ltr nowrap">' + esc(hm(x.startTime) + " – " + hm(x.endTime)) + "</td><td>" + esc(x.graceMinutes || 0) + " دقيقة" +
+        "</td><td>" + esc(x.breakStart ? hm(x.breakStart) + " – " + hm(x.breakEnd) + " (" + (x.breakMinutes || 0) + " د)" : (x.breakMinutes || 0) + " د") +
         "</td><td>" + esc(days || "—") + "</td><td>" + used + "</td><td>" +
         '<button class="btn small" data-act="new-shift" data-id="' + esc(x.id) + '">تعديل</button> ' +
         '<button class="btn small danger" data-act="delete-shift" data-id="' + esc(x.id) + '">حذف</button></td></tr>';

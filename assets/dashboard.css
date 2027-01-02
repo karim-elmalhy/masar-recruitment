@@ -433,3 +433,10 @@ button.dash-card { text-align: start; display: flex; flex-direction: column; ali
    خليها تتمدد وتلتف، والمبلغ نفسه ما يتقطعش. */
 .chip { max-width: 100%; height: auto; min-height: 26px; white-space: normal; flex-wrap: wrap; }
 .chip b, .chip .money, .chip .amt { white-space: nowrap; }
+
+/* جدول أرصدة الإجازات: 10 أعمدة على 1440 كانت بتزنق عمود الاسم.
+   عمود الموظف عرضه ثابت ومحسوب، والاسم ما يتقصّش. */
+.table-wrap table.data.bal-table { table-layout: fixed; min-width: 900px; }
+.table-wrap table.data.bal-table th:first-child,
+.table-wrap table.data.bal-table td:first-child { width: 220px; min-width: 220px; }
+.table-wrap table.data.bal-table td:first-child div { white-space: normal; overflow-wrap: anywhere; }

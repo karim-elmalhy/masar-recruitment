@@ -28,6 +28,18 @@
     return m < 0 ? null : m;
   }
   /* نوع المستند وحجمه: من امتداد الملف لو موجود، وإلا من نوع المستند المسجل */
+  /* الشيت بيرجّع وقت الوردية كـISO بتاريخ 1899 (مثال 1899-12-30T13:54:51Z).
+     بنعرضه HH:MM بتوقيت القاهرة، عشان الشاشة ما تعرضش تاريخ 1899 ولا وقت غلط. */
+  function hm(v) {
+    var s = String(v === undefined || v === null ? "" : v);
+    if (!s) return "";
+    if (/^\d{1,2}:\d{2}/.test(s)) return ("0" + s).slice(-5).slice(0, 5);
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(s)) return s;
+    try {
+      var out = new Date(s).toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: false });
+      return /^\d{2}:\d{2}$/.test(out) ? out : s;
+    } catch (e) { return s; }
+  }
   function docKind(d) {
     var nm = String(d.fileName || d.fileUrl || d.title || "");
     var ext = (/\.([a-z0-9]{2,4})$/i.exec(nm) || [])[1];
@@ -111,7 +123,7 @@
         kv("الوردية", (function () {
           var sh = (hr.shifts || []).filter(function (x) { return String(x.id) === String(e.shiftId); })[0];
           if (!sh) return "";
-          return sh.name + " · " + (sh.startTime || "") + "–" + (sh.endTime || "") +
+          return sh.name + " · " + hm(sh.startTime) + "–" + hm(sh.endTime) +
             (num(sh.breakMinutes) ? " · راحة " + sh.breakMinutes + " د" : "") +
             (num(sh.graceMinutes) ? " · سماح " + sh.graceMinutes + " د" : "");
         })()) +

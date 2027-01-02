@@ -83,7 +83,7 @@ function load(env) {
     ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
     ' phonePunchCheck_: phonePunchCheck_, groupSwitchAccrualDays_: groupSwitchAccrualDays_,' +
     ' sickPayTier_: sickPayTier_, LEAVE_TYPE_DEFAULTS: LEAVE_TYPE_DEFAULTS, moneyAr_: moneyAr_, companyIdentity_: companyIdentity_, letterVars_: letterVars_, annualEntitlement_: annualEntitlement_,' +
-    ' LETTER_TEMPLATE_DEFAULTS: LETTER_TEMPLATE_DEFAULTS, attendanceAgainstShift_: attendanceAgainstShift_, shiftExpect_: shiftExpect_ };';
+    ' LETTER_TEMPLATE_DEFAULTS: LETTER_TEMPLATE_DEFAULTS, attendanceAgainstShift_: attendanceAgainstShift_, shiftExpect_: shiftExpect_, timeStr_: timeStr_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -702,6 +702,18 @@ function load(env) {
   ok('uploadLogo مصنّف على settings', /uploadLogo:\s*'settings'/.test(domain));
   ok('uploadLogo بيتطلب مجموعة settings.write', /uploadLogo:\s*'settings\.write'/.test(src));
   ok('فلتر hrData بيمسح أي جزء مش مسموح للدور', /HRDATA_KEY_DOMAIN\[k\]/.test(src) && /delete data\[k\]/.test(src));
+})();
+
+/* ---- أوقات الورديات: الشيت بيرجّعها ISO بتاريخ 1899 ---- */
+(function testShiftTimeStrings() {
+  console.log('\n[أوقات الورديات]');
+  var env = makeEnv();
+  var T = load(env);
+  ok('«16:00» بتفضل 16:00', T.timeStr_('16:00') === '16:00');
+  ok('«8:05» بتتظبط 08:05', T.timeStr_('8:05') === '08:05');
+  var iso = T.timeStr_('1899-12-30T13:54:51.000Z');
+  ok('قيمة الشيت ISO ما بترجعش بتاريخ 1899', String(iso).indexOf('1899') < 0, String(iso));
+  ok('الفاضي بيفضل فاضي', T.timeStr_('') === '');
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

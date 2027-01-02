@@ -1610,7 +1610,7 @@ function hrDataAll_(parts) {
   put('letters', function () { return readAll_('Letters'); });
   put('reviewCycles', function () { return reviewCycleRows_().map(function (c) { return merge_(c, { progress: cycleProgress_(c.id) }); }); });
   put('settings', function () { return settingRows_(); });
-  put('shifts', function () { return readAll_('Shifts'); });
+  put('shifts', function () { return shiftRows_(); });
   put('permissions', function () { return readAll_('Permissions'); });
   put('missions', function () { return readAll_('Missions'); });
   put('documents', function () { return readAll_('Documents'); });
@@ -2277,8 +2277,46 @@ function overtimeMinutesFor_(shift, checkIn, checkOut) {
   var extra = worked - pattern * 60;
   return extra > 0 ? Math.round(extra) : 0;
 }
+/* الشيت بيحوّل «16:00» لقيمة وقت، وبترجع لنا ISO تاريخ 1899 — لازم نرجّعها HH:MM
+   بتوقيت الشيت نفسه (توقيت القاهرة) عشان الشاشة ما تعرضش 1899-12-30T13:54:51Z. */
+function timeStr_(v) {
+  if (v === null || v === undefined || v === '') return '';
+  var s = String(v);
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) return ('0' + s).slice(-5).slice(0, 5);
+  var iso = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!iso) return s;
+  var tz = 'Africa/Cairo';
+  try {
+    if (typeof Session !== 'undefined' && Session && Session.getScriptTimeZone) {
+      var maybeTz = Session.getScriptTimeZone();
+      if (typeof maybeTz === 'string' && /^[A-Za-z]+\/[A-Za-z_]+$/.test(maybeTz)) tz = maybeTz;
+    }
+  } catch (e) {}
+  var d = new Date(s);
+  /* Intl الأول: بيحسب فرق التوقيت التاريخي صح (القاهرة 1899 = +2:05:09) وبيشتغل في V8 وNode */
+  try {
+    var intl = d.toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false });
+    if (/^\d{2}:\d{2}$/.test(String(intl))) return String(intl);
+  } catch (e) {}
+  try {
+    var out = Utilities.formatDate(d, tz, 'HH:mm');
+    if (/^\d{2}:\d{2}$/.test(String(out))) return String(out);
+  } catch (e) {}
+  /* لو مفيش Utilities (اختبارات) نرجّع الوقت زي ما هو بدل ما نكسر الشاشة */
+  return s;
+}
+function shiftRows_() {
+  return readAll_('Shifts').map(function (row) {
+    var c = merge_({}, row);
+    ['startTime', 'endTime', 'breakStart', 'breakEnd'].forEach(function (k) {
+      if (c[k] !== undefined && c[k] !== '') c[k] = timeStr_(c[k]);
+    });
+    return c;
+  });
+}
+
 function shiftOfEmp_(emp) {
-  var sh = readAll_('Shifts').filter(function (x) { return String(x.id) === String(emp && emp.shiftId); })[0];
+  var sh = shiftRows_().filter(function (x) { return String(x.id) === String(emp && emp.shiftId); })[0];
   return sh || null;
 }
 

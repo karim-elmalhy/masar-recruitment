@@ -1,6 +1,6 @@
 # حزمة اللصقة — ملف واحد
 
-آخر بناء: 2027-01-02 19:43 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
+آخر بناء: 2027-01-02 19:44 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
 
 الملف ده فيه كل حاجة: **الواجهة** (الملفات وبصماتها) + **الباك-إند** كامل جاهز للّصق + **SHA1** + **خطوات النشر**.
 
@@ -9,8 +9,8 @@
 ## 1) الباك-إند (إجباري — من غيره الشاشات الجديدة مش هتشتغل)
 
 - الملف: `apps-script/masar-backend.js`
-- **SHA1: `378c8c2e8f80200afcdc6f061dde9abb09a16aff`**
-- عدد الأسطر: **7495**
+- **SHA1: `bfe29cdcadf9e0afd4c5678305887f69b7d11e03`**
+- عدد الأسطر: **7533**
 
 ### الخطوات (5 دقايق)
 
@@ -54,15 +54,15 @@
 | `assets/dash-audit-v1.js` | f91aee506a23… | 263 |
 | `assets/dash-compliance-v1.js` | d9aff85fc4f8… | 398 |
 | `assets/dash-core-v13.js` | 21ffe101f849… | 2873 |
-| `assets/dash-cycles-v2.js` | 7e38c14a449b… | 322 |
+| `assets/dash-cycles-v2.js` | 6bf9ca99676d… | 322 |
 | `assets/dash-docs-v2.js` | aa16bd37c20f… | 244 |
 | `assets/dash-enterprise-v1.js` | c1e78a65d26f… | 1549 |
 | `assets/dash-file.js` | 8171b1d3ab56… | 464 |
 | `assets/dash-forms.js` | 3ac24c2ce264… | 609 |
-| `assets/dash-hr-leave.js` | 46ef59b763be… | 945 |
+| `assets/dash-hr-leave.js` | 72ce05555551… | 945 |
 | `assets/dash-hr-penalties.js` | 7311242debc6… | 181 |
 | `assets/dash-hr-v10.js` | 6681314451f3… | 417 |
-| `assets/dash-hr-v9.js` | e67d20191147… | 3365 |
+| `assets/dash-hr-v9.js` | 448aa93028af… | 3379 |
 | `assets/dash-kpi-v1.js` | 9e7c5c45b04b… | 167 |
 | `assets/dash-letters-v1.js` | 4f71c765a256… | 195 |
 | `assets/dash-modules-v1.js` | 6f0becc6ad58… | 340 |
@@ -75,7 +75,7 @@
 | `assets/dash-users-v1.js` | b9d1f783f6ed… | 163 |
 | `assets/dash-v3-screens.js` | a416e811cbad… | 751 |
 | `assets/dash-views.js` | 8081bf555cd5… | 545 |
-| `assets/dashboard.css` | d4f2f53b2b3d… | 436 |
+| `assets/dashboard.css` | b0997078d896… | 443 |
 | `assets/demo-portal-v1.js` | c46816f125bc… | 181 |
 | `assets/ds-brand-v2.css` | 5889bb608248… | 217 |
 | `assets/ds-c-nav-v1.css` | 53859c0cf20a… | 23 |
@@ -89,7 +89,7 @@
 | `assets/ds-v3-site.js` | 5c49e2dbae82… | 2 |
 | `assets/ds-v3.css` | 2f580eef5c9b… | 396 |
 | `assets/emp-file-v1.css` | 83cee96720a4… | 114 |
-| `assets/emp-file-v1.js` | 7786961ff2c9… | 324 |
+| `assets/emp-file-v1.js` | 0500b8987570… | 336 |
 | `assets/export-v1.js` | 0d7bbc6a43dd… | 75 |
 | `assets/fonts.css` | c3726e99f883… | 17 |
 | `assets/leave-math.js` | 812a9a8d5012… | 27 |
@@ -1731,7 +1731,7 @@ function hrDataAll_(parts) {
   put('letters', function () { return readAll_('Letters'); });
   put('reviewCycles', function () { return reviewCycleRows_().map(function (c) { return merge_(c, { progress: cycleProgress_(c.id) }); }); });
   put('settings', function () { return settingRows_(); });
-  put('shifts', function () { return readAll_('Shifts'); });
+  put('shifts', function () { return shiftRows_(); });
   put('permissions', function () { return readAll_('Permissions'); });
   put('missions', function () { return readAll_('Missions'); });
   put('documents', function () { return readAll_('Documents'); });
@@ -2398,8 +2398,46 @@ function overtimeMinutesFor_(shift, checkIn, checkOut) {
   var extra = worked - pattern * 60;
   return extra > 0 ? Math.round(extra) : 0;
 }
+/* الشيت بيحوّل «16:00» لقيمة وقت، وبترجع لنا ISO تاريخ 1899 — لازم نرجّعها HH:MM
+   بتوقيت الشيت نفسه (توقيت القاهرة) عشان الشاشة ما تعرضش 1899-12-30T13:54:51Z. */
+function timeStr_(v) {
+  if (v === null || v === undefined || v === '') return '';
+  var s = String(v);
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) return ('0' + s).slice(-5).slice(0, 5);
+  var iso = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!iso) return s;
+  var tz = 'Africa/Cairo';
+  try {
+    if (typeof Session !== 'undefined' && Session && Session.getScriptTimeZone) {
+      var maybeTz = Session.getScriptTimeZone();
+      if (typeof maybeTz === 'string' && /^[A-Za-z]+\/[A-Za-z_]+$/.test(maybeTz)) tz = maybeTz;
+    }
+  } catch (e) {}
+  var d = new Date(s);
+  /* Intl الأول: بيحسب فرق التوقيت التاريخي صح (القاهرة 1899 = +2:05:09) وبيشتغل في V8 وNode */
+  try {
+    var intl = d.toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false });
+    if (/^\d{2}:\d{2}$/.test(String(intl))) return String(intl);
+  } catch (e) {}
+  try {
+    var out = Utilities.formatDate(d, tz, 'HH:mm');
+    if (/^\d{2}:\d{2}$/.test(String(out))) return String(out);
+  } catch (e) {}
+  /* لو مفيش Utilities (اختبارات) نرجّع الوقت زي ما هو بدل ما نكسر الشاشة */
+  return s;
+}
+function shiftRows_() {
+  return readAll_('Shifts').map(function (row) {
+    var c = merge_({}, row);
+    ['startTime', 'endTime', 'breakStart', 'breakEnd'].forEach(function (k) {
+      if (c[k] !== undefined && c[k] !== '') c[k] = timeStr_(c[k]);
+    });
+    return c;
+  });
+}
+
 function shiftOfEmp_(emp) {
-  var sh = readAll_('Shifts').filter(function (x) { return String(x.id) === String(emp && emp.shiftId); })[0];
+  var sh = shiftRows_().filter(function (x) { return String(x.id) === String(emp && emp.shiftId); })[0];
   return sh || null;
 }
 

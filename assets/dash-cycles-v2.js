@@ -279,7 +279,7 @@
       "<h1>تقرير تقييم الأداء</h1>" +
       "<div class='muted'>" + esc(name) + (e.code ? " · " + esc(e.code) : "") + (e.jobTitle ? " · " + esc(e.jobTitle) : "") + "</div>" +
       "<div class='muted'>" + esc(c.name || "دورة تقييم") + " · " + esc(c.year || "") + " · " + esc(typeLabel(c.type)) +
-        (c.startDate && c.endDate ? " · الفترة " + esc(c.startDate) + " → " + esc(c.endDate) : "") + "</div>" +
+        (c.startDate && c.endDate ? " · الفترة " + esc(D.fmtDate(c.startDate)) + " → " + esc(D.fmtDate(c.endDate)) : "") + "</div>" +
       "<h2>البنود</h2><table><thead><tr><th>البند</th><th>تقييم الموظف الذاتي</th><th>تقييم المدير</th></tr></thead><tbody>" +
         rows.map(function (x) { return "<tr><td>" + esc(x[0]) + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td></tr>"; }).join("") +
         "<tr class='tot'><td>المتوسط من 5</td><td>" + esc(r.selfTotal || "—") + "</td><td>" + esc(r.total || "—") + "</td></tr>" +
