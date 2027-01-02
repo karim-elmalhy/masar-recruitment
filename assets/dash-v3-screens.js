@@ -434,7 +434,7 @@
     return {
       title: "الرواتب",
       crumb: "ملخص الرواتب لشهر " + monthLabel(month),
-      primary: '<input class="input" id="payMonth" type="month" value="' + esc(month) + '" style="width:auto"><button class="btn" type="button" data-act="pay-csv">تصدير</button><button class="btn primary" type="button" data-act="pay-generate">إنشاء مسير الرواتب</button>',
+      primary: '<input class="input" id="payMonth" type="month" aria-label="شهر الرواتب" value="' + esc(month) + '" style="width:auto"><button class="btn" type="button" data-act="pay-csv">تصدير</button><button class="btn primary" type="button" data-act="pay-generate">إنشاء مسير الرواتب</button>',
       html: hrGuard() + quality + kpis + '<div class="v3-row">' +
         card("تفاصيل الرواتب — " + monthLabel(month),
           (lines.length ? '<div class="table-wrap v3-pay-table"><table class="data"><thead><tr><th>الموظف</th><th>الأساسي</th><th>البدلات</th><th>الخصومات</th><th>الصافي</th></tr></thead><tbody>' + rows + "</tbody></table></div>"

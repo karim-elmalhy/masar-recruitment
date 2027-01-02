@@ -32,6 +32,8 @@
 <link rel="stylesheet" href="assets/ds-c-portal-v3.css">
 <link rel="stylesheet" href="assets/ds-olive-site-v1.css">
 <link rel="stylesheet" href="assets/ds-c-restore-v2.css">
+<link rel="stylesheet" href="assets/css/masar-tokens.css">
+<link rel="stylesheet" href="assets/css/masar-motion.css">
 <link rel="stylesheet" href="assets/ds-v3-site.css">
 <script src="assets/ds-v3-site.js"></script>
 </head>
@@ -40,7 +42,10 @@
 <header class="tm-top">
   <div class="mark" aria-hidden="true">م</div>
   <div class="who"><b id="tmName">—</b><span id="tmMeta">فريقي</span></div>
-  <button class="out" id="logoutBtn" type="button">خروج</button>
+  <div style="margin-inline-start:auto;display:flex;align-items:center;gap:8px">
+    <button class="out" type="button" data-mode-toggle aria-pressed="false">الوضع الليلي</button>
+    <button class="out" id="logoutBtn" type="button">خروج</button>
+  </div>
 </header>
 <div class="tm-wrap">
   <div class="tm-kpis" id="kpis"></div>

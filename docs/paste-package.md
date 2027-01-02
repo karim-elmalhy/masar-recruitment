@@ -1,6 +1,6 @@
 # حزمة اللصقة — ملف واحد
 
-آخر بناء: 2027-01-02 19:44 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
+آخر بناء: 2027-01-02 18:00 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
 
 الملف ده فيه كل حاجة: **الواجهة** (الملفات وبصماتها) + **الباك-إند** كامل جاهز للّصق + **SHA1** + **خطوات النشر**.
 
@@ -40,9 +40,9 @@
 
 | الملف | SHA1 (أول 12) | أسطر |
 |---|---|---|
-| `dashboard.html` | 9c61889c8c95… | 182 |
-| `index.html` | fe013b962472… | 315 |
-| `login.html` | 439af7c12573… | 151 |
+| `dashboard.html` | 2e1fd920b103… | 182 |
+| `index.html` | 50106504dd08… | 317 |
+| `login.html` | 1651782b0079… | 153 |
 | `config.js` | 4e9f188ae170… | 15 |
 | `assets/arabic-amount.js` | 674fdc1ac58d… | 97 |
 | `assets/brand-guide-v1.css` | 32af41ac4e37… | 384 |
@@ -73,7 +73,7 @@
 | `assets/dash-settings-v2.js` | 1fbc0d6f8c66… | 690 |
 | `assets/dash-setup-v1.js` | 15bc49ab9eb3… | 469 |
 | `assets/dash-users-v1.js` | b9d1f783f6ed… | 163 |
-| `assets/dash-v3-screens.js` | a416e811cbad… | 751 |
+| `assets/dash-v3-screens.js` | 3de78ae849e3… | 751 |
 | `assets/dash-views.js` | 8081bf555cd5… | 545 |
 | `assets/dashboard.css` | b0997078d896… | 443 |
 | `assets/demo-portal-v1.js` | c46816f125bc… | 181 |
@@ -86,8 +86,8 @@
 | `assets/ds-olive-v4.css` | 1fae6620d635… | 283 |
 | `assets/ds-rebuild-v1.css` | 4815286f14d8… | 259 |
 | `assets/ds-v3-site.css` | 05b9ed27d747… | 122 |
-| `assets/ds-v3-site.js` | 5c49e2dbae82… | 2 |
-| `assets/ds-v3.css` | 2f580eef5c9b… | 396 |
+| `assets/ds-v3-site.js` | c446475559b6… | 29 |
+| `assets/ds-v3.css` | 2d0c29d27fb5… | 396 |
 | `assets/emp-file-v1.css` | 83cee96720a4… | 114 |
 | `assets/emp-file-v1.js` | 0500b8987570… | 336 |
 | `assets/export-v1.js` | 0d7bbc6a43dd… | 75 |
@@ -96,13 +96,14 @@
 | `assets/letters-v1.css` | fbd472c8d38a… | 227 |
 | `assets/letters-v1.js` | ff3fa11781cd… | 134 |
 | `assets/masar-icons-v1.js` | 63692203a5d2… | 85 |
-| `assets/masar.css` | d92cbddd82e7… | 528 |
+| `assets/masar.css` | 30abf228fed8… | 528 |
 | `assets/masar.js` | 2c044b205bc4… | 619 |
 | `assets/money-ar-v1.js` | 7e9eda540207… | 31 |
 | `assets/portal-nav-v1.js` | 87ef8a61a9d0… | 77 |
 | `assets/session-guard-v1.js` | 58fa15b1e27f… | 58 |
 | `assets/shell-drawer-v1.js` | 67353ede2751… | 106 |
 | `assets/tabstrip-v1.js` | c864d19da180… | 28 |
+| `assets/css/masar-motion.css` | 4d50ee159019… | 103 |
 | `assets/css/masar-tokens.css` | a1b6a997eba5… | 59 |
 
 للتأكد إن اللايف مطابق للملفات المحلية:

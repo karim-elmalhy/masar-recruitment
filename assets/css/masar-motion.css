@@ -1,0 +1,102 @@
+/* ============================================================
+   مسار — وصفات الحركة (مكيّفة من transitions.dev حسب design/rules/motion.md)
+   - المدة القصوى في اللوحة: --duration-fast (250ms)
+   - الخصائص المتحركة: transform و opacity فقط
+   - الاتجاه: منطقي لـ RTL (دخول من inline-end)
+   - الحارس: prefers-reduced-motion مفعّل لكل وصفة
+   ============================================================ */
+
+/* 41 — Focus ring */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent, #6D4DF2);
+  outline-offset: 2px;
+  transition: outline-offset var(--duration-micro, 80ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.sidebar :where(a, button, [tabindex]):focus-visible {
+  outline-color: var(--accent-300, #B9A6FF);
+}
+
+/* 05 — Menu dropdown (.user-menu, .t-menu) */
+@keyframes masar-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.user-menu:not([hidden]),
+.t-menu:not([hidden]) {
+  animation: masar-menu-in var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transform-origin: top inline-start;
+}
+
+/* 06 — Modal (.modal-back, .modal) */
+@keyframes masar-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes masar-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-back:not([hidden]) {
+  animation: masar-backdrop-in var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.modal-back:not([hidden]) .modal {
+  animation: masar-modal-in var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* 44 — Drawer / sheet (enters from inline-end in RTL) */
+@keyframes masar-drawer-in {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+html[dir="ltr"] .drawer:not([hidden]) {
+  animation-name: masar-drawer-in-ltr;
+}
+@keyframes masar-drawer-in-ltr {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.drawer:not([hidden]) {
+  animation: masar-drawer-in var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* 22 — Toast (enters from inline-end bottom in RTL) */
+@keyframes masar-toast-in {
+  from { opacity: 0; transform: translate(-12px, 6px); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+.toast.show,
+.toast:not([hidden]) {
+  animation: masar-toast-in var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* 40 — Button loading (label kept, subtle pulse via opacity only) */
+.btn.is-loading {
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity var(--duration-micro, 80ms) var(--ease-in, cubic-bezier(0.4, 0, 1, 1));
+}
+
+/* 45 — Progress bar (fills from inline-start) */
+.progress i,
+.t-progress-fill {
+  transform-origin: inline-start center;
+  transition: transform var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* 47 — Chip add/remove & 54 — Table sort row */
+@keyframes masar-chip-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+.t-chip,
+.filter-chip {
+  animation: masar-chip-in var(--duration-quick, 150ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
