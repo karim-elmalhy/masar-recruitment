@@ -65,22 +65,31 @@
     }
 
     var body = rows.length
-      ? '<div class="table-wrap"><table class="data" id="slipTable"><thead><tr>' +
+      ? '<div class="table-wrap"><table class="data v3-slip-table" id="slipTable"><thead><tr>' +
           "<th>الموظف</th><th>الأساسي</th><th>البدلات</th><th>إضافي/مكافأة</th><th>الإجمالي</th>" +
-          "<th>غياب</th><th>تأمينات</th><th>ضريبة</th><th>سلفة</th><th>الصافي</th><th>مقابل الشهر اللي فات</th><th></th>" +
+          "<th>الخصومات</th><th>الصافي</th><th></th>" +
           "</tr></thead><tbody>" +
           rows.map(function (l) {
             var e = empById(l.employeeId);
+            var dedParts = [], dedLabels = [];
+            if (num0(l.absenceDeduction)) { dedParts.push(num0(l.absenceDeduction)); dedLabels.push("غياب " + money(l.absenceDeduction)); }
+            if (num0(l.employeeInsurance || l.insurance)) { dedParts.push(num0(l.employeeInsurance || l.insurance)); dedLabels.push("تأمينات " + money(l.employeeInsurance || l.insurance)); }
+            if (num0(l.tax)) { dedParts.push(num0(l.tax)); dedLabels.push("ضريبة " + money(l.tax)); }
+            if (num0(l.loanDeduction)) { dedParts.push(num0(l.loanDeduction)); dedLabels.push("سلفة " + money(l.loanDeduction)); }
+            if (num0(l.otherDeductions)) { dedParts.push(num0(l.otherDeductions)); dedLabels.push("أخرى " + money(l.otherDeductions)); }
+            if (num0(l.martyrsFund)) { dedParts.push(num0(l.martyrsFund)); dedLabels.push("شهداء " + money(l.martyrsFund)); }
+            var dedTotal = num0(l.absenceDeduction) + num0(l.employeeInsurance || l.insurance) + num0(l.tax) +
+              num0(l.martyrsFund) + num0(l.loanDeduction) + num0(l.otherDeductions);
             return '<tr data-slip-row="1">' +
-              '<td><div style="font-weight:700">' + esc(l.employeeName || (e ? e.name : "—")) + "</div>" +
-                '<div class="small muted">' + esc(e ? (e.code || "") + (e.jobTitle ? " · " + e.jobTitle : "") : "") + "</div></td>" +
-              "<td>" + esc(money(l.basic)) + "</td><td>" + esc(money(l.allowances)) + "</td>" +
-              "<td>" + esc(money(num0(l.overtime) + num0(l.bonus))) + "</td>" +
-              '<td style="font-weight:700">' + esc(money(num0(l.gross) || (num0(l.basic) + num0(l.allowances) + num0(l.overtime) + num0(l.bonus)))) + "</td>" +
-              "<td>" + esc(money(l.absenceDeduction)) + "</td><td>" + esc(money(l.employeeInsurance || l.insurance)) + "</td>" +
-              "<td>" + esc(money(l.tax)) + "</td><td>" + esc(money(l.loanDeduction)) + "</td>" +
-              '<td style="font-weight:800">' + esc(money(l.net)) + "</td>" +
-              "<td>" + deltaCell(l) + "</td>" +
+              '<td class="slip-emp"><div class="slip-name">' + esc(l.employeeName || (e ? e.name : "—")) + "</div>" +
+                '<div class="slip-code">' + esc(e ? (e.code || "—") : "—") + "</div>" +
+                '<div class="slip-title">' + esc(e && e.jobTitle ? e.jobTitle : "—") + "</div></td>" +
+              '<td class="slip-m">' + esc(money(l.basic)) + '</td><td class="slip-m">' + esc(money(l.allowances)) + "</td>" +
+              '<td class="slip-m">' + esc(money(num0(l.overtime) + num0(l.bonus))) + "</td>" +
+              '<td class="slip-m" style="font-weight:700">' + esc(money(num0(l.gross) || (num0(l.basic) + num0(l.allowances) + num0(l.overtime) + num0(l.bonus)))) + "</td>" +
+              '<td class="slip-m slip-ded" title="' + esc(dedLabels.join(" + ")) + '"><b>' + esc(money(dedTotal)) + "</b>" +
+                (dedParts.length ? '<span class="slip-ded-parts">' + esc(dedParts.join(" + ")) + "</span>" : "") + "</td>" +
+              '<td class="slip-m" style="font-weight:800">' + esc(money(l.net)) + "</td>" +
               '<td class="nowrap"><button class="btn small" data-act="print-payslip" data-id="' + esc(l.id) + '">كشف الراتب</button></td></tr>';
           }).join("") + "</tbody></table></div>"
       : '<div class="empty"><strong>مفيش رواتب محسوبة لـ' + esc(monthLabel(m)) + "</strong>افتح «دورات الرواتب» واضغط «تشغيل رواتب الشهر»، وبعدها هتلاقي كل مكوّن هنا.</div>";

@@ -335,3 +335,12 @@ html[dir="rtl"] .v3-kpi-top { justify-content: flex-end; }
 .v3-generic .v3-kpi-lbl { font-size: 13.5px; }
 .v3-generic .v3-card { margin-bottom: 14px; }
 .v3-generic .v3-card:last-child { margin-bottom: 0; }
+
+/* جدول تفاصيل الرواتب: عمود الموظف 3 سطور منفصلة، والأرقام في سطر واحد */
+.v3-slip-table td.slip-emp { min-width: 150px; max-width: 210px; }
+.v3-slip-table td.slip-emp > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+.v3-slip-table .slip-name { font-weight: 700; }
+.v3-slip-table .slip-code { font-size: 12px; color: var(--muted); font-family: var(--mono); direction: ltr; text-align: start; }
+.v3-slip-table .slip-title { font-size: 12px; color: var(--muted); }
+.v3-slip-table td.slip-m { white-space: nowrap; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.v3-slip-table td.slip-ded .slip-ded-parts { display: block; font-size: 12px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }

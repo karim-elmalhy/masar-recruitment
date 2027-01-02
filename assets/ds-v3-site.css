@@ -111,3 +111,11 @@ html[data-mode="dark"] .me-top, html[data-mode="dark"] .tm-top { background: lin
 .me-kpi .n, .tm-kpi .n { color: var(--accent-text) !important; }
 .me-row, .tm-row { border-color: var(--line); }
 .sr-mark { background: var(--grad) !important; color: #fff !important; }
+
+/* v3: مفيش أي ليمون/زيتون قديم على الصفحات العامة — كل الأكسنت من عيلة البنفسجي→تركواز */
+.hero.hero-dark, .site-hero { --hero-accent: #99F6E4; }
+html[data-mode="dark"] .hero, html[data-mode="dark"] .site-hero, html[data-mode="dark"] .hero.hero-dark { --hero-accent: #99F6E4; }
+.hero.hero-dark .hl, .site-hero .hl, .hero.hero-dark .stat-num, .site-hero .stat-num,
+.hero.hero-dark .eyebrow, .site-hero .eyebrow, .hero.hero-dark .eyebrow .dot, .site-hero .eyebrow .dot,
+.site-hero .hero-stats > div > b, .hero.hero-dark .hero-stats > div > b { color: #99F6E4 !important; }
+.hero.hero-dark .step-num, .site-hero .step-num { background: #CFFAF3 !important; color: #0F5E5A !important; }
