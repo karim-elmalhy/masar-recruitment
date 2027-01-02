@@ -789,6 +789,161 @@
     }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
   };
 
+  /* ======================= لوحة التحكم الشاملة ======================= */
+  /* كل كارت بيقرا من نفس مصفوفات S.hr اللي الشاشة بتقرا منها، أو من نفس
+     إجراء الباك-إند اللي الشاشة بتناديه — فالرقم على الكارت ما يخالفش الشاشة. */
+  function dArr(k) { var v = (S.hr || {})[k]; return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
+  function dToday() { return D.todayISO ? D.todayISO() : new Date().toISOString().slice(0, 10); }
+  function dMonth() { return D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7); }
+  function dActive() { return dArr("employees").filter(function (e) { return String(e.status) !== "ended"; }); }
+  function dPlural(n, w) { return D.pl ? D.pl(n, w) : (n + " " + w); }
+  function dashCard(o) {
+    /* o: { title, value, note, go, empty, tone } */
+    var val = o.empty ? '<span class="dash-empty">' + esc(o.empty) + "</span>" : '<div class="num">' + esc(o.value) + "</div>";
+    return '<button class="kpi dash-card" type="button" data-act="go" data-id="' + esc(o.go) + '">' +
+      '<div class="dash-title">' + esc(o.title) + "</div>" + val +
+      (o.note ? '<div class="hint">' + esc(o.note) + "</div>" : "") +
+      (o.tone ? '<span class="badge ' + o.tone + '" style="margin-top:4px">' + esc(o.badge || "") + "</span>" : "") +
+      "</button>";
+  }
+  function dashSections() {
+    var today = dToday(), month = dMonth();
+    var emps = dArr("employees"), active = dActive();
+    var att = dArr("attendance");
+    var todayAtt = att.filter(function (r) { return String(r.date || "").slice(0, 10) === today; });
+    var present = todayAtt.filter(function (r) { return r.status === "present" || r.status === "remote"; }).length;
+    var late = todayAtt.filter(function (r) { return r.status === "late"; }).length;
+    var absent = todayAtt.filter(function (r) { return r.status === "absent"; }).length;
+    var recorded = {};
+    todayAtt.forEach(function (r) { recorded[String(r.employeeId)] = true; });
+    var missing = active.filter(function (e) { return !recorded[String(e.id)]; }).length;
+
+    var leaves = dArr("leaves");
+    var pendingLeaves = leaves.filter(function (l) { return l.status === "pending"; }).length;
+    var monthLeaves = leaves.filter(function (l) { return String(l.fromDate || "").slice(0, 7) === month; }).length;
+    var bals = dArr("leaveBalances").filter(function (b) { return num(b.remaining !== undefined ? b.remaining : b.available) > 0; }).length;
+
+    var payLines = dArr("payroll").filter(function (l) { return String(l.month) === month; });
+    var payNet = 0, payCost = 0, payGross = 0;
+    payLines.forEach(function (l) {
+      payNet += num(l.net); payGross += num(l.gross) || (num(l.basic) + num(l.allowances) + num(l.overtime) + num(l.bonus));
+      payCost += num(l.costToCompany) || (num(l.gross) + num(l.employerInsurance));
+    });
+    var payStatus = payLines.length && payLines.every(function (l) { return l.status === "paid"; }) ? "مصروفة"
+      : payLines.length && payLines.every(function (l) { return l.status === "approved" || l.status === "paid"; }) ? "معتمدة" : "مسودة";
+
+    var openTasks = dArr("tasks").filter(function (t) { return t.status !== "done"; });
+    var overdue = openTasks.filter(function (t) { return t.dueDate && String(t.dueDate).slice(0, 10) < today; }).length;
+
+    /* فجوة المهارات: نفس قاعدة مصفوفة المهارات */
+    var es = dArr("employeeSkills"), js = dArr("jobSkills");
+    var curSkill = {};
+    es.forEach(function (x) { curSkill[String(x.employeeId) + "|" + String(x.skillId)] = num(x.level); });
+    var reqByTitle = {};
+    js.forEach(function (r) { (reqByTitle[String(r.jobTitle || "").trim()] = reqByTitle[String(r.jobTitle || "").trim()] || []).push(r); });
+    var gapCount = 0;
+    active.forEach(function (e) {
+      var reqs = reqByTitle[String(e.jobTitle || "").trim()] || [];
+      reqs.forEach(function (r) { if ((curSkill[String(e.id) + "|" + String(r.skillId)] || 0) < num(r.requiredLevel)) gapCount++; });
+    });
+
+    var devices = dArr("devices");
+    var lastSync = "";
+    devices.forEach(function (d) { if (d.lastSyncAt && d.lastSyncAt > lastSync) lastSync = d.lastSyncAt; });
+
+    var cycles = dArr("reviewCycles").filter(function (c) { return c.status !== "closed"; }).length;
+    var runningTrainings = dArr("trainings").filter(function (t) { return t.status === "running" || t.status === "open"; }).length;
+    var openReq = dArr("requests").filter(function (r) { return r.status === "open" || r.status === "in_progress"; }).length;
+    var openGrv = dArr("grievances").filter(function (g) { return g.status === "open" || g.status === "under_review"; }).length;
+    var custodyHeld = dArr("custody").filter(function (c) { return String(c.status) === "handed"; }).length;
+    var openJobs = (S.jobs || []).filter(function (j) { return j.status === "open"; }).length;
+    var candidates = (S.candidates || []).length;
+    var defs = dArr("reportDefs").length;
+    var skills = dArr("skills").length;
+    var accounts = dArr("accounts").length;
+
+    /* الأرقام اللي بتيجي من إجراءات: القيد، التأمينات، سجل الشاشات */
+    var dc = S.dash = S.dash || {};
+    var journal = dc["jrn:" + month], ins = dc["ins:" + month], slog = dc["slog:" + today];
+
+    var cards = [
+      dashCard({ title: "الموظفون", value: emps.length ? active.length : "", empty: emps.length ? "" : "لسه مفيش موظفين", note: emps.length ? emps.length + " ملف · " + dPlural(active.length, "على رأس العمل") : "ابدأ بإضافة أول موظف", go: "employees" }),
+      dashCard({ title: "الحضور النهاردة", value: todayAtt.length ? (present + late) : "", empty: todayAtt.length ? "" : "مفيش سجلات اليوم", note: todayAtt.length ? "حضور " + present + " · تأخير " + late + " · غياب " + absent + " · بدون سجل " + missing : "لسه محدش سجّل حضور", go: "attendance", tone: absent ? "warn" : "", badge: absent ? absent + " غايب" : "" }),
+      dashCard({ title: "الإجازات", value: leaves.length ? pendingLeaves : "", empty: leaves.length ? "" : "مفيش طلبات إجازة", note: leaves.length ? "بانتظار القرار " + pendingLeaves + " · طلبات الشهر " + monthLeaves + " · أرصدة متاحة " + bals : "ابدأ بطلب إجازة", go: "leave_requests", tone: pendingLeaves ? "warn" : "", badge: pendingLeaves ? "محتاجة قرار" : "" }),
+      dashCard({ title: "الرواتب — " + monthLabel(month), value: payLines.length ? m0(payNet) : "", empty: payLines.length ? "" : "لسه مفيش مسير للشهر", note: payLines.length ? payStatus + " · إجمالي " + m0(payGross) + " · تكلفة الشركة " + m0(payCost) : "شغّل رواتب الشهر من شاشة الرواتب", go: "payroll", tone: payLines.length && payStatus === "مسودة" ? "warn" : payLines.length ? "ok" : "", badge: payLines.length ? payStatus : "" }),
+      dashCard({ title: "القيد المحاسبي", value: journal && journal.accounts ? (journal.balanced ? "متوازن" : "غير متوازن") : "", empty: journal && journal.accounts ? "" : (journal && journal.error ? "مش متاح" : "بيتحمّل…"), note: journal && journal.accounts ? "مدين " + m0(journal.totals.debit) + " · دائن " + m0(journal.totals.credit) : "من سطور المسير وملف الترحيل", go: "payroll_journal", tone: journal && journal.accounts ? (journal.balanced ? "ok" : "bad") : "" }),
+      dashCard({ title: "ملف التأمينات", value: ins && ins.rows ? ins.count : "", empty: ins && ins.rows ? (ins.count ? "" : "مفيش تأمينات للشهر") : (ins && ins.error ? "مش متاح" : "بيتحمّل…"), note: ins && ins.rows && ins.count ? "إجمالي " + m0(ins.totals.total) + " · عامل " + m0(ins.totals.ee) : "حصة العامل وصاحب العمل", go: "payroll_insurance" }),
+      dashCard({ title: "المهام", value: dArr("tasks").length ? openTasks.length : "", empty: dArr("tasks").length ? "" : "مفيش مهام", note: dArr("tasks").length ? (overdue ? overdue + " متأخرة عن الاستحقاق" : "مفيش متأخر") : "أضف أول مهمة", go: "tasks", tone: overdue ? "bad" : "", badge: overdue ? overdue + " متأخرة" : "" }),
+      dashCard({ title: "المهارات", value: skills ? skills : "", empty: skills ? "" : "مفيش مهارات معرّفة", note: skills ? (js.length ? gapCount + " فجوة مهارة بين الموظفين ومتطلبات وظائفهم" : "مفيش متطلبات وظائف لسه") : "ابدأ بمكتبة المهارات", go: "skill_matrix", tone: gapCount ? "warn" : "", badge: gapCount ? gapCount + " فجوة" : "" }),
+      dashCard({ title: "سجل الشاشات", value: slog && slog.total !== undefined ? slog.total : "", empty: slog && slog.total !== undefined ? (slog.total ? "" : "مفيش نشاط النهاردة") : "بيتحمّل…", note: "زيارات النهاردة", go: "screen_log" }),
+      dashCard({ title: "أجهزة البصمة", value: devices.length ? devices.length : "", empty: devices.length ? "" : "مفيش أجهزة مسجلة", note: devices.length ? (lastSync ? "آخر سحب " + D.fmtDateTime(lastSync) : "مفيش سحب مسجل") : "سجّل أول جهاز", go: "devices" }),
+      dashCard({ title: "الموافقات", value: pendingLeaves, empty: "", note: pendingLeaves ? "طلبات إجازة بانتظار القرار" : "مفيش طلبات معلقة", go: "approvals" }),
+      dashCard({ title: "التقارير", value: defs ? defs : "", empty: defs ? "" : "مفيش تعريفات محفوظة", note: defs ? "تعريف تقرير محفوظ" : "اعمل أول تقرير من المنشئ", go: "report_builder" }),
+      dashCard({ title: "التوظيف", value: openJobs, empty: openJobs ? "" : "مفيش وظائف مفتوحة", note: dPlural(candidates, "مرشح"), go: "jobs" }),
+      dashCard({ title: "التدريب", value: runningTrainings ? runningTrainings : "", empty: runningTrainings ? "" : "مفيش برامج جارية", note: runningTrainings ? "برنامج جاري أو مفتوح" : "ابدأ ببرنامج", go: "training" }),
+      dashCard({ title: "الطلبات والشكاوى", value: openReq ? openReq : "", empty: openReq ? "" : "مفيش طلبات مفتوحة", note: openGrv ? openGrv + " تظلم مستني قرار" : "مفيش تظلمات معلقة", go: "requests" }),
+      dashCard({ title: "العهد والأصول", value: custodyHeld ? custodyHeld : "", empty: custodyHeld ? "" : "مفيش عهد مسلّمة", note: "عهد بحوزة الموظفين", go: "assets" }),
+      dashCard({ title: "الأداء", value: cycles ? cycles : "", empty: cycles ? "" : "مفيش دورات تقييم مفتوحة", note: "دورات تقييم جارية", go: "performance" }),
+      dashCard({ title: "شجرة الحسابات", value: accounts ? accounts : "", empty: accounts ? "" : "مفيش حسابات", note: accounts ? dArr("postingMap").length + " بند ترحيل" : "ابدأ بالشجرة", go: "accounts" })
+    ].join("");
+
+    var alerts = [];
+    if (pendingLeaves) alerts.push(dPlural(pendingLeaves, "طلب") + " إجازة مستنية قرارك.");
+    if (overdue) alerts.push(overdue + " مهمة متأخرة عن تاريخ الاستحقاق.");
+    if (absent) alerts.push(absent + " موظف مسجل غياب النهاردة.");
+    if (payLines.length && payStatus === "مسودة") alerts.push("مسير " + monthLabel(month) + " لسه مسودة — راجعه واعتمده.");
+    if (!emps.length) alerts.push("لسه مفيش ملفات موظفين — ابدأ بإضافة أول موظف.");
+    if (!accounts) alerts.push("شجرة الحسابات لسه فاضية — افتح الإعدادات المحاسبية.");
+
+    return {
+      cards: cards,
+      alerts: alerts
+    };
+  }
+
+  var origOverview = VIEWS.hr_overview;
+  VIEWS.hr_overview = function () {
+    var out = origOverview ? origOverview() : { title: "نظرة عامة", html: "" };
+    var sec = dashSections();
+    var today = dToday(), month = dMonth();
+    var dc = S.dash = S.dash || {};
+
+    /* تحميل أرقام الإجراءات مرة واحدة لكل يوم/شهر — نفس إجراءات الشاشات */
+    var need = [];
+    if (!dc["jrn:" + month]) { dc["jrn:" + month] = { loading: true }; need.push(D.api({ action: "payrollJournal", pin: S.pin, month: month }).then(function (r) { dc["jrn:" + month] = r; }).catch(function (e) { dc["jrn:" + month] = { error: (e && e.message) || "مش متاح" }; })); }
+    if (!dc["ins:" + month]) { dc["ins:" + month] = { loading: true }; need.push(D.api({ action: "insuranceFile", pin: S.pin, month: month }).then(function (r) { dc["ins:" + month] = r; }).catch(function (e) { dc["ins:" + month] = { error: (e && e.message) || "مش متاح" }; })); }
+    if (!dc["slog:" + today]) { dc["slog:" + today] = { loading: true }; need.push(D.api({ action: "screenLogList", pin: S.pin, params: { from: today, to: today, limit: 1 } }).then(function (r) { dc["slog:" + today] = r; }).catch(function (e) { dc["slog:" + today] = { error: (e && e.message) || "مش متاح" }; })); }
+
+    var dash = '<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>كل الوحدات</h2>' +
+      '<span class="spacer"></span><button class="btn small" data-act="go" data-id="reports_hub">لوحة التقارير</button></div>' +
+      '<div class="grid dash-grid">' + sec.cards + "</div>" +
+      '<p class="small muted" style="margin-top:10px">كل كارت بيفتح وحدته، والرقم محسوب من نفس بيانات الشاشة اللي بيفتحها.</p></div>';
+
+    var alertsCard = '<div class="card"><div class="card-head"><h2>محتاج انتباهك</h2></div>' +
+      (sec.alerts.length ? '<ul class="small" style="line-height:2;margin:0;padding-inline-start:18px">' + sec.alerts.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ul>"
+        : '<p class="small muted">كل حاجة تحت السيطرة.</p>') + "</div>";
+
+    /* نحط شريط الوحدات فوق محتوى النظرة العامة الأصلي، ونستبدل كارت التنبيهات القديم */
+    var marker = out.html.indexOf('<div class="grid kpis">');
+    if (marker >= 0) {
+      var endK = out.html.indexOf("</div>", marker);
+      /* نسيب كروت KPI الأصلية ونحط الشريط الجديد بعدها */
+      var insertAt = out.html.indexOf('<div class="grid two"', marker);
+      if (insertAt < 0) insertAt = out.html.length;
+      out.html = out.html.slice(0, insertAt) + dash + alertsCard + out.html.slice(insertAt);
+    } else {
+      out.html = dash + out.html;
+    }
+    out.after = function () {
+      if (out._after) out._after();
+      if (need.length) {
+        Promise.all(need).then(function () { D.render(); });
+      }
+    };
+    out._after = null;
+    return out;
+  };
+
   /* ======================= تسجيل فتح الشاشات ======================= */
 
   var lastLogged = "";

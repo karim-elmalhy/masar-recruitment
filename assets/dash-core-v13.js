@@ -2130,7 +2130,7 @@
     S.caps = res.capabilities || {};
     S.lastSync = new Date();
     var first = firstAllowedView();
-    S.view = S.view && navAllowed(groupOfView(S.view)) ? S.view : first;
+    S.view = S.view && S.view !== "overview" && navAllowed(groupOfView(S.view)) ? S.view : first;
     $("loginView").hidden = true;
     render();
     return loadHr().then(function () { render(); });
