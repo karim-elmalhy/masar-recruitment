@@ -83,7 +83,7 @@ var SHEETS = {
     'gross','insuranceBase','employeeInsurance','employerInsurance','taxBase','martyrsFund',
     'loanDeduction','loanIds','absentDays','unpaidLeaveDays','computedAt','costToCompany','itemsJson',
     /* خصم التأخير كان بيتحسب في الصافي ومش بيتخزن — يعني القسيمة بتقل من غير سطر يفسرها */
-    'lateMinutes','lateDeduction','lateBracket','partial','workedDays'],
+    'lateMinutes','lateDeduction','lateBracket','partial','workedDays','paidLeaveDays','periodFrom','periodTo'],
   Loans: ['id','employeeId','employeeName','amount','installments','monthlyDeduction','paidInstallments','appliedMonths',
     'remaining','startMonth','status','note','createdAt','updatedAt'],
   Reviews: ['id','employeeId','employeeName','cycleId','cycle','period','scoreWork','scoreQuality','scoreTeamwork',
@@ -128,7 +128,20 @@ var SHEETS = {
   /* ===== المرحلة السابعة: دورات التقييم ===== */
   DemoRequests: ['id','name','company','phone','email','employees','message','source','status','createdAt'],
   ReviewCycles: ['id','name','year','type','startDate','endDate','selfFrom','selfTo','managerFrom','managerTo',
-    'status','note','openedAt','closedAt','createdAt']
+    'status','note','openedAt','closedAt','createdAt'],
+  /* ===== v11: الحسابات والقيد المحاسبي، منشئ التقارير، سجل الشاشات، أجهزة البصمة ===== */
+  Accounts: ['id','code','name','type','parentCode','active','note','createdAt','updatedAt'],
+  PostingMap: ['id','key','label','debitAccount','creditAccount','active','note','updatedAt'],
+  ReportDefs: ['id','name','datasetId','columns','filters','sort','note','createdAt','updatedAt'],
+  Devices: ['id','name','serial','branch','locationId','status','lastSyncAt','note','createdAt','updatedAt'],
+  DeviceSyncLog: ['id','deviceId','at','by','count','note'],
+  ScreenLog: ['id','at','userId','userName','role','view','title'],
+  /* ===== v12: المهام والمهارات ===== */
+  Skills: ['id','code','name','category','description','active','createdAt','updatedAt'],
+  SkillScales: ['id','level','label','description','updatedAt'],
+  EmployeeSkills: ['id','employeeId','skillId','level','note','updatedAt'],
+  JobSkills: ['id','jobTitle','skillId','requiredLevel','note','updatedAt'],
+  Tasks: ['id','title','description','assigneeId','dueDate','status','priority','createdAt','updatedAt']
 };
 
 var STAGE_LABELS = {
@@ -352,6 +365,34 @@ function doPost(e) {
       case 'openCycle':       requireAction_(body, 'openCycle'); return json_(openReviewCycle_(body.id || ''));
       case 'closeCycle':      requireAction_(body, 'closeCycle'); return json_({ ok: true, cycle: saveReviewCycle_(merge_({ id: body.id }, { status: 'closed', closedAt: new Date().toISOString() })) });
       case 'submitManagerReview': requireAction_(body, 'submitManagerReview'); return json_({ ok: true, review: submitManagerReview_(body.id || '', body.scores || {}, body.note || '', body.reviewer || '') });
+      /* ===== v11: الحسابات والقيد المحاسبي، التأمينات، فحص الكشف، منشئ التقارير، سجل الشاشات، الأجهزة ===== */
+      case 'accountsData':    requireAction_(body, 'accountsData'); return json_(accountsData_());
+      case 'saveAccount':     requireAction_(body, 'saveAccount'); return json_({ ok: true, account: saveAccount_(body.account || {}) });
+      case 'deleteAccount':   requireAction_(body, 'deleteAccount'); return json_(deleteAccount_(body.id || ''));
+      case 'savePostingMap':  requireAction_(body, 'savePostingMap'); return json_(savePostingMap_(body.rows || []));
+      case 'payrollJournal':  requireAction_(body, 'payrollJournal'); return json_(payrollJournal_(body.month || ''));
+      case 'insuranceFile':   requireAction_(body, 'insuranceFile'); return json_(insuranceFile_(body.month || ''));
+      case 'payrollCheck':    requireAction_(body, 'payrollCheck'); return json_(payrollCheck_(body.month || ''));
+      case 'reportBuilderData': requireAction_(body, 'reportBuilderData'); return json_(reportBuilderData_());
+      case 'runReport':       requireAction_(body, 'runReport'); return json_(runReport_(body));
+      case 'saveReportDef':   requireAction_(body, 'saveReportDef'); return json_({ ok: true, def: saveReportDef_(body.def || {}) });
+      case 'deleteReportDef': requireAction_(body, 'deleteReportDef'); return json_(deleteReportDef_(body.id || ''));
+      case 'screenLogList':   requireAction_(body, 'screenLogList'); return json_(screenLogList_(body.params || {}));
+      case 'logScreen':       return json_(logScreen_(body));
+      case 'devicesData':     requireAction_(body, 'devicesData'); return json_(devicesData_());
+      case 'saveDevice':      requireAction_(body, 'saveDevice'); return json_({ ok: true, device: saveDevice_(body.device || {}) });
+      case 'deleteDevice':    requireAction_(body, 'deleteDevice'); return json_(deleteDevice_(body.id || ''));
+      /* ===== v12: المهام والمهارات ===== */
+      case 'skillsData':      requireAction_(body, 'skillsData'); return json_(skillsData_());
+      case 'saveSkill':       requireAction_(body, 'saveSkill'); return json_({ ok: true, skill: saveSkill_(body.skill || {}) });
+      case 'deleteSkill':     requireAction_(body, 'deleteSkill'); return json_(deleteSkill_(body.id || ''));
+      case 'saveSkillScale':  requireAction_(body, 'saveSkillScale'); return json_({ ok: true, scale: saveSkillScale_(body.scale || {}) });
+      case 'saveEmployeeSkill': requireAction_(body, 'saveEmployeeSkill'); return json_({ ok: true, item: saveEmployeeSkill_(body.item || {}) });
+      case 'deleteEmployeeSkill': requireAction_(body, 'deleteEmployeeSkill'); return json_(deleteEmployeeSkill_(body.id || ''));
+      case 'saveJobSkill':    requireAction_(body, 'saveJobSkill'); return json_({ ok: true, item: saveJobSkill_(body.item || {}) });
+      case 'deleteJobSkill':  requireAction_(body, 'deleteJobSkill'); return json_(deleteJobSkill_(body.id || ''));
+      case 'saveTask':        requireAction_(body, 'saveTask'); return json_({ ok: true, task: saveTask_(body.task || {}) });
+      case 'deleteTask':      requireAction_(body, 'deleteTask'); return json_(deleteTask_(body.id || ''));
       case 'ackReview':       return json_(acknowledgeReview_(body.token || '', body.id || '', body.comment || ''));
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
@@ -470,7 +511,9 @@ var ID_PREFIX = {
   Reviews: 'rev_', Objectives: 'obj_', Documents: 'doc_', Requests: 'req_',
   Letters: 'ltr_', Shifts: 'shift_', Permissions: 'perm_', Missions: 'mis_',
   Penalties: 'pen_', Grievances: 'grv_', Trainings: 'trn_', TrainingEnrollments: 'enr_',
-  Custody: 'cus_', OnboardingTasks: 'onb_', Users: 'usr_', ReviewCycles: 'cyc_'
+  Custody: 'cus_', OnboardingTasks: 'onb_', Users: 'usr_', ReviewCycles: 'cyc_',
+  Accounts: 'acc_', PostingMap: 'pm_', ReportDefs: 'rpt_', Devices: 'dev_', ScreenLog: 'sl_',
+  Skills: 'skl_', EmployeeSkills: 'esk_', JobSkills: 'jsk_', Tasks: 'tsk_'
 };
 
 /* معرّف بديل ثابت لسطر مش عنده id: بيعتمد على الكود أو رقم الصف في الشيت،
@@ -622,7 +665,11 @@ var HRDATA_KEY_DOMAIN = {
   penalties: 'relations', grievances: 'relations', trainings: 'training',
   trainingEnrollments: 'training', custody: 'assets', onboardingTasks: 'onboarding',
   jobs: 'jobs', candidates: 'candidates', logs: 'logs',
-  settings: 'settings'
+  settings: 'settings',
+  accounts: 'settings', postingMap: 'settings', reportDefs: 'reports',
+  devices: 'attendance', deviceSyncLog: 'attendance',
+  skills: 'performance', skillScales: 'performance', employeeSkills: 'performance',
+  jobSkills: 'performance', tasks: 'performance'
 };
 
 /* جزاء: بيتحفظ كمسودة أو معتمد. المعتمد بس هو اللي بيتخصم في الرواتب. */
@@ -1190,6 +1237,16 @@ function hrDataAll_() {
     jobs: readAll_('Jobs'),
     candidates: readAll_('Candidates'),
     logs: readAll_('Logs'),
+    accounts: (function () { seedAccounts_(); return readAll_('Accounts'); })(),
+    postingMap: readAll_('PostingMap'),
+    reportDefs: readAll_('ReportDefs'),
+    devices: readAll_('Devices'),
+    deviceSyncLog: readAll_('DeviceSyncLog'),
+    skills: (function () { seedSkills_(); return readAll_('Skills'); })(),
+    skillScales: (function () { seedSkills_(); return readAll_('SkillScales'); })(),
+    employeeSkills: readAll_('EmployeeSkills'),
+    jobSkills: readAll_('JobSkills'),
+    tasks: readAll_('Tasks'),
     capabilities: { reviewCycles: true, letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
   };
 }
@@ -1298,6 +1355,15 @@ var ACTION_DOMAIN = {
   openCycle: 'performance',
   closeCycle: 'performance',
   submitManagerReview: 'performance',
+  /* v11 */
+  accountsData: 'settings', saveAccount: 'settings', deleteAccount: 'settings', savePostingMap: 'settings',
+  payrollJournal: 'payroll', insuranceFile: 'payroll', payrollCheck: 'payroll',
+  reportBuilderData: 'core', runReport: 'core', saveReportDef: 'core', deleteReportDef: 'core',
+  screenLogList: 'audit', devicesData: 'attendance', saveDevice: 'attendance', deleteDevice: 'attendance',
+  skillsData: 'performance', saveSkill: 'performance', deleteSkill: 'performance', saveSkillScale: 'performance',
+  saveEmployeeSkill: 'performance', deleteEmployeeSkill: 'performance',
+  saveJobSkill: 'performance', deleteJobSkill: 'performance',
+  saveTask: 'performance', deleteTask: 'performance'
 };
 
 /* ---- الأدوار الإدارية فوق الـ PIN ----
@@ -1329,7 +1395,11 @@ var GROUP_OVERRIDE = {
   saveSetting: 'settings.write', saveSettings: 'settings.write', uploadLogo: 'settings.write', expiryAlerts: 'settings.read',
   leavePolicy: 'leaves.read', lettersData: 'letters.read', cyclesData: 'performance.read',
   settlement: 'employees.read',
-  salaryItems: 'payroll.read', leaveMovements: 'leaves.read'
+  salaryItems: 'payroll.read', leaveMovements: 'leaves.read',
+  accountsData: 'settings.read', payrollJournal: 'payroll.read', insuranceFile: 'payroll.read', payrollCheck: 'payroll.read',
+  reportBuilderData: 'reports.read', runReport: 'reports.read', saveReportDef: 'reports.write', deleteReportDef: 'reports.write',
+  screenLogList: 'audit.read', devicesData: 'attendance.read',
+  skillsData: 'performance.read'
 };
 Object.keys(ACTION_DOMAIN).forEach(function (a) {
   ACTION_GROUP[a] = GROUP_OVERRIDE[a] || (ACTION_DOMAIN[a] + '.write');
@@ -1340,9 +1410,10 @@ var ROLE_GROUPS = {
   hr_manager: ['core.read', 'recruitment.write', 'employees.read', 'employees.write', 'departments.write',
     'attendance.write', 'leaves.write', 'leaves.read', 'documents.write', 'requests.write',
     'performance.write', 'performance.read', 'letters.write', 'letters.read',
-    'relations.write', 'training.write', 'assets.write', 'onboarding.write'],
+    'relations.write', 'training.write', 'assets.write', 'onboarding.write',
+    'reports.read', 'reports.write', 'attendance.read'],
   payroll_officer: ['core.read', 'employees.read', 'payroll.write', 'payroll.run', 'payroll.bank',
-    'letters.read'],
+    'letters.read', 'payroll.read', 'reports.read', 'attendance.read'],
   recruiter: ['core.read', 'recruitment.write', 'employees.read'],
   /* المدير المباشر: بيقرا اللوحة، وبيوافق على إجازات وأذونات وطلبات فريقه بس.
      مفيش جزاءات ولا رواتب ولا إعدادات — دي قرارات مالك/HR. */
@@ -1373,8 +1444,11 @@ var ROLE_DATA = {
   hr_manager: ['employees', 'departments', 'attendance', 'shifts', 'permissions', 'missions',
     'leaves', 'leaveTypes', 'leaveBalances', 'holidays', 'approvalSteps',
     'reviews', 'objectives', 'reviewCycles', 'letters', 'letterTemplates',
-    'documents', 'requests', 'jobs', 'candidates', 'logs', 'relations', 'training', 'assets', 'onboarding'],
-  payroll_officer: ['employees', 'departments', 'attendance', 'payroll', 'loans', 'letters', 'letterTemplates'],
+    'documents', 'requests', 'jobs', 'candidates', 'logs', 'relations', 'training', 'assets', 'onboarding',
+    'accounts', 'postingMap', 'reportDefs', 'devices', 'deviceSyncLog',
+    'skills', 'skillScales', 'employeeSkills', 'jobSkills', 'tasks'],
+  payroll_officer: ['employees', 'departments', 'attendance', 'payroll', 'loans', 'letters', 'letterTemplates',
+    'accounts', 'postingMap', 'reportDefs'],
   recruiter: ['jobs', 'candidates', 'logs', 'departments'],
   manager: ['employees', 'departments', 'leaves', 'permissions', 'missions', 'requests',
     'attendance', 'leaveTypes', 'leaveBalances', 'approvalSteps', 'shifts', 'holidays', 'settings'],
@@ -2218,7 +2292,8 @@ var SETTING_DEFAULTS = [
   { key: 'company.taxId', value: '', label: 'الرقم الضريبي', note: '' },
   { key: 'company.insuranceNo', value: '', label: 'الرقم التأميني للمنشأة', note: 'لو فاضي بيتطبع «تحت الإنشاء» ونقاط.' },
   { key: 'company.logoUrl', value: '', label: 'رابط اللوجو (Drive أو أي رابط مباشر)', note: 'بيتطبع بحجم الطباعة، مش مصغّر.' },
-  { key: 'company.legalLine', value: '', label: 'سطر إضافي تحت اسم الشركة', note: '' }
+  { key: 'company.legalLine', value: '', label: 'سطر إضافي تحت اسم الشركة', note: '' },
+  { key: 'company.goLiveDate', value: '', label: 'تاريخ بدء العمل على النظام', note: 'الأيام اللي قبل التاريخ ده مش محسوبة غياب في الرواتب. سيبه فاضي لو الشركة شغالة من زمان.' }
 ];
 
 /* ---------- كاش داخل التشغيل الواحد (عشان القراءة من الشيت تبقى مرة واحدة) ---------- */
@@ -3361,21 +3436,47 @@ function monthlyTaxFor_(monthlyTaxable) {
 
 /* أيام الغياب والإجازات بدون راتب في الشهر */
 function monthAttendanceFor_(employeeId, month) {
-  var absent = 0, unpaidDays = 0;
+  var absent = 0, unpaidDays = 0, paidLeaveDays = 0;
   var period = payrollPeriod_(month);
-  readAll_('Attendance').forEach(function (r) {
-    if (String(r.employeeId) !== String(employeeId)) return;
-    var d = String(r.date).slice(0, 10);
-    if (d < period.from || d > period.to) return;
-    if (r.status === 'absent') absent++;
-  });
+  /* تاريخ بدء العمل على النظام: الأيام اللي قبله مش غياب — الشركة ما كانتش شغالة عليه */
+  var goLive = String(settingVal_('company.goLiveDate', '') || '').slice(0, 10);
+  var emp = readAll_('Employees').filter(function (e) { return String(e.id) === String(employeeId); })[0] || {};
+  var hire = String(emp.hireDate || '').slice(0, 10);
+  var start = period.from;
+  if (goLive && goLive > start) start = goLive;
+  if (hire && hire > start) start = hire;
+  /* أيام الإجازات المعتمدة داخل الفترة: تمنع خصم الغياب في نفس اليوم */
+  var leaveDays = {};
+  var paidLeave = 0;
   readAll_('Leaves').forEach(function (l) {
     if (String(l.employeeId) !== String(employeeId)) return;
     if (l.status !== 'approved') return;
-    if (String(l.fromDate).slice(0, 7) !== String(month) && String(l.toDate).slice(0, 7) !== String(month)) return;
-    if (String(l.type) === 'unpaid') unpaidDays += numOr0_(l.workDays || l.days);
+    var a = String(l.fromDate || '').slice(0, 10), b = String(l.toDate || a).slice(0, 10);
+    if (!a) return;
+    var d = new Date(a + 'T00:00:00Z'), end = new Date(b + 'T00:00:00Z');
+    var guard = 0;
+    while (d <= end && guard < 400) {
+      var iso = d.toISOString().slice(0, 10);
+      if (iso >= period.from && iso <= period.to) leaveDays[iso] = true;
+      d.setUTCDate(d.getUTCDate() + 1); guard++;
+    }
+    if (String(l.type) === 'unpaid') {
+      unpaidDays += numOr0_(l.workDays || l.days);
+    } else {
+      paidLeave += numOr0_(l.workDays || l.days);
+    }
   });
-  return { absentDays: absent, unpaidDays: unpaidDays };
+  readAll_('Attendance').forEach(function (r) {
+    if (String(r.employeeId) !== String(employeeId)) return;
+    var d = String(r.date).slice(0, 10);
+    if (d < start || d > period.to) return;
+    if (r.status !== 'absent') return;
+    if (leaveDays[d]) return;   /* إجازة معتمدة في نفس اليوم: مش غياب */
+    absent++;
+  });
+  paidLeaveDays = paidLeave;
+  return { absentDays: absent, unpaidDays: unpaidDays, paidLeaveDays: paidLeaveDays,
+    periodFrom: period.from, periodTo: period.to, countFrom: start };
 }
 
 /* سلفة الموظف: القسط الشهري المستحق في الشهر ده */
@@ -3743,7 +3844,8 @@ function computePayrollLine_(input) {
     absenceDeduction: absenceDeduction,
     lateMinutes: lateMinutes, lateDeduction: lateDeduction, lateBracket: lateCalc.bracketId || '',
     partial: isPartial ? '1' : '0', workedDays: isPartial ? prorataWorkedDays : workDays,
-    absentDays: att.absentDays, unpaidLeaveDays: att.unpaidDays,
+    absentDays: att.absentDays, unpaidLeaveDays: att.unpaidDays, paidLeaveDays: att.paidLeaveDays || 0,
+    periodFrom: att.periodFrom || '', periodTo: att.periodTo || '',
     net: net,
     costToCompany: costToCompany,
     itemsJson: useItems ? JSON.stringify(items.map(function (it) {
@@ -3870,7 +3972,7 @@ function runPayroll_(month) {
     made++;
     total += numOr0_(line.net);
   });
-  return { month: month, runId: runId, created: made, skipped: skipped, totalNet: Math.round(total * 100) / 100 };
+  return { month: month, runId: runId, created: made, skipped: skipped, totalNet: Math.round(total * 100) / 100, period: payrollPeriod_(month) };
 }
 
 function payrollRuns_(month) {
@@ -4055,6 +4157,10 @@ function payslipFor_(month, employeeId) {
     employerInsurance: numOr0_(line.employerInsurance),
     costToCompany: numOr0_(line.costToCompany) || Math.round((numOr0_(line.gross) + numOr0_(line.employerInsurance)) * 100) / 100,
     insuranceBase: numOr0_(line.insuranceBase),
+    attendance: {
+      absentDays: numOr0_(line.absentDays), paidLeaveDays: numOr0_(line.paidLeaveDays),
+      unpaidLeaveDays: numOr0_(line.unpaidLeaveDays), periodFrom: line.periodFrom || '', periodTo: line.periodTo || ''
+    },
     status: line.status
   };
 }
@@ -5795,4 +5901,635 @@ function seedAuditSettings_() {
     }
   });
   return { ok: true, keys: seeds.map(function (s) { return s[0]; }) };
+}
+
+/* =====================================================================
+   v11 — الحسابات والقيد المحاسبي، ملف التأمينات، فحص كشف الراتب،
+   منشئ التقارير وتعريفاته المحفوظة، سجل الشاشات، أجهزة البصمة.
+   ===================================================================== */
+
+/* ---------- شجرة الحسابات: بذور عامة قابلة للتعديل، مش أرقام شركة ---------- */
+var ACCOUNT_DEFAULTS = [
+  { code: '1100', name: 'النقدية بالخزينة', type: 'asset' },
+  { code: '1200', name: 'البنوك', type: 'asset' },
+  { code: '2100', name: 'مستحقات الرواتب (صافي للموظفين)', type: 'liability' },
+  { code: '2200', name: 'التأمينات الاجتماعية مستحقة', type: 'liability' },
+  { code: '2300', name: 'مصلحة الضرائب — كسب العمل مستحق', type: 'liability' },
+  { code: '2400', name: 'صندوق تكريم الشهداء مستحق', type: 'liability' },
+  { code: '2500', name: 'سلف العاملين', type: 'asset' },
+  { code: '2600', name: 'خصومات وجزاءات مستحقة', type: 'liability' },
+  { code: '5100', name: 'مصروف الرواتب والأجور', type: 'expense' },
+  { code: '5200', name: 'حصة صاحب العمل في التأمينات', type: 'expense' }
+];
+var POSTING_DEFAULTS = [
+  { key: 'salary', label: 'الرواتب والبدلات والإضافي والمكافآت', debitAccount: '5100', creditAccount: '2100' },
+  { key: 'absence', label: 'خصم الغياب', debitAccount: '2100', creditAccount: '5100' },
+  { key: 'late', label: 'خصم التأخير', debitAccount: '2100', creditAccount: '5100' },
+  { key: 'insurance_ee', label: 'تأمينات — حصة العامل', debitAccount: '', creditAccount: '2200' },
+  { key: 'insurance_er', label: 'تأمينات — حصة صاحب العمل', debitAccount: '5200', creditAccount: '2200' },
+  { key: 'tax', label: 'ضريبة كسب العمل', debitAccount: '', creditAccount: '2300' },
+  { key: 'martyrs', label: 'صندوق تكريم الشهداء', debitAccount: '', creditAccount: '2400' },
+  { key: 'loans', label: 'أقساط السلف', debitAccount: '', creditAccount: '2500' },
+  { key: 'other', label: 'خصومات أخرى وجزاءات', debitAccount: '', creditAccount: '2600' }
+];
+var ACCOUNT_TYPES = { asset: 'أصول', liability: 'التزامات', equity: 'حقوق ملكية', expense: 'مصروفات', revenue: 'إيرادات' };
+
+function seedAccounts_() {
+  if (!readAll_('Accounts').length) {
+    ACCOUNT_DEFAULTS.forEach(function (a) {
+      appendRow_('Accounts', merge_(a, { id: uid_(), parentCode: '', active: '1', note: '', createdAt: nowIso_(), updatedAt: nowIso_() }));
+    });
+  }
+  if (!readAll_('PostingMap').length) {
+    POSTING_DEFAULTS.forEach(function (p) {
+      appendRow_('PostingMap', merge_(p, { id: uid_(), active: '1', note: '', updatedAt: nowIso_() }));
+    });
+  }
+}
+
+function accountsData_() {
+  seedAccounts_();
+  return { ok: true, accounts: readAll_('Accounts'), postingMap: readAll_('PostingMap'), types: ACCOUNT_TYPES };
+}
+
+function saveAccount_(a) {
+  var code = String(a.code || '').trim();
+  var name = String(a.name || '').trim();
+  if (!code) throw new Error('كود الحساب مطلوب');
+  if (!name) throw new Error('اسم الحساب مطلوب');
+  if (!ACCOUNT_TYPES[a.type]) throw new Error('نوع الحساب غير معروف');
+  var dup = readAll_('Accounts').filter(function (x) { return String(x.code) === code && String(x.id) !== String(a.id || ''); })[0];
+  if (dup) throw new Error('كود الحساب ' + code + ' مستخدم بالفعل (' + dup.name + ')');
+  var rec = merge_({}, a);
+  rec.code = code; rec.name = name; rec.type = a.type;
+  rec.active = String(a.active === '0' || a.active === 'false') ? '0' : '1';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Accounts', rec.id);
+    if (!cur) throw new Error('الحساب مش موجود');
+    rec = merge_(cur, rec);
+    rec.updatedAt = nowIso_();
+    updateRow_('Accounts', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('Accounts', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteAccount_(id) {
+  var row = findRow_('Accounts', id);
+  if (!row) throw new Error('الحساب مش موجود');
+  var used = readAll_('PostingMap').filter(function (p) {
+    return String(p.debitAccount) === String(row.code) || String(p.creditAccount) === String(row.code);
+  });
+  if (used.length) throw new Error('الحساب مستخدم في ملف الترحيل (' + used.length + ' بند) — غيّر الترحيل الأول');
+  deleteRow_('Accounts', id);
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+function savePostingMap_(rows) {
+  seedAccounts_();
+  var accounts = readAll_('Accounts');
+  var codes = {};
+  accounts.forEach(function (a) { codes[String(a.code)] = true; });
+  var saved = 0;
+  (rows || []).forEach(function (r) {
+    var cur = readAll_('PostingMap').filter(function (x) { return String(x.key) === String(r.key); })[0];
+    if (!cur) return;
+    var d = String(r.debitAccount || '').trim(), c = String(r.creditAccount || '').trim();
+    if (d && !codes[d]) throw new Error('حساب المدين ' + d + ' مش موجود في شجرة الحسابات');
+    if (c && !codes[c]) throw new Error('حساب الدائن ' + c + ' مش موجود في شجرة الحسابات');
+    cur.debitAccount = d; cur.creditAccount = c;
+    cur.updatedAt = nowIso_();
+    updateRow_('PostingMap', cur);
+    saved++;
+  });
+  cacheClear_();
+  return { ok: true, saved: saved };
+}
+
+/* ---------- القيد المحاسبي لكشف الراتب ---------- */
+function payrollJournal_(month) {
+  seedAccounts_();
+  var lines = readAll_('Payroll').filter(function (r) { return String(r.month) === String(month); });
+  if (!lines.length) throw new Error('مفيش سطر رواتب للشهر ' + month);
+  var accounts = readAll_('Accounts');
+  var accByCode = {};
+  accounts.forEach(function (a) { accByCode[String(a.code)] = a; });
+  var map = {};
+  readAll_('PostingMap').forEach(function (p) { map[String(p.key)] = p; });
+  var rows = [];
+  var t = { debit: 0, credit: 0 };
+  function add(key, debit, credit, memo) {
+    if (!debit && !credit) return;
+    var p = map[key] || {};
+    if (debit) {
+      var code = String(p.debitAccount || '');
+      if (!code) throw new Error('بند الترحيل «' + (p.label || key) + '» مالوش حساب مدين — اضبطه من شجرة الحسابات');
+      rows.push({ account: code, accountName: (accByCode[code] && accByCode[code].name) || code, debit: Math.round(debit * 100) / 100, credit: 0, memo: memo });
+      t.debit += debit;
+    }
+    if (credit) {
+      var ccode = String(p.creditAccount || '');
+      if (!ccode) throw new Error('بند الترحيل «' + (p.label || key) + '» مالوش حساب دائن — اضبطه من شجرة الحسابات');
+      rows.push({ account: ccode, accountName: (accByCode[ccode] && accByCode[ccode].name) || ccode, debit: 0, credit: Math.round(credit * 100) / 100, memo: memo });
+      t.credit += credit;
+    }
+  }
+  var sums = { gross: 0, net: 0, absence: 0, late: 0, ee: 0, er: 0, tax: 0, martyrs: 0, loans: 0, other: 0 };
+  lines.forEach(function (l) {
+    var gross = numOr0_(l.gross) || (numOr0_(l.basic) + numOr0_(l.allowances) + numOr0_(l.overtime) + numOr0_(l.bonus));
+    sums.gross += gross;
+    sums.net += numOr0_(l.net);
+    sums.absence += numOr0_(l.absenceDeduction);
+    sums.late += numOr0_(l.lateDeduction);
+    sums.ee += numOr0_(l.employeeInsurance || l.insurance);
+    sums.er += numOr0_(l.employerInsurance);
+    sums.tax += numOr0_(l.tax);
+    sums.martyrs += numOr0_(l.martyrsFund);
+    sums.loans += numOr0_(l.loanDeduction);
+    sums.other += numOr0_(l.otherDeductions);
+  });
+  add('salary', sums.gross, 0, 'إجمالي الرواتب والبدلات والإضافي والمكافآت — ' + lines.length + ' موظف');
+  add('absence', 0, sums.absence, 'خصم الغياب');
+  add('late', 0, sums.late, 'خصم التأخير');
+  add('insurance_ee', 0, sums.ee, 'تأمينات — حصة العامل');
+  add('insurance_er', sums.er, sums.er, 'تأمينات — حصة صاحب العمل');
+  add('tax', 0, sums.tax, 'ضريبة كسب العمل');
+  add('martyrs', 0, sums.martyrs, 'صندوق تكريم الشهداء');
+  add('loans', 0, sums.loans, 'أقساط السلف');
+  add('other', 0, sums.other, 'خصومات أخرى وجزاءات');
+  add('salary', 0, sums.net, 'صافي الرواتب المستحق للموظفين');
+  /* تجميع حسب الحساب */
+  var byAcc = {};
+  rows.forEach(function (r) {
+    var k = r.account;
+    if (!byAcc[k]) byAcc[k] = { account: r.account, accountName: r.accountName, debit: 0, credit: 0 };
+    byAcc[k].debit += r.debit; byAcc[k].credit += r.credit;
+  });
+  var agg = Object.keys(byAcc).sort().map(function (k) {
+    var a = byAcc[k];
+    a.debit = Math.round(a.debit * 100) / 100; a.credit = Math.round(a.credit * 100) / 100;
+    return a;
+  });
+  var td = Math.round(t.debit * 100) / 100, tc = Math.round(t.credit * 100) / 100;
+  return {
+    ok: true, month: month, lines: rows, accounts: agg,
+    totals: { debit: td, credit: tc }, balanced: Math.abs(td - tc) < 0.01,
+    status: lines.every(function (l) { return l.status === 'paid'; }) ? 'paid' : lines.every(function (l) { return l.status === 'approved' || l.status === 'paid'; }) ? 'approved' : 'draft'
+  };
+}
+
+/* ---------- ملف التأمينات الشهري ---------- */
+function insuranceFile_(month) {
+  var lines = readAll_('Payroll').filter(function (r) { return String(r.month) === String(month); });
+  if (!lines.length) throw new Error('مفيش سطر رواتب للشهر ' + month);
+  var emps = {};
+  readAll_('Employees').forEach(function (e) { emps[String(e.id)] = e; });
+  var rows = [];
+  var tot = { base: 0, ee: 0, er: 0, total: 0 };
+  lines.forEach(function (l) {
+    var e = emps[String(l.employeeId)] || {};
+    var base = numOr0_(l.insuranceBase);
+    var ee = numOr0_(l.employeeInsurance || l.insurance);
+    var er = numOr0_(l.employerInsurance);
+    if (!base && !ee && !er) return;
+    rows.push({
+      employeeId: l.employeeId, code: e.code || '', name: e.name || l.employeeName || '',
+      insuranceNo: e.insuranceNo || '', nationalId: e.nationalId || '',
+      base: base, ee: ee, er: er, total: Math.round((ee + er) * 100) / 100
+    });
+    tot.base += base; tot.ee += ee; tot.er += er;
+  });
+  rows.sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+  tot.base = Math.round(tot.base * 100) / 100; tot.ee = Math.round(tot.ee * 100) / 100;
+  tot.er = Math.round(tot.er * 100) / 100; tot.total = Math.round((tot.ee + tot.er) * 100) / 100;
+  return { ok: true, month: month, rows: rows, totals: tot, count: rows.length };
+}
+
+/* ---------- فحص كشف الراتب قبل الاعتماد ---------- */
+function payrollCheck_(month) {
+  var lines = readAll_('Payroll').filter(function (r) { return String(r.month) === String(month); });
+  var emps = readAll_('Employees');
+  var notes = [];
+  var period = payrollPeriod_(month);
+  function note(severity, code, message, employeeId) { notes.push({ severity: severity, code: code, message: message, employeeId: employeeId || '' }); }
+  if (!lines.length) { note('block', 'no_run', 'مفيش مسير رواتب للشهر ' + month + ' — شغّل الرواتب الأول.'); return { ok: true, month: month, period: period, notes: notes, blockers: 1, infos: 0 }; }
+  var today = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+  var monthEnd = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  var endIso = month + '-' + (monthEnd < 10 ? '0' : '') + monthEnd;
+  if (today <= endIso) note('info', 'open_month', 'الشهر لسه جاري (' + today + '). الأيام اللي ما خلصتش مش محسوبة غياب — الفحص والخصم على الأيام المسجلة بس.');
+  /* الفترة المحاسبية ظاهرة: من/إلى — وأيام قبل بدء العمل أو قبل التعيين مش غياب */
+  var goLive = String(settingVal_('company.goLiveDate', '') || '').slice(0, 10);
+  if (goLive && period.from < goLive) {
+    note('info', 'pre_golive', 'فترة الرواتب (' + period.from + ' → ' + period.to + ') بتبدأ قبل تاريخ بدء العمل (' + goLive + '). الأيام اللي قبل بدء العمل مش محسوبة غياب.');
+  }
+  var preHire = emps.filter(function (e) {
+    if (String(e.status) !== 'active') return false;
+    var h = String(e.hireDate || '').slice(0, 10);
+    return h && h > period.from && h <= period.to;
+  });
+  if (preHire.length) {
+    note('info', 'pre_hire', 'فترة الرواتب بتبدأ قبل تعيين ' + preHire.length + ' موظف (' + preHire.slice(0, 3).map(function (e) { return e.name; }).join('، ') + '). الأيام اللي قبل التعيين مش محسوبة غياب.');
+  }
+  var lineEmp = {};
+  lines.forEach(function (l) { lineEmp[String(l.employeeId)] = l; });
+  var active = emps.filter(function (e) { return String(e.status) === 'active'; });
+  active.forEach(function (e) {
+    if (!lineEmp[String(e.id)]) note('block', 'missing_line', 'موظف نشط مش في المسير: ' + (e.name || '') + ' (' + (e.code || '') + ').', e.id);
+  });
+  lines.forEach(function (l) {
+    var e = emps.filter(function (x) { return String(x.id) === String(l.employeeId); })[0] || {};
+    var nm = e.name || l.employeeName || '';
+    if (numOr0_(l.net) < 0) note('block', 'negative_net', 'صافي الراتب سالب للموظف ' + nm + ' (' + numOr0_(l.net) + ') — راجع الخصومات.', l.employeeId);
+    if (e.contractEnd && String(e.contractEnd).slice(0, 10) < month + '-01' && String(e.status) === 'active') {
+      note('block', 'contract_ended', 'عقد ' + nm + ' منتهي في ' + String(e.contractEnd).slice(0, 10) + ' — عدّل حالته أو مدّ العقد.', l.employeeId);
+    }
+    if (numOr0_(l.absenceDeduction) > 0) note('info', 'absence', 'خصم غياب ' + (numOr0_(l.absentDays) || '؟') + ' يوم للموظف ' + nm + ' بقيمة ' + numOr0_(l.absenceDeduction) + '.', l.employeeId);
+    if (numOr0_(l.paidLeaveDays) > 0) note('info', 'paid_leave', 'إجازة مدفوعة ' + numOr0_(l.paidLeaveDays) + ' يوم للموظف ' + nm + ' — سطر مستقل ومش بتتحول لغياب.', l.employeeId);
+    if (numOr0_(l.absentDays) > 0 && numOr0_(l.paidLeaveDays) > 0) note('info', 'leave_absent_overlap', 'الموظف ' + nm + ' عنده غياب وإجازة مدفوعة في نفس الفترة — راجع التواريخ.', l.employeeId);
+    if (!e.nationalId) note('info', 'no_national', 'الرقم القومي ناقص في ملف ' + nm + '.', l.employeeId);
+    if (!e.insuranceNo && (numOr0_(l.insuranceBase) > 0 || numOr0_(l.employeeInsurance || l.insurance) > 0)) note('info', 'no_insurance', 'رقم التأمين ناقص في ملف ' + nm + ' رغم خصم التأمينات.', l.employeeId);
+    if (!e.bankAccount) note('info', 'no_bank', 'حساب البنك ناقص في ملف ' + nm + ' — مش هيدخل ملف البنك.', l.employeeId);
+  });
+  var blockers = notes.filter(function (n) { return n.severity === 'block'; }).length;
+  var infos = notes.length - blockers;
+  return { ok: true, month: month, period: period, notes: notes, blockers: blockers, infos: infos };
+}
+
+/* ---------- منشئ التقارير ---------- */
+var REPORT_DATASETS = {
+  employees: {
+    label: 'الموظفون',
+    fields: [['code','الكود'],['name','الاسم'],['department','الإدارة'],['jobTitle','المسمى'],['hireDate','تاريخ التعيين'],['status','الحالة'],['basicSalary','الأساسي'],['allowances','البدلات'],['phone','الموبايل'],['email','الإيميل'],['contractEnd','انتهاء العقد'],['insuranceNo','الرقم التأميني'],['bankAccount','الحساب البنكي']],
+    dateField: 'hireDate'
+  },
+  payroll: {
+    label: 'قسائم الرواتب',
+    fields: [['month','الشهر'],['employeeName','الموظف'],['basic','الأساسي'],['allowances','البدلات'],['overtime','الإضافي'],['gross','الإجمالي'],['absenceDeduction','خصم الغياب'],['employeeInsurance','تأمينات العامل'],['tax','الضريبة'],['loanDeduction','السلف'],['otherDeductions','خصومات أخرى'],['net','الصافي'],['status','الحالة']],
+    dateField: 'month'
+  },
+  attendance: {
+    label: 'الحضور',
+    fields: [['date','التاريخ'],['employeeName','الموظف'],['status','الحالة'],['checkIn','حضور'],['checkOut','انصراف'],['minutesLate','دقائق التأخير']],
+    dateField: 'date'
+  },
+  leaves: {
+    label: 'الإجازات',
+    fields: [['employeeName','الموظف'],['type','النوع'],['fromDate','من'],['toDate','إلى'],['days','الأيام'],['status','الحالة']],
+    dateField: 'fromDate'
+  },
+  loans: {
+    label: 'السلف',
+    fields: [['employeeName','الموظف'],['amount','المبلغ'],['monthlyDeduction','القسط الشهري'],['remaining','المتبقي'],['status','الحالة'],['startMonth','شهر البداية']],
+    dateField: 'startMonth'
+  }
+};
+var REPORT_PRESETS = [
+  { id: 'p_active', name: 'موظفون نشطون', datasetId: 'employees', columns: ['code','name','department','jobTitle','phone'], filters: { status: 'active' } },
+  { id: 'p_contracts', name: 'عقود تنتهي خلال 90 يومًا', datasetId: 'employees', columns: ['code','name','department','contractEnd'], filters: { contractEndWithinDays: 90 } },
+  { id: 'p_payroll', name: 'قسائم الشهر', datasetId: 'payroll', columns: ['employeeName','gross','absenceDeduction','employeeInsurance','tax','net'], filters: { currentMonth: true } },
+  { id: 'p_absence', name: 'غياب وتأخير', datasetId: 'attendance', columns: ['date','employeeName','status','minutesLate'], filters: { statusIn: 'absent,late' } },
+  { id: 'p_leaves', name: 'إجازات معتمدة ومعلقة', datasetId: 'leaves', columns: ['employeeName','type','fromDate','toDate','days','status'], filters: { statusIn: 'approved,pending' } },
+  { id: 'p_loans', name: 'سلف جارية', datasetId: 'loans', columns: ['employeeName','amount','monthlyDeduction','remaining','status'], filters: { status: 'active' } }
+];
+
+function reportBuilderData_() {
+  var ds = Object.keys(REPORT_DATASETS).map(function (k) {
+    var d = REPORT_DATASETS[k];
+    return { id: k, label: d.label, fields: d.fields.map(function (f) { return { key: f[0], label: f[1] }; }) };
+  });
+  return { ok: true, datasets: ds, presets: REPORT_PRESETS, defs: readAll_('ReportDefs') };
+}
+
+function runReport_(body) {
+  var dsId = String(body.datasetId || '');
+  var ds = REPORT_DATASETS[dsId];
+  if (!ds) throw new Error('مصدر بيانات غير معروف');
+  var allowed = {};
+  ds.fields.forEach(function (f) { allowed[f[0]] = f[1]; });
+  var cols = (body.columns || []).map(String).filter(function (c) { return allowed[c]; });
+  if (!cols.length) cols = ds.fields.map(function (f) { return f[0]; });
+  var filters = body.filters || {};
+  var emps = {};
+  readAll_('Employees').forEach(function (e) { emps[String(e.id)] = e; });
+  var src;
+  if (dsId === 'employees') src = readAll_('Employees').map(function (e) { return e; });
+  else if (dsId === 'payroll') src = readAll_('Payroll');
+  else if (dsId === 'attendance') src = readAll_('Attendance').map(function (a) {
+    var e = emps[String(a.employeeId)] || {};
+    return merge_(a, { employeeName: e.name || '' });
+  });
+  else if (dsId === 'leaves') src = readAll_('Leaves').map(function (l) {
+    var e = emps[String(l.employeeId)] || {};
+    return merge_(l, { employeeName: e.name || '' });
+  });
+  else src = readAll_('Loans').map(function (l) {
+    var e = emps[String(l.employeeId)] || {};
+    return merge_(l, { employeeName: e.name || '' });
+  });
+  var from = String(body.from || ''), to = String(body.to || '');
+  var df = ds.dateField;
+  src = src.filter(function (r) {
+    var v = String(r[df] || '').slice(0, 10);
+    if (from && v && v < from) return false;
+    if (to && v && v > to) return false;
+    if (filters.status && String(r.status || '') !== String(filters.status)) return false;
+    if (filters.department && String(r.department || '') !== String(filters.department)) return false;
+    if (filters.statusIn) {
+      var list = String(filters.statusIn).split(',').map(function (x) { return x.trim(); });
+      if (list.indexOf(String(r.status || '')) < 0) return false;
+    }
+    if (filters.contractEndWithinDays) {
+      var end = String(r.contractEnd || '').slice(0, 10);
+      if (!end) return false;
+      var d = daysLeft_(Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd'), end);
+      if (d < 0 || d > Number(filters.contractEndWithinDays)) return false;
+    }
+    if (filters.currentMonth) {
+      var cur = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM');
+      if (String(r.month || '') !== cur) return false;
+    }
+    return true;
+  });
+  var rows = src.slice(0, 2000).map(function (r) {
+    return cols.map(function (c) { return r[c] === undefined || r[c] === null ? '' : r[c]; });
+  });
+  return { ok: true, datasetId: dsId, columns: cols.map(function (c) { return { key: c, label: allowed[c] }; }), rows: rows, count: rows.length, truncated: src.length > 2000 };
+}
+
+function saveReportDef_(d) {
+  var name = String(d.name || '').trim();
+  if (!name) throw new Error('اسم التقرير مطلوب');
+  if (!REPORT_DATASETS[String(d.datasetId || '')]) throw new Error('مصدر بيانات غير معروف');
+  var rec = merge_({}, d);
+  rec.name = name;
+  rec.columns = Object.prototype.toString.call(d.columns) === '[object Array]' ? d.columns.join(',') : String(d.columns || '');
+  rec.filters = typeof d.filters === 'string' ? d.filters : JSON.stringify(d.filters || {});
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('ReportDefs', rec.id);
+    if (!cur) throw new Error('التقرير المحفوظ مش موجود');
+    rec = merge_(cur, rec);
+    rec.updatedAt = nowIso_();
+    updateRow_('ReportDefs', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('ReportDefs', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteReportDef_(id) {
+  if (!deleteRow_('ReportDefs', id)) throw new Error('التقرير المحفوظ مش موجود');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+/* ---------- سجل الشاشات ---------- */
+function logScreen_(body) {
+  var ctx = requireSession_(body);
+  var view = String(body.view || '').slice(0, 80);
+  if (!view) return { ok: true, skipped: true };
+  var u = ctx.user || {};
+  appendRow_('ScreenLog', {
+    id: uid_(), at: nowIso_(), userId: String(u.id || ''), userName: String(u.name || (ctx.owner ? 'المالك' : '')),
+    role: String(ctx.role || ''), view: view, title: String(body.title || '').slice(0, 120)
+  });
+  return { ok: true };
+}
+
+function screenLogList_(params) {
+  var p = params || {};
+  var rows = readAll_('ScreenLog');
+  var from = String(p.from || ''), to = String(p.to || ''), userId = String(p.userId || '');
+  rows = rows.filter(function (r) {
+    var d = String(r.at || '').slice(0, 10);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    if (userId && String(r.userId || '') !== userId) return false;
+    return true;
+  });
+  var total = rows.length;
+  var limit = Math.min(Number(p.limit || 300), 1000);
+  return { ok: true, rows: rows.slice(0, limit), total: total };
+}
+
+/* ---------- أجهزة البصمة ---------- */
+function saveDevice_(d) {
+  var name = String(d.name || '').trim();
+  var serial = String(d.serial || '').trim();
+  if (!name) throw new Error('اسم الجهاز مطلوب');
+  if (!serial) throw new Error('الرقم التسلسلي للجهاز مطلوب');
+  var dup = readAll_('Devices').filter(function (x) { return String(x.serial) === serial && String(x.id) !== String(d.id || ''); })[0];
+  if (dup) throw new Error('الجهاز بالرقم التسلسلي ' + serial + ' مسجل بالفعل (' + dup.name + ')');
+  var rec = merge_({}, d);
+  rec.name = name; rec.serial = serial;
+  rec.status = d.status === 'inactive' ? 'inactive' : 'active';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Devices', rec.id);
+    if (!cur) throw new Error('الجهاز مش موجود');
+    rec = merge_(cur, rec);
+    rec.updatedAt = nowIso_();
+    updateRow_('Devices', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('Devices', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteDevice_(id) {
+  if (!deleteRow_('Devices', id)) throw new Error('الجهاز مش موجود');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+function devicesData_() {
+  return { ok: true, devices: readAll_('Devices'), syncLog: readAll_('DeviceSyncLog'), locations: readAll_('PunchLocations') };
+}
+
+/* =====================================================================
+   v12 — المهام والمهارات: مكتبة المهارات ومقاييس المستويات،
+   مهارات الموظفين، متطلبات الوظائف، فجوة المهارات، والمهام.
+   ===================================================================== */
+var SKILL_SCALE_DEFAULTS = [
+  { level: 1, label: 'مبتدئ', description: 'يعرف الأساسيات ويحتاج متابعة' },
+  { level: 2, label: 'أساسي', description: 'ينفّذ بمتابعة' },
+  { level: 3, label: 'متوسط', description: 'ينفّذ باستقلال' },
+  { level: 4, label: 'متقدم', description: 'يحل المشكلات ويوجّه غيره' },
+  { level: 5, label: 'خبير', description: 'مرجع ويطوّر الطريقة' }
+];
+var TASK_STATUS = { open: 'مفتوحة', in_progress: 'جارية', done: 'تمت' };
+var TASK_PRIORITY = { low: 'منخفضة', normal: 'عادية', high: 'عالية' };
+
+function seedSkills_() {
+  if (!readAll_('SkillScales').length) {
+    SKILL_SCALE_DEFAULTS.forEach(function (s) {
+      appendRow_('SkillScales', merge_(s, { id: uid_(), updatedAt: nowIso_() }));
+    });
+  }
+}
+
+function skillsData_() {
+  seedSkills_();
+  return {
+    ok: true,
+    skills: readAll_('Skills'),
+    scales: readAll_('SkillScales').sort(function (a, b) { return numOr0_(a.level) - numOr0_(b.level); }),
+    employeeSkills: readAll_('EmployeeSkills'),
+    jobSkills: readAll_('JobSkills'),
+    tasks: readAll_('Tasks')
+  };
+}
+
+function saveSkill_(s) {
+  var name = String(s.name || '').trim();
+  if (!name) throw new Error('اسم المهارة مطلوب');
+  var dup = readAll_('Skills').filter(function (x) { return String(x.name).trim() === name && String(x.id) !== String(s.id || ''); })[0];
+  if (dup) throw new Error('المهارة «' + name + '» موجودة بالفعل');
+  var rec = merge_({}, s);
+  rec.name = name;
+  rec.code = String(s.code || '').trim() || ('SK' + String(readAll_('Skills').length + 1).padStart(3, '0'));
+  rec.category = String(s.category || '').trim();
+  rec.active = (s.active === '0' || s.active === 'false') ? '0' : '1';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Skills', rec.id);
+    if (!cur) throw new Error('المهارة مش موجودة');
+    rec = merge_(cur, rec);
+    rec.updatedAt = nowIso_();
+    updateRow_('Skills', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('Skills', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteSkill_(id) {
+  if (!deleteRow_('Skills', id)) throw new Error('المهارة مش موجودة');
+  readAll_('EmployeeSkills').filter(function (x) { return String(x.skillId) === String(id); })
+    .forEach(function (x) { deleteRow_('EmployeeSkills', x.id); });
+  readAll_('JobSkills').filter(function (x) { return String(x.skillId) === String(id); })
+    .forEach(function (x) { deleteRow_('JobSkills', x.id); });
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+function saveSkillScale_(s) {
+  var level = numOr0_(s.level);
+  if (level < 1 || level > 10) throw new Error('المستوى لازم يكون من 1 إلى 10');
+  var label = String(s.label || '').trim();
+  if (!label) throw new Error('اسم المستوى مطلوب');
+  var cur = readAll_('SkillScales').filter(function (x) { return numOr0_(x.level) === level; })[0];
+  if (cur) {
+    cur.label = label; cur.description = String(s.description || ''); cur.updatedAt = nowIso_();
+    updateRow_('SkillScales', cur);
+    cacheClear_();
+    return cur;
+  }
+  var rec = { id: uid_(), level: level, label: label, description: String(s.description || ''), updatedAt: nowIso_() };
+  appendRow_('SkillScales', rec);
+  cacheClear_();
+  return rec;
+}
+
+function saveEmployeeSkill_(e) {
+  var empId = String(e.employeeId || '');
+  var skillId = String(e.skillId || '');
+  if (!empId) throw new Error('الموظف مطلوب');
+  if (!skillId) throw new Error('المهارة مطلوبة');
+  var emp = readAll_('Employees').filter(function (x) { return String(x.id) === empId; })[0];
+  if (!emp) throw new Error('الموظف مش موجود');
+  var skill = readAll_('Skills').filter(function (x) { return String(x.id) === skillId; })[0];
+  if (!skill) throw new Error('المهارة مش موجودة');
+  var level = numOr0_(e.level);
+  if (level < 1 || level > 5) throw new Error('المستوى لازم يكون من 1 إلى 5');
+  var cur = readAll_('EmployeeSkills').filter(function (x) {
+    return String(x.employeeId) === empId && String(x.skillId) === skillId;
+  })[0];
+  if (cur) {
+    cur.level = level; cur.note = String(e.note || ''); cur.updatedAt = nowIso_();
+    updateRow_('EmployeeSkills', cur);
+    cacheClear_();
+    return cur;
+  }
+  var rec = { id: uid_(), employeeId: empId, skillId: skillId, level: level, note: String(e.note || ''), updatedAt: nowIso_() };
+  appendRow_('EmployeeSkills', rec);
+  cacheClear_();
+  return rec;
+}
+
+function deleteEmployeeSkill_(id) {
+  if (!deleteRow_('EmployeeSkills', id)) throw new Error('السطر مش موجود');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+function saveJobSkill_(j) {
+  var title = String(j.jobTitle || '').trim();
+  var skillId = String(j.skillId || '');
+  if (!title) throw new Error('المسمى الوظيفي مطلوب');
+  if (!skillId) throw new Error('المهارة مطلوبة');
+  if (!readAll_('Skills').some(function (x) { return String(x.id) === skillId; })) throw new Error('المهارة مش موجودة');
+  var level = numOr0_(j.requiredLevel);
+  if (level < 1 || level > 5) throw new Error('المستوى المطلوب لازم يكون من 1 إلى 5');
+  var cur = readAll_('JobSkills').filter(function (x) {
+    return String(x.jobTitle).trim() === title && String(x.skillId) === skillId;
+  })[0];
+  if (cur) {
+    cur.requiredLevel = level; cur.note = String(j.note || ''); cur.updatedAt = nowIso_();
+    updateRow_('JobSkills', cur);
+    cacheClear_();
+    return cur;
+  }
+  var rec = { id: uid_(), jobTitle: title, skillId: skillId, requiredLevel: level, note: String(j.note || ''), updatedAt: nowIso_() };
+  appendRow_('JobSkills', rec);
+  cacheClear_();
+  return rec;
+}
+
+function deleteJobSkill_(id) {
+  if (!deleteRow_('JobSkills', id)) throw new Error('المتطلب مش موجود');
+  cacheClear_();
+  return { ok: true, id: id };
+}
+
+function saveTask_(t) {
+  var title = String(t.title || '').trim();
+  if (!title) throw new Error('عنوان المهمة مطلوب');
+  var rec = merge_({}, t);
+  rec.title = title;
+  rec.description = String(t.description || '');
+  rec.status = TASK_STATUS[t.status] ? t.status : 'open';
+  rec.priority = TASK_PRIORITY[t.priority] ? t.priority : 'normal';
+  rec.assigneeId = String(t.assigneeId || '');
+  rec.dueDate = String(t.dueDate || '').slice(0, 10);
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('Tasks', rec.id);
+    if (!cur) throw new Error('المهمة مش موجودة');
+    rec = merge_(cur, rec);
+    rec.updatedAt = nowIso_();
+    updateRow_('Tasks', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('Tasks', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteTask_(id) {
+  if (!deleteRow_('Tasks', id)) throw new Error('المهمة مش موجودة');
+  cacheClear_();
+  return { ok: true, id: id };
 }

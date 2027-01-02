@@ -686,6 +686,13 @@
           " من " + esc(num(l.workDays) || 26) + ". الباقي (مكافأة نهاية الخدمة وبدل الإجازات) في كشف التسوية.</p>"
         : "") +
       (slip && num(slip.employerInsurance) ? "<p style='font-size: 12px;color:#6b7c79;margin-top:8px'>حصة صاحب العمل في التأمينات (مش من الراتب): " + esc(money(slip.employerInsurance)) + "</p>" : "") +
+      /* أيام الفترة ظاهرة: غياب / إجازة مدفوعة / بدون أجر — عشان الخصم يبقى مفهوم سطر بسطر */
+      ((num(l.absentDays) || num(l.paidLeaveDays) || num(l.unpaidLeaveDays))
+        ? "<p style='font-size: 12px;color:#41524f;margin-top:8px'>أيام الفترة" +
+          (l.periodFrom && l.periodTo ? " (" + esc(l.periodFrom) + " → " + esc(l.periodTo) + ")" : "") + ": " +
+          "غياب " + esc(num(l.absentDays) || 0) + " · إجازة مدفوعة " + esc(num(l.paidLeaveDays) || 0) +
+          " · إجازة بدون أجر " + esc(num(l.unpaidLeaveDays) || 0) + "</p>"
+        : "") +
       "<div class='sign'><div>توقيع الموظف</div><div>الموارد البشرية</div></div>" +
       "<div class='foot'><span>صادر في " + esc(D.fmtDate(today())) + "</span><span>" + esc(brand) + "</span></div>" +
       "</div></body></html>";

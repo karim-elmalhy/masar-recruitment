@@ -1,0 +1,812 @@
+/* ============================================================
+   مسار — v11: الحسابات والقيد المحاسبي، ملف التأمينات الشهري،
+   فحص كشف الراتب، منشئ التقارير وتعريفاته المحفوظة،
+   سجل الشاشات، وأجهزة البصمة. كل شاشة بتقرا من الباك-إند
+   وبتقول نتيجتها للمستخدم (نجاح أو خطأ ظاهر).
+   ============================================================ */
+(function () {
+  "use strict";
+  var D = window.D;
+  if (!D) return;
+  var S = D.S, esc = D.esc, num = D.num, money = D.money;
+  var VIEWS = D.VIEWS, A = window.DashActions;
+  var MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+  function hr() { return S.hr || {}; }
+  function arr(k) { var v = hr()[k]; return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
+  function m0(v) { return money(v) || "0 ج.م"; }
+  function curMonth() { return String(S.payMonth || (D.thisMonthISO ? D.thisMonthISO() : new Date().toISOString().slice(0, 7))); }
+  function monthLabel(m) {
+    var s = String(m || "");
+    if (s.length < 7) return s;
+    return MONTHS[Number(s.slice(5, 7)) - 1] + " " + s.slice(0, 4);
+  }
+  function guard() {
+    if (!S.hrError) return "";
+    return '<div class="notice" style="margin-bottom:14px">بيانات النظام مش متاحة: <b>' + esc(S.hrError) + '</b></div>';
+  }
+  function monthField(id) {
+    return '<label class="small muted" for="' + id + '">الشهر</label>' +
+      '<input class="input" type="month" id="' + id + '" value="' + esc(curMonth()) + '" style="max-width:170px">';
+  }
+  function bindMonth(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("change", function () {
+      if (!el.value) return;
+      S.payMonth = el.value;
+      delete CACHE["ins:" + el.value]; delete CACHE["jrn:" + el.value]; delete CACHE["chk:" + el.value];
+      D.render();
+    });
+  }
+
+  var CACHE = {};
+  function load(key, action, payload, after) {
+    if (CACHE[key]) return CACHE[key];
+    CACHE[key] = { loading: true };
+    D.api(Object.assign({ action: action, pin: S.pin }, payload || {})).then(function (res) {
+      CACHE[key] = res;
+      if (after) after();
+      D.render();
+    }).catch(function (e) {
+      CACHE[key] = { error: (e && e.message) || "تعذّر التحميل" };
+      D.render();
+    });
+    return CACHE[key];
+  }
+  function clearCache() { CACHE = {}; }
+
+  /* ======================= ملف التأمينات الشهري ======================= */
+  VIEWS.payroll_insurance = function () {
+    var m = curMonth();
+    var data = load("ins:" + m, "insuranceFile", { month: m });
+    var html = guard() +
+      '<div class="card"><div class="card-head"><h2>ملف التأمينات الشهري</h2><span class="spacer"></span>' +
+        monthField("insMonth") +
+        '<button class="btn small" data-act="ins-print" type="button">طباعة</button>' +
+        '<button class="btn small" data-act="ins-export" type="button">Excel</button></div>' +
+      '<p class="small muted">حصة العامل وحصة صاحب العمل لكل موظف من سطور مسير الشهر. الأرقام محسوبة على السيرفر من الأجر التأميني المحصور.</p>';
+    if (data.loading) html += '<p class="small muted">بيتحمّل…</p>';
+    else if (data.error) html += '<div class="error-box">' + esc(data.error) + "</div>";
+    else if (!data.rows || !data.rows.length) html += '<div class="empty"><strong>مفيش تأمينات في ' + esc(monthLabel(m)) + "</strong>مفيش موظف عليه تأمينات في المسير ده.</div>";
+    else {
+      html += '<div class="table-wrap"><table class="data dense" id="insTable"><thead><tr>' +
+        "<th>الكود</th><th>الموظف</th><th>الرقم التأميني</th><th class=\"money\">الأجر التأميني</th><th class=\"money\">حصة العامل</th><th class=\"money\">حصة صاحب العمل</th><th class=\"money\">الإجمالي</th></tr></thead><tbody>" +
+        data.rows.map(function (r) {
+          return "<tr><td>" + esc(r.code || "—") + "</td><td>" + esc(r.name) + "</td><td class=\"ltr\">" + esc(r.insuranceNo || "—") +
+            '</td><td class="money">' + esc(m0(r.base)) + '</td><td class="money">' + esc(m0(r.ee)) +
+            '</td><td class="money">' + esc(m0(r.er)) + '</td><td class="money strong">' + esc(m0(r.total)) + "</td></tr>";
+        }).join("") +
+        '<tr><td colspan="3"><b>الإجمالي — ' + esc(data.count) + " موظف</b></td><td class=\"money strong\">" + esc(m0(data.totals.base)) +
+        '</td><td class="money strong">' + esc(m0(data.totals.ee)) + '</td><td class="money strong">' + esc(m0(data.totals.er)) +
+        '</td><td class="money strong">' + esc(m0(data.totals.total)) + "</td></tr></tbody></table></div>";
+    }
+    html += "</div>";
+    return { title: "ملف التأمينات الشهري", crumb: monthLabel(m), html: html, after: function () { bindMonth("insMonth"); } };
+  };
+  A["ins-print"] = function () {
+    var m = curMonth(); var d = CACHE["ins:" + m];
+    if (!d || !d.rows || !d.rows.length) { D.toast("مفيش بيانات تتصدّر", true); return; }
+    window.MasarExport.pdf("ملف التأمينات — " + monthLabel(m), ["الكود", "الموظف", "الرقم التأميني", "الأجر التأميني", "حصة العامل", "حصة صاحب العمل", "الإجمالي"],
+      d.rows.map(function (r) { return [r.code, r.name, r.insuranceNo, r.base, r.ee, r.er, r.total]; }));
+  };
+  A["ins-export"] = function () {
+    var m = curMonth(); var d = CACHE["ins:" + m];
+    if (!d || !d.rows || !d.rows.length) { D.toast("مفيش بيانات تتصدّر", true); return; }
+    window.MasarExport.excel("masar-insurance-" + m, "ملف التأمينات — " + monthLabel(m), ["الكود", "الموظف", "الرقم التأميني", "الأجر التأميني", "حصة العامل", "حصة صاحب العمل", "الإجمالي"],
+      d.rows.map(function (r) { return [r.code, r.name, r.insuranceNo, r.base, r.ee, r.er, r.total]; }));
+    D.toast("اتنزّل ملف Excel");
+  };
+
+  /* ======================= القيد المحاسبي ======================= */
+  VIEWS.payroll_journal = function () {
+    var m = curMonth();
+    var data = load("jrn:" + m, "payrollJournal", { month: m });
+    var html = guard() +
+      '<div class="card"><div class="card-head"><h2>القيد المحاسبي لكشف الراتب</h2><span class="spacer"></span>' +
+        monthField("jrnMonth") +
+        '<button class="btn small" data-act="jrn-export" type="button">Excel</button>' +
+        '<button class="btn small" data-act="jrn-print" type="button">طباعة</button>' +
+        '<button class="btn small" data-act="go" data-id="accounts" type="button">شجرة الحسابات</button></div>' +
+      '<p class="small muted">القيد بيتكوّن من سطور المسير وملف الترحيل في شجرة الحسابات. لازم يكون المدين = الدائن.</p>';
+    if (data.loading) html += '<p class="small muted">بيتحمّل…</p>';
+    else if (data.error) html += '<div class="error-box">' + esc(data.error) + "</div>";
+    else {
+      html += '<div class="file-actions" style="justify-content:flex-start;margin-bottom:10px">' +
+        (data.balanced ? '<span class="badge ok">القيد متوازن</span>' : '<span class="badge bad">القيد غير متوازن</span>') +
+        '<span class="badge">مدين ' + esc(m0(data.totals.debit)) + '</span>' +
+        '<span class="badge">دائن ' + esc(m0(data.totals.credit)) + '</span>' +
+        '<span class="badge">' + esc({ draft: "مسودة", approved: "معتمد", paid: "مصروف" }[data.status] || data.status) + "</span></div>" +
+        '<div class="table-wrap"><table class="data dense"><thead><tr><th>الحساب</th><th>اسم الحساب</th><th class="money">مدين</th><th class="money">دائن</th></tr></thead><tbody>' +
+        data.accounts.map(function (a) {
+          return "<tr><td class=\"ltr\">" + esc(a.account) + "</td><td>" + esc(a.accountName) + '</td><td class="money">' +
+            esc(a.debit ? m0(a.debit) : "—") + '</td><td class="money">' + esc(a.credit ? m0(a.credit) : "—") + "</td></tr>";
+        }).join("") +
+        '<tr><td colspan="2"><b>الإجمالي</b></td><td class="money strong">' + esc(m0(data.totals.debit)) +
+        '</td><td class="money strong">' + esc(m0(data.totals.credit)) + "</td></tr></tbody></table></div>" +
+        '<h3 style="margin:16px 0 8px">تفصيل السطور</h3>' +
+        '<div class="table-wrap"><table class="data dense"><thead><tr><th>الحساب</th><th>البيان</th><th class="money">مدين</th><th class="money">دائن</th></tr></thead><tbody>' +
+        data.lines.map(function (l) {
+          return "<tr><td class=\"ltr\">" + esc(l.account) + "</td><td>" + esc(l.memo) + '</td><td class="money">' +
+            esc(l.debit ? m0(l.debit) : "—") + '</td><td class="money">' + esc(l.credit ? m0(l.credit) : "—") + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    }
+    html += "</div>";
+    return { title: "القيد المحاسبي", crumb: monthLabel(m), html: html, after: function () { bindMonth("jrnMonth"); } };
+  };
+  A["jrn-export"] = function () {
+    var m = curMonth(); var d = CACHE["jrn:" + m];
+    if (!d || !d.accounts) { D.toast("مفيش بيانات تتصدّر", true); return; }
+    window.MasarExport.excel("masar-journal-" + m, "القيد المحاسبي — " + monthLabel(m), ["الحساب", "اسم الحساب", "مدين", "دائن"],
+      d.accounts.map(function (a) { return [a.account, a.accountName, a.debit, a.credit]; }));
+    D.toast("اتنزّل ملف Excel");
+  };
+  A["jrn-print"] = function () {
+    var m = curMonth(); var d = CACHE["jrn:" + m];
+    if (!d || !d.accounts) { D.toast("مفيش بيانات تتصدّر", true); return; }
+    window.MasarExport.pdf("القيد المحاسبي — " + monthLabel(m), ["الحساب", "اسم الحساب", "مدين", "دائن"],
+      d.accounts.map(function (a) { return [a.account, a.accountName, a.debit, a.credit]; }));
+  };
+
+  /* ======================= شجرة الحسابات وملف الترحيل ======================= */
+  VIEWS.accounts = function () {
+    var accounts = arr("accounts");
+    var map = arr("postingMap");
+    var types = { asset: "أصول", liability: "التزامات", equity: "حقوق ملكية", expense: "مصروفات", revenue: "إيرادات" };
+    var html = guard() +
+      '<div class="card"><div class="card-head"><h2>شجرة الحسابات</h2><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="acc-new" type="button">حساب جديد</button></div>' +
+      (accounts.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الكود</th><th>الاسم</th><th>النوع</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        accounts.map(function (a) {
+          return '<tr><td class="ltr">' + esc(a.code) + "</td><td>" + esc(a.name) + "</td><td>" + esc(types[a.type] || a.type) +
+            "</td><td>" + (String(a.active) === "0" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">مفعّل</span>') +
+            '</td><td class="nowrap"><button class="btn small" data-act="acc-edit" data-id="' + esc(a.id) + '">تعديل</button> ' +
+            '<button class="btn small danger" data-act="acc-del" data-id="' + esc(a.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش حسابات</strong>اضغط «حساب جديد» أو أعد تحميل الصفحة لزرع الشجرة الافتراضية.</div>') +
+      "</div>" +
+      '<div class="card" style="margin-top:14px"><div class="card-head"><h2>ملف الترحيل والاستحقاقات</h2><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="posting-save" type="button">حفظ الترحيل</button></div>' +
+      '<p class="small muted">كل بند في كشف الراتب بيروح لحساب مدين وحساب دائن. عدّل الحسابات واحفظ.</p>' +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>البند</th><th>حساب مدين</th><th>حساب دائن</th></tr></thead><tbody>' +
+      map.map(function (p) {
+        return '<tr><td>' + esc(p.label || p.key) + '</td><td><select class="select" data-pm="' + esc(p.key) + '" data-side="debit" aria-label="حساب مدين">' +
+          '<option value="">—</option>' + accounts.map(function (a) { return '<option value="' + esc(a.code) + '"' + (String(a.code) === String(p.debitAccount) ? " selected" : "") + ">" + esc(a.code + " — " + a.name) + "</option>"; }).join("") +
+          '</select></td><td><select class="select" data-pm="' + esc(p.key) + '" data-side="credit" aria-label="حساب دائن">' +
+          '<option value="">—</option>' + accounts.map(function (a) { return '<option value="' + esc(a.code) + '"' + (String(a.code) === String(p.creditAccount) ? " selected" : "") + ">" + esc(a.code + " — " + a.name) + "</option>"; }).join("") +
+          "</select></td></tr>";
+      }).join("") + "</tbody></table></div></div>";
+    return { title: "شجرة الحسابات والترحيل", crumb: "الإعدادات المحاسبية للقيد", html: html };
+  };
+  A["acc-new"] = function () { accountModal({}); };
+  A["acc-edit"] = function (id) {
+    var a = arr("accounts").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!a) { D.toast("الحساب مش موجود", true); return; }
+    accountModal(a);
+  };
+  function accountModal(a) {
+    D.modal("<h2>" + (a.id ? "تعديل حساب" : "حساب جديد") + "</h2>" +
+      '<div class="field"><label for="acCode">الكود</label><input class="input" id="acCode" dir="ltr" value="' + esc(a.code || "") + '"></div>' +
+      '<div class="field"><label for="acName">الاسم</label><input class="input" id="acName" value="' + esc(a.name || "") + '"></div>' +
+      '<div class="field"><label for="acType">النوع</label><select class="select" id="acType">' +
+        [["asset", "أصول"], ["liability", "التزامات"], ["equity", "حقوق ملكية"], ["expense", "مصروفات"], ["revenue", "إيرادات"]].map(function (t) {
+          return '<option value="' + t[0] + '"' + ((a.type || "expense") === t[0] ? " selected" : "") + ">" + t[1] + "</option>";
+        }).join("") + "</select></div>" +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="acc-save" data-id="' + esc(a.id || "") + '">حفظ</button>' +
+        '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  A["acc-save"] = function (id) {
+    var payload = { id: id || "", code: (document.getElementById("acCode") || {}).value, name: (document.getElementById("acName") || {}).value, type: (document.getElementById("acType") || {}).value };
+    D.api({ action: "saveAccount", pin: S.pin, account: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ الحساب");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["acc-del"] = function (id) {
+    if (!window.confirm("تحذف الحساب؟")) return;
+    D.api({ action: "deleteAccount", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف الحساب"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+  A["posting-save"] = function () {
+    var rows = [];
+    Array.prototype.forEach.call(document.querySelectorAll("select[data-pm]"), function (s) {
+      var key = s.getAttribute("data-pm"), side = s.getAttribute("data-side");
+      var row = rows.filter(function (r) { return r.key === key; })[0];
+      if (!row) { row = { key: key }; rows.push(row); }
+      row[side === "debit" ? "debitAccount" : "creditAccount"] = s.value;
+    });
+    D.api({ action: "savePostingMap", pin: S.pin, rows: rows }).then(function (res) {
+      D.toast("اتحفظ الترحيل (" + (res.saved || 0) + " بند)");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  /* ======================= منشئ التقارير ======================= */
+  VIEWS.report_builder = function () {
+    var data = load("builder", "reportBuilderData", {});
+    var st = S.builder || (S.builder = { datasetId: "employees", columns: [], from: "", to: "", status: "", name: "" });
+    var html = guard() + '<div class="card"><div class="card-head"><h2>منشئ التقارير</h2></div>';
+    if (data.loading) html += '<p class="small muted">بيتحمّل…</p>';
+    else if (data.error) html += '<div class="error-box">' + esc(data.error) + "</div>";
+    else {
+      var ds = data.datasets.filter(function (d) { return d.id === st.datasetId; })[0] || data.datasets[0];
+      if (st.datasetId !== ds.id) { st.datasetId = ds.id; st.columns = []; }
+      html += '<div class="grid two">' +
+        '<div><div class="field"><label for="rbDataset">مصدر البيانات</label><select class="select" id="rbDataset">' +
+          data.datasets.map(function (d) { return '<option value="' + d.id + '"' + (d.id === ds.id ? " selected" : "") + ">" + esc(d.label) + "</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label>الأعمدة</label><div style="display:flex;flex-wrap:wrap;gap:8px">' +
+          ds.fields.map(function (f) {
+            var on = st.columns.indexOf(f.key) >= 0;
+            return '<label style="display:flex;align-items:center;gap:4px;font-size:12.5px"><input type="checkbox" data-rbcol="' + f.key + '"' + (on ? " checked" : "") + ">" + esc(f.label) + "</label>";
+          }).join("") + "</div></div></div>" +
+        '<div><div class="field"><label for="rbFrom">من</label><input class="input" type="date" id="rbFrom" value="' + esc(st.from || "") + '"></div>' +
+        '<div class="field"><label for="rbTo">إلى</label><input class="input" type="date" id="rbTo" value="' + esc(st.to || "") + '"></div>' +
+        '<div class="field"><label for="rbStatus">الحالة</label><input class="input" id="rbStatus" placeholder="مثال: active" value="' + esc(st.status || "") + '"></div>' +
+        '<div class="file-actions" style="justify-content:flex-start;margin-top:10px">' +
+          '<button class="btn primary" data-act="rb-run" type="button">عرض التقرير</button>' +
+          '<button class="btn" data-act="rb-save" type="button">حفظ التعريف</button></div></div></div>' +
+        '<h3 style="margin:16px 0 8px">تعريفات جاهزة</h3><div class="file-actions" style="flex-wrap:wrap;justify-content:flex-start">' +
+        (data.presets || []).map(function (p) {
+          return '<button class="btn small" data-act="rb-preset" data-id="' + esc(p.id) + '" type="button">' + esc(p.name) + "</button>";
+        }).join("") + "</div>" +
+        ((data.defs || []).length ? '<h3 style="margin:16px 0 8px">تعريفات محفوظة</h3>' +
+          '<div class="table-wrap"><table class="data"><thead><tr><th>الاسم</th><th>المصدر</th><th></th></tr></thead><tbody>' +
+          data.defs.map(function (d) {
+            return "<tr><td>" + esc(d.name) + "</td><td>" + esc(d.datasetId) + '</td><td class="nowrap">' +
+              '<button class="btn small" data-act="rb-loaddef" data-id="' + esc(d.id) + '">فتح</button> ' +
+              '<button class="btn small danger" data-act="rb-deldef" data-id="' + esc(d.id) + '">حذف</button></td></tr>';
+          }).join("") + "</tbody></table></div>" : "");
+      var r = CACHE["report"];
+      if (r && r.loading) html += '<p class="small muted" style="margin-top:12px">بيتشغّل التقرير…</p>';
+      else if (r && r.error) html += '<div class="error-box" style="margin-top:12px">' + esc(r.error) + "</div>";
+      else if (r && r.columns) {
+        html += '<h3 style="margin:16px 0 8px">نتيجة التقرير (' + esc(r.count) + " صف)</h3>" +
+          '<div class="file-actions" style="justify-content:flex-start;margin-bottom:8px">' +
+          '<button class="btn small" data-act="rb-export" type="button">Excel</button>' +
+          '<button class="btn small" data-act="rb-print" type="button">طباعة</button></div>' +
+          (r.count ? '<div class="table-wrap"><table class="data dense"><thead><tr>' +
+            r.columns.map(function (c) { return "<th>" + esc(c.label) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+            r.rows.map(function (row) { return "<tr>" + row.map(function (v) { return "<td>" + esc(v === "" || v === null || v === undefined ? "—" : v) + "</td>"; }).join("") + "</tr>"; }).join("") +
+            "</tbody></table></div>" : '<div class="empty"><strong>مفيش نتائج</strong>جرّب توسّع الفترة أو غيّر الفلتر.</div>');
+      }
+    }
+    html += "</div>";
+    return { title: "منشئ التقارير", crumb: "اختر المصدر والأعمدة والفترة", html: html, after: function () {
+      var sel = document.getElementById("rbDataset");
+      if (sel) sel.addEventListener("change", function () { st.datasetId = sel.value; st.columns = []; D.render(); });
+    } };
+  };
+  function readBuilder() {
+    var st = S.builder || {};
+    var cols = [];
+    Array.prototype.forEach.call(document.querySelectorAll("input[data-rbcol]:checked"), function (c) { cols.push(c.getAttribute("data-rbcol")); });
+    st.columns = cols;
+    st.from = (document.getElementById("rbFrom") || {}).value || "";
+    st.to = (document.getElementById("rbTo") || {}).value || "";
+    st.status = (document.getElementById("rbStatus") || {}).value || "";
+    S.builder = st;
+    return st;
+  }
+  A["rb-run"] = function () {
+    var st = readBuilder();
+    delete CACHE["report"]; CACHE["report"] = { loading: true };
+    D.api({ action: "runReport", pin: S.pin, datasetId: st.datasetId, columns: st.columns, from: st.from, to: st.to, filters: st.status ? { status: st.status } : {} })
+      .then(function (res) { CACHE["report"] = res; D.toast("التقرير جاهز (" + (res.count || 0) + " صف)"); D.render(); })
+      .catch(function (e) { CACHE["report"] = { error: (e && e.message) || "تعذّر تشغيل التقرير" }; D.render(); });
+  };
+  A["rb-preset"] = function (id) {
+    var d = CACHE["builder"];
+    var p = d && (d.presets || []).filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    S.builder = { datasetId: p.datasetId, columns: (p.columns || []).slice(), from: "", to: "", status: "", name: p.name };
+    if (p.filters && p.filters.status) S.builder.status = p.filters.status;
+    D.toast("اتحمّل التعريف: " + p.name);
+    D.render();
+  };
+  A["rb-save"] = function () {
+    var st = readBuilder();
+    var name = window.prompt("اسم التقرير المحفوظ:", st.name || "");
+    if (!name) return;
+    st.name = name;
+    D.api({ action: "saveReportDef", pin: S.pin, def: { name: name, datasetId: st.datasetId, columns: st.columns, filters: st.status ? { status: st.status } : {} } })
+      .then(function () { D.toast("اتحفظ التعريف"); delete CACHE["builder"]; return D.loadHr().then(function () { D.render(); }); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["rb-loaddef"] = function (id) {
+    var d = arr("reportDefs").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!d) { D.toast("التعريف مش موجود", true); return; }
+    var f = {}; try { f = JSON.parse(d.filters || "{}"); } catch (e) {}
+    S.builder = { datasetId: d.datasetId, columns: String(d.columns || "").split(",").filter(Boolean), from: "", to: "", status: f.status || "", name: d.name };
+    D.toast("اتفتح التعريف: " + d.name);
+    D.render();
+  };
+  A["rb-deldef"] = function (id) {
+    if (!window.confirm("تحذف التعريف المحفوظ؟")) return;
+    D.api({ action: "deleteReportDef", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف التعريف"); delete CACHE["builder"]; return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+  A["rb-export"] = function () {
+    var r = CACHE["report"];
+    if (!r || !r.columns) { D.toast("شغّل التقرير الأول", true); return; }
+    window.MasarExport.excel("masar-report", "تقرير", r.columns.map(function (c) { return c.label; }), r.rows);
+    D.toast("اتنزّل ملف Excel");
+  };
+  A["rb-print"] = function () {
+    var r = CACHE["report"];
+    if (!r || !r.columns) { D.toast("شغّل التقرير الأول", true); return; }
+    window.MasarExport.pdf("تقرير", r.columns.map(function (c) { return c.label; }), r.rows);
+  };
+
+  /* ======================= سجل الشاشات ======================= */
+  VIEWS.screen_log = function () {
+    var st = S.screenLogF || (S.screenLogF = { from: "", to: "" });
+    var data = load("slog:" + st.from + ":" + st.to, "screenLogList", { params: { from: st.from, to: st.to, limit: 300 } });
+    var html = guard() + '<div class="card"><div class="card-head"><h2>سجل الشاشات</h2><span class="spacer"></span>' +
+      '<label class="small muted" for="slFrom">من</label><input class="input" type="date" id="slFrom" value="' + esc(st.from) + '" style="max-width:150px">' +
+      '<label class="small muted" for="slTo">إلى</label><input class="input" type="date" id="slTo" value="' + esc(st.to) + '" style="max-width:150px">' +
+      '<button class="btn small" data-act="slog-filter" type="button">تصفية</button>' +
+      '<button class="btn small" data-act="slog-export" type="button">Excel</button></div>' +
+      '<p class="small muted">مين فتح أي شاشة وامتى — بيتسجل تلقائيًا مع كل تنقّل.</p>';
+    if (data.loading) html += '<p class="small muted">بيتحمّل…</p>';
+    else if (data.error) html += '<div class="error-box">' + esc(data.error) + "</div>";
+    else if (!data.rows || !data.rows.length) html += '<div class="empty"><strong>مفيش زيارات في الفترة دي</strong>الفتح الجديد للشاشات هيتسجل هنا.</div>';
+    else {
+      html += '<div class="table-wrap"><table class="data dense"><thead><tr><th>الوقت</th><th>المستخدم</th><th>الدور</th><th>الشاشة</th><th>العنوان</th></tr></thead><tbody>' +
+        data.rows.map(function (r) {
+          return "<tr><td class=\"nowrap\">" + esc(D.fmtDateTime ? D.fmtDateTime(r.at) : r.at) + "</td><td>" + esc(r.userName || r.userId || "—") +
+            "</td><td>" + esc(r.role || "") + "</td><td class=\"ltr\">" + esc(r.view) + "</td><td>" + esc(r.title || "") + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    }
+    html += "</div>";
+    return { title: "سجل الشاشات", crumb: (data.total || 0) + " زيارة", html: html };
+  };
+  A["slog-filter"] = function () {
+    S.screenLogF = { from: (document.getElementById("slFrom") || {}).value || "", to: (document.getElementById("slTo") || {}).value || "" };
+    D.render();
+  };
+  A["slog-export"] = function () {
+    var st = S.screenLogF || { from: "", to: "" };
+    var d = CACHE["slog:" + st.from + ":" + st.to];
+    if (!d || !d.rows || !d.rows.length) { D.toast("مفيش بيانات تتصدّر", true); return; }
+    window.MasarExport.excel("masar-screen-log", "سجل الشاشات", ["الوقت", "المستخدم", "الدور", "الشاشة", "العنوان"],
+      d.rows.map(function (r) { return [r.at, r.userName, r.role, r.view, r.title]; }));
+    D.toast("اتنزّل ملف Excel");
+  };
+
+  /* ======================= أجهزة البصمة ======================= */
+  VIEWS.devices = function () {
+    var devices = arr("devices");
+    var log = arr("deviceSyncLog");
+    var html = guard() + '<div class="card"><div class="card-head"><h2>أجهزة البصمة</h2><span class="spacer"></span>' +
+      '<button class="btn small primary" data-act="dev-new" type="button">جهاز جديد</button></div>' +
+      '<p class="small muted">سجّل أجهزة البصمة وربطها بفروعها. السحب التلقائي من الجهاز محتاج رابط الجهاز (API) — التسجيل هنا للربط والتوثيق، والاستيراد من ملف CSV من شاشة «استيراد البصمة».</p>' +
+      (devices.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الجهاز</th><th>الرقم التسلسلي</th><th>الفرع</th><th>الحالة</th><th>آخر سحب</th><th></th></tr></thead><tbody>' +
+        devices.map(function (d) {
+          return "<tr><td>" + esc(d.name) + '</td><td class="ltr">' + esc(d.serial) + "</td><td>" + esc(d.branch || "—") +
+            "</td><td>" + (d.status === "inactive" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">مفعّل</span>') +
+            "</td><td>" + esc(d.lastSyncAt ? (D.fmtDateTime ? D.fmtDateTime(d.lastSyncAt) : d.lastSyncAt) : "—") +
+            '</td><td class="nowrap"><button class="btn small" data-act="dev-edit" data-id="' + esc(d.id) + '">تعديل</button> ' +
+            '<button class="btn small danger" data-act="dev-del" data-id="' + esc(d.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>"
+        : '<div class="empty"><strong>مفيش أجهزة مسجلة</strong>اضغط «جهاز جديد» وسجّل اسم الجهاز والرقم التسلسلي.</div>') +
+      "</div>" +
+      '<div class="card" style="margin-top:14px"><div class="card-head"><h3>سجل سحب الماكينات</h3></div>' +
+      (log.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الوقت</th><th>الجهاز</th><th>بواسطة</th><th>عدد البصمات</th></tr></thead><tbody>' +
+        log.map(function (r) { return "<tr><td>" + esc(r.at) + "</td><td>" + esc(r.deviceId) + "</td><td>" + esc(r.by || "") + "</td><td>" + esc(r.count || 0) + "</td></tr>"; }).join("") +
+        "</tbody></table></div>" : '<p class="small muted">مفيش عمليات سحب مسجلة.</p>') + "</div>";
+    return { title: "أجهزة البصمة", crumb: "الربط وسجل السحب", html: html };
+  };
+  A["dev-new"] = function () { deviceModal({}); };
+  A["dev-edit"] = function (id) {
+    var d = arr("devices").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!d) { D.toast("الجهاز مش موجود", true); return; }
+    deviceModal(d);
+  };
+  function deviceModal(d) {
+    D.modal("<h2>" + (d.id ? "تعديل جهاز" : "جهاز جديد") + "</h2>" +
+      '<div class="field"><label for="dvName">اسم الجهاز</label><input class="input" id="dvName" value="' + esc(d.name || "") + '"></div>' +
+      '<div class="field"><label for="dvSerial">الرقم التسلسلي</label><input class="input" id="dvSerial" dir="ltr" value="' + esc(d.serial || "") + '"></div>' +
+      '<div class="field"><label for="dvBranch">الفرع</label><input class="input" id="dvBranch" value="' + esc(d.branch || "") + '"></div>' +
+      '<div class="field"><label for="dvStatus">الحالة</label><select class="select" id="dvStatus">' +
+        '<option value="active"' + (d.status !== "inactive" ? " selected" : "") + ">مفعّل</option>" +
+        '<option value="inactive"' + (d.status === "inactive" ? " selected" : "") + ">موقوف</option></select></div>" +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="dev-save" data-id="' + esc(d.id || "") + '">حفظ</button>' +
+        '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  A["dev-save"] = function (id) {
+    var payload = { id: id || "", name: (document.getElementById("dvName") || {}).value, serial: (document.getElementById("dvSerial") || {}).value,
+      branch: (document.getElementById("dvBranch") || {}).value, status: (document.getElementById("dvStatus") || {}).value };
+    D.api({ action: "saveDevice", pin: S.pin, device: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ الجهاز");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["dev-del"] = function (id) {
+    if (!window.confirm("تحذف الجهاز؟")) return;
+    D.api({ action: "deleteDevice", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف الجهاز"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  /* ======================= فحص كشف الراتب داخل شاشة الرواتب ======================= */
+  var origPayroll = VIEWS.payroll;
+  if (origPayroll) {
+    VIEWS.payroll = function () {
+      var out = origPayroll();
+      if (!out || !out.html || out.__noCheck) return out;
+      var m = curMonth();
+      var chk = load("chk:" + m, "payrollCheck", { month: m });
+      var box = "";
+      if (chk.loading) box = '<div class="card" style="margin-bottom:12px"><h3>فحص كشف الراتب قبل الاعتماد</h3><p class="small muted">بيتحمّل…</p></div>';
+      else if (chk.error) box = '<div class="card" style="margin-bottom:12px"><h3>فحص كشف الراتب قبل الاعتماد</h3><div class="error-box">' + esc(chk.error) + "</div></div>";
+      else {
+        var blocks = chk.notes.filter(function (n) { return n.severity === "block"; });
+        var infos = chk.notes.filter(function (n) { return n.severity !== "block"; });
+        box = '<div class="card" style="margin-bottom:12px"><div class="card-head"><h3>فحص كشف الراتب قبل الاعتماد</h3>' +
+          (chk.period ? '<span class="badge">فترة الرواتب: ' + esc(chk.period.from) + ' → ' + esc(chk.period.to) + '</span>' : '') +
+          '<span class="spacer"></span>' +
+          (blocks.length ? '<span class="badge bad">' + blocks.length + " مهم</span>" : '<span class="badge ok">مفيش ملاحظات مانعة</span>') +
+          '<span class="badge">' + infos.length + " للعلم</span></div>" +
+          (chk.notes.length ? '<ul style="margin:8px 0;padding-inline-start:18px;font-size:13px;line-height:1.8">' +
+            blocks.concat(infos).map(function (n) {
+              return "<li>" + (n.severity === "block" ? '<span class="badge bad">مهم</span> ' : '<span class="badge">للعلم</span> ') + esc(n.message) + "</li>";
+            }).join("") + "</ul>" : '<p class="small muted">مفيش ملاحظات — الكشف جاهز للمراجعة والاعتماد.</p>') + "</div>";
+      }
+      var marker = out.html.indexOf('<div class="card"');
+      out.html = marker >= 0 ? out.html.slice(0, marker) + box + out.html.slice(marker) : box + out.html;
+      return out;
+    };
+  }
+
+  /* ======================= فهرس الإعدادات ======================= */
+  var origSettings = VIEWS.settings;
+  if (origSettings) {
+    VIEWS.settings = function () {
+      var out = origSettings();
+      var cards = [
+        ["setup", "أول تشغيل", "خطوات إعداد الشركة"],
+        ["org_structure", "الهيكل التنظيمي", "الإدارات والمناصب"],
+        ["shifts", "الورديات", "المواعيد والسماح"],
+        ["punch_locations", "مواقع البصمة", "نقاط البصمة من الموبايل"],
+        ["devices", "أجهزة البصمة", "الربط وسجل السحب"],
+        ["leave_policy", "سياسة الإجازات", "الأنواع والاستحقاق"],
+        ["holidays", "العطلات الرسمية", "التقويم"],
+        ["payroll", "الرواتب والأرقام القانونية", "البنود والنسب"],
+        ["accounts", "شجرة الحسابات والترحيل", "القيد المحاسبي"],
+        ["users", "المستخدمون", "ربط الحساب بملف الموظف"],
+        ["permissions", "الصلاحيات", "الأدوار والشاشات"],
+        ["audit", "سجل التغييرات", "مين غيّر إيه"],
+        ["screen_log", "سجل الشاشات", "من فتح أي شاشة"],
+        ["letters", "الخطابات", "القوالب والترقيم"],
+        ["expiry", "تنبيهات الانتهاء", "العقود والمستندات"],
+        ["forms", "النماذج والطباعة", "نماذج جاهزة"]
+      ];
+      var index = '<div class="card" style="margin-bottom:14px"><div class="card-head"><h2>فهرس الإعدادات</h2></div>' +
+        '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">' +
+        cards.map(function (c) {
+          return '<button class="btn" style="text-align:start;justify-content:flex-start;min-height:56px;flex-direction:column;align-items:flex-start" data-act="go" data-id="' + c[0] + '" type="button">' +
+            "<b>" + esc(c[1]) + '</b><span class="small muted">' + esc(c[2]) + "</span></button>";
+        }).join("") + "</div></div>";
+      out.html = index + out.html;
+      return out;
+    };
+  }
+
+
+  /* ======================= المهام والمهارات ======================= */
+  function skillById(id) { return arr("skills").filter(function (s) { return String(s.id) === String(id); })[0] || null; }
+  function empById(id) { return arr("employees").filter(function (e) { return String(e.id) === String(id); })[0] || null; }
+  function scaleLabel(level) {
+    var sc = arr("skillScales").filter(function (s) { return num(s.level) === num(level); })[0];
+    return sc ? sc.label : String(level);
+  }
+  function levelOptions(sel) {
+    var sc = arr("skillScales");
+    if (!sc.length) sc = [{ level: 1, label: "مبتدئ" }, { level: 2, label: "أساسي" }, { level: 3, label: "متوسط" }, { level: 4, label: "متقدم" }, { level: 5, label: "خبير" }];
+    return sc.map(function (s) { return '<option value="' + esc(s.level) + '"' + (num(sel) === num(s.level) ? " selected" : "") + ">" + esc(s.level + " — " + s.label) + "</option>"; }).join("");
+  }
+
+  VIEWS.skills = function () {
+    var skills = arr("skills");
+    var scales = arr("skillScales");
+    var html = guard() +
+      '<div class="card"><div class="card-head"><h2>مكتبة المهارات</h2><span class="spacer"></span>' +
+        '<button class="btn small primary" data-act="skl-new" type="button">مهارة جديدة</button></div>' +
+      '<p class="small muted">تعريف المهارات نفسها، وبعدها تُنسب للموظفين وتُطلب في متطلبات الوظائف.</p>' +
+      (skills.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الكود</th><th>المهارة</th><th>التصنيف</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        skills.map(function (s) {
+          return '<tr><td class="ltr">' + esc(s.code) + "</td><td>" + esc(s.name) + "</td><td>" + esc(s.category || "—") +
+            "</td><td>" + (String(s.active) === "0" ? '<span class="badge">موقوفة</span>' : '<span class="badge ok">مفعّلة</span>') +
+            '</td><td class="nowrap"><button class="btn small" data-act="skl-edit" data-id="' + esc(s.id) + '">تعديل</button> ' +
+            '<button class="btn small danger" data-act="skl-del" data-id="' + esc(s.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش مهارات</strong>اضغط «مهارة جديدة» وابدأ بتعريف أول مهارة.</div>') +
+      "</div>" +
+      '<div class="card" style="margin-top:14px"><div class="card-head"><h2>مقياس المستويات</h2></div>' +
+      '<p class="small muted">المستوى من 1 إلى 5 ويُستخدم في مهارات الموظفين ومتطلبات الوظائف.</p>' +
+      '<div class="table-wrap"><table class="data"><thead><tr><th>المستوى</th><th>الاسم</th><th>الوصف</th></tr></thead><tbody>' +
+      scales.map(function (s) {
+        return "<tr><td>" + esc(s.level) + '</td><td><input class="input" id="scL' + esc(s.level) + '" value="' + esc(s.label) + '"></td>' +
+          '<td><input class="input" id="scD' + esc(s.level) + '" value="' + esc(s.description || "") + '"></td></tr>';
+      }).join("") + "</tbody></table></div>" +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn small primary" data-act="scale-save" type="button">حفظ المقياس</button></div></div>';
+    return { title: "مكتبة المهارات", crumb: skills.length + " مهارة", html: html };
+  };
+  A["skl-new"] = function () { skillModal({}); };
+  A["skl-edit"] = function (id) {
+    var s = skillById(id);
+    if (!s) { D.toast("المهارة مش موجودة", true); return; }
+    skillModal(s);
+  };
+  function skillModal(s) {
+    D.modal("<h2>" + (s.id ? "تعديل مهارة" : "مهارة جديدة") + "</h2>" +
+      '<div class="field"><label for="skCode">الكود (اختياري)</label><input class="input" id="skCode" dir="ltr" value="' + esc(s.code || "") + '"></div>' +
+      '<div class="field"><label for="skName">اسم المهارة</label><input class="input" id="skName" value="' + esc(s.name || "") + '"></div>' +
+      '<div class="field"><label for="skCat">التصنيف</label><input class="input" id="skCat" placeholder="مثال: فنية، سلوكية" value="' + esc(s.category || "") + '"></div>' +
+      '<div class="field"><label for="skActive">الحالة</label><select class="select" id="skActive">' +
+        '<option value="1"' + (String(s.active) !== "0" ? " selected" : "") + ">مفعّلة</option>" +
+        '<option value="0"' + (String(s.active) === "0" ? " selected" : "") + ">موقوفة</option></select></div>" +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="skl-save" data-id="' + esc(s.id || "") + '">حفظ</button>' +
+        '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  A["skl-save"] = function (id) {
+    var payload = { id: id || "", code: (document.getElementById("skCode") || {}).value, name: (document.getElementById("skName") || {}).value,
+      category: (document.getElementById("skCat") || {}).value, active: (document.getElementById("skActive") || {}).value };
+    D.api({ action: "saveSkill", pin: S.pin, skill: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظت المهارة"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["skl-del"] = function (id) {
+    if (!window.confirm("تحذف المهارة؟ هتتشال من مهارات الموظفين ومتطلبات الوظائف كمان.")) return;
+    D.api({ action: "deleteSkill", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذفت المهارة"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+  A["scale-save"] = function () {
+    var scales = arr("skillScales");
+    var calls = scales.map(function (s) {
+      return D.api({ action: "saveSkillScale", pin: S.pin, scale: {
+        level: s.level, label: (document.getElementById("scL" + s.level) || {}).value, description: (document.getElementById("scD" + s.level) || {}).value
+      } });
+    });
+    Promise.all(calls).then(function () { D.toast("اتحفظ المقياس"); return D.loadHr().then(function () { D.render(); }); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+
+  /* مصفوفة المهارات: مهارات كل موظف + الفجوة مع متطلبات وظيفته */
+  VIEWS.skill_matrix = function () {
+    var skills = arr("skills").filter(function (s) { return String(s.active) !== "0"; });
+    var emps = arr("employees").filter(function (e) { return String(e.status) !== "ended"; });
+    var es = arr("employeeSkills"), js = arr("jobSkills");
+    var st = S.skillF || (S.skillF = { dept: "" });
+    var depts = arr("departments");
+    if (st.dept) emps = emps.filter(function (e) { return String(e.department) === String(st.dept); });
+    var cur = {};
+    es.forEach(function (x) { cur[String(x.employeeId) + "|" + String(x.skillId)] = x; });
+    var reqsByTitle = {};
+    js.forEach(function (r) { (reqsByTitle[String(r.jobTitle).trim()] = reqsByTitle[String(r.jobTitle).trim()] || []).push(r); });
+
+    function gapOf(emp) {
+      var reqs = reqsByTitle[String(emp.jobTitle || "").trim()] || [];
+      var gaps = [];
+      reqs.forEach(function (r) {
+        var have = cur[String(emp.id) + "|" + String(r.skillId)];
+        var lv = have ? num(have.level) : 0;
+        if (lv < num(r.requiredLevel)) gaps.push({ skill: skillById(r.skillId), need: num(r.requiredLevel), have: lv });
+      });
+      return gaps;
+    }
+
+    var html = guard() + '<div class="card"><div class="card-head"><h2>مصفوفة المهارات</h2><span class="spacer"></span>' +
+      '<select class="select" id="sklDept" aria-label="الإدارة" style="max-width:170px"><option value="">كل الإدارات</option>' +
+        depts.map(function (d) { return '<option value="' + esc(d.id) + '"' + (String(d.id) === String(st.dept) ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") +
+      "</select></div>" +
+      '<p class="small muted">كل خانة = مستوى الموظف في المهارة. اضغط الخانة تعدّل المستوى. عمود «الفجوة» بيقارن مهارات الموظف بمتطلبات مسمّاه الوظيفي.</p>' +
+      (emps.length && skills.length ? '<div class="table-wrap desk-only"><table class="data dense"><thead><tr><th>الموظف</th><th>المسمى</th>' +
+        skills.map(function (s) { return "<th>" + esc(s.name) + "</th>"; }).join("") + "<th>الفجوة</th></tr></thead><tbody>" +
+        emps.map(function (e) {
+          var gaps = gapOf(e);
+          return "<tr><td><div class=\"cell-name\">" + esc(e.name) + '</div><div class="cell-sub">' + esc(e.code || "") + "</div></td><td>" + esc(e.jobTitle || "—") + "</td>" +
+            skills.map(function (s) {
+              var x = cur[String(e.id) + "|" + String(s.id)];
+              var lv = x ? num(x.level) : 0;
+              return '<td><button class="btn small" data-act="esk-edit" data-id="' + esc(e.id) + '" data-skill="' + esc(s.id) + '">' +
+                (lv ? '<span class="badge ok">' + esc(lv) + "</span>" : '<span class="muted">—</span>') + "</button></td>";
+            }).join("") +
+            "<td>" + (gaps.length ? '<span class="badge warn">' + gaps.length + " ناقص</span>" : (Object.keys(reqsByTitle).length ? '<span class="badge ok">مطابق</span>' : '<span class="muted">مفيش متطلبات</span>')) + "</td></tr>";
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش بيانات كفاية</strong>لازم موظفين ومهارات معرّفة.</div>') +
+      (emps.length && skills.length ? '<div class="mobile-cards">' + emps.map(function (e) {
+        var gaps = gapOf(e);
+        var mine = skills.map(function (s) {
+          var x = cur[String(e.id) + "|" + String(s.id)];
+          return x ? s.name + " " + x.level : null;
+        }).filter(Boolean);
+        return '<div class="mobile-card"><div class="mc-top"><div class="mc-name">' + esc(e.name) + '</div><span class="spacer"></span>' +
+          (gaps.length ? '<span class="badge warn">' + gaps.length + " ناقص</span>" : '<span class="badge ok">مطابق</span>') + "</div>" +
+          '<div class="mc-meta">' + esc(e.jobTitle || "—") + " · " + esc(mine.length ? mine.join(" · ") : "مفيش مهارات مسجلة") + "</div></div>";
+      }).join("") + "</div>" : "") +
+      "</div>";
+    return { title: "مصفوفة المهارات", crumb: emps.length + " موظف × " + skills.length + " مهارة", html: html, after: function () {
+      var sel = document.getElementById("sklDept");
+      if (sel) sel.addEventListener("change", function () { S.skillF = { dept: sel.value }; D.render(); });
+    } };
+  };
+  A["esk-edit"] = function (empId, el) {
+    var skillId = el && el.getAttribute ? el.getAttribute("data-skill") : "";
+    var e = empById(empId), s = skillById(skillId);
+    if (!e || !s) { D.toast("البيانات مش موجودة", true); return; }
+    var x = arr("employeeSkills").filter(function (k) { return String(k.employeeId) === String(empId) && String(k.skillId) === String(skillId); })[0];
+    D.modal("<h2>مهارة " + esc(e.name) + " — " + esc(s.name) + "</h2>" +
+      '<div class="field"><label for="esLevel">المستوى</label><select class="select" id="esLevel">' +
+        '<option value="0"' + (!x ? " selected" : "") + ">— بدون مستوى —</option>" + levelOptions(x ? x.level : 0) + "</select></div>" +
+      '<div class="field"><label for="esNote">ملاحظة</label><input class="input" id="esNote" value="' + esc(x ? (x.note || "") : "") + '"></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="esk-save" data-id="' + esc(empId) + '" data-skill="' + esc(skillId) + '">حفظ</button>' +
+        (x ? '<button class="btn danger" data-act="esk-del" data-id="' + esc(x.id) + '">حذف المهارة</button>' : "") +
+        '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["esk-save"] = function (empId, el) {
+    var skillId = el && el.getAttribute ? el.getAttribute("data-skill") : "";
+    var level = num((document.getElementById("esLevel") || {}).value);
+    if (!level) { D.toast("اختار مستوى من 1 لـ5", true); return; }
+    D.api({ action: "saveEmployeeSkill", pin: S.pin, item: { employeeId: empId, skillId: skillId, level: level, note: (document.getElementById("esNote") || {}).value } })
+      .then(function () { D.closeModal(); D.toast("اتحفظ المستوى"); return D.loadHr().then(function () { D.render(); }); })
+      .catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["esk-del"] = function (id) {
+    D.api({ action: "deleteEmployeeSkill", pin: S.pin, id: id }).then(function () {
+      D.closeModal(); D.toast("اتحذفت المهارة من الموظف"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  /* متطلبات الوظائف */
+  VIEWS.job_skills = function () {
+    var js = arr("jobSkills");
+    var titles = {};
+    arr("employees").forEach(function (e) { if (e.jobTitle) titles[String(e.jobTitle).trim()] = true; });
+    js.forEach(function (r) { if (r.jobTitle) titles[String(r.jobTitle).trim()] = true; });
+    var list = Object.keys(titles).sort();
+    var html = guard() + '<div class="card"><div class="card-head"><h2>متطلبات الوظائف</h2><span class="spacer"></span>' +
+      '<button class="btn small primary" data-act="jsk-new" type="button">متطلب جديد</button></div>' +
+      '<p class="small muted">كل متطلب مربوط بالمسمى الوظيفي، وكل من يشغل الوظيفة يرثه. الفجوة بتظهر في «مصفوفة المهارات».</p>' +
+      (js.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الوظيفة</th><th>المهارة</th><th>المستوى المطلوب</th><th>ملاحظة</th><th></th></tr></thead><tbody>' +
+        js.map(function (r) {
+          var s = skillById(r.skillId);
+          return "<tr><td>" + esc(r.jobTitle) + "</td><td>" + esc(s ? s.name : "—") + "</td><td>" + esc(r.requiredLevel + " — " + scaleLabel(r.requiredLevel)) +
+            "</td><td>" + esc(r.note || "") + '</td><td><button class="btn small danger" data-act="jsk-del" data-id="' + esc(r.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش متطلبات</strong>اضغط «متطلب جديد» واختار الوظيفة والمهارة والمستوى المطلوب.</div>') +
+      "</div>";
+    return { title: "متطلبات الوظائف", crumb: list.length + " وظيفة", html: html };
+  };
+  A["jsk-new"] = function () {
+    var skills = arr("skills");
+    if (!skills.length) { D.toast("عرّف مهارة في المكتبة الأول", true); return; }
+    var titles = {};
+    arr("employees").forEach(function (e) { if (e.jobTitle) titles[String(e.jobTitle).trim()] = true; });
+    arr("jobSkills").forEach(function (r) { if (r.jobTitle) titles[String(r.jobTitle).trim()] = true; });
+    var list = Object.keys(titles).sort();
+    D.modal("<h2>متطلب مهارة جديد</h2>" +
+      '<div class="field"><label for="jsTitle">المسمى الوظيفي</label><input class="input" id="jsTitle" list="jsTitles" placeholder="اكتب أو اختار">' +
+        '<datalist id="jsTitles">' + list.map(function (t) { return '<option value="' + esc(t) + '">'; }).join("") + "</datalist></div>" +
+      '<div class="field"><label for="jsSkill">المهارة</label><select class="select" id="jsSkill">' +
+        skills.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label for="jsLevel">المستوى المطلوب</label><select class="select" id="jsLevel">' + levelOptions(3) + "</select></div>" +
+      '<div class="field"><label for="jsNote">ملاحظة</label><input class="input" id="jsNote"></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="jsk-save">حفظ</button><button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["jsk-save"] = function () {
+    var payload = { jobTitle: (document.getElementById("jsTitle") || {}).value, skillId: (document.getElementById("jsSkill") || {}).value,
+      requiredLevel: num((document.getElementById("jsLevel") || {}).value), note: (document.getElementById("jsNote") || {}).value };
+    D.api({ action: "saveJobSkill", pin: S.pin, item: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ المتطلب"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["jsk-del"] = function (id) {
+    if (!window.confirm("تحذف المتطلب؟")) return;
+    D.api({ action: "deleteJobSkill", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف المتطلب"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  /* المهام */
+  VIEWS.tasks = function () {
+    var tasks = arr("tasks");
+    var st = S.taskF || (S.taskF = { status: "" });
+    var list = st.status ? tasks.filter(function (t) { return String(t.status) === st.status; }) : tasks;
+    var STATUS = { open: "مفتوحة", in_progress: "جارية", done: "تمت" };
+    var PRI = { low: "منخفضة", normal: "عادية", high: "عالية" };
+    var html = guard() + '<div class="card"><div class="card-head"><h2>المهام</h2><span class="spacer"></span>' +
+      '<select class="select" id="taskStatusF" aria-label="الحالة" style="max-width:150px"><option value="">كل الحالات</option>' +
+        Object.keys(STATUS).map(function (k) { return '<option value="' + k + '"' + (st.status === k ? " selected" : "") + ">" + STATUS[k] + "</option>"; }).join("") +
+      "</select>" +
+      '<button class="btn small primary" data-act="task-new" type="button">مهمة جديدة</button></div>' +
+      (list.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>المهمة</th><th>المسند إليه</th><th>الاستحقاق</th><th>الأولوية</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+        list.map(function (t) {
+          var e = empById(t.assigneeId);
+          return "<tr><td><div class=\"cell-name\">" + esc(t.title) + '</div><div class="cell-sub">' + esc(t.description || "") + "</div></td><td>" + esc(e ? e.name : "—") +
+            '</td><td class="nowrap">' + esc(t.dueDate ? D.fmtDate(t.dueDate) : "—") + "</td><td>" + esc(PRI[t.priority] || t.priority || "") +
+            '</td><td><span class="badge ' + (t.status === "done" ? "ok" : t.status === "in_progress" ? "warn" : "") + '">' + esc(STATUS[t.status] || t.status) + "</span></td>" +
+            '<td class="nowrap"><button class="btn small" data-act="task-edit" data-id="' + esc(t.id) + '">تعديل</button> ' +
+            (t.status !== "done" ? '<button class="btn small" data-act="task-done" data-id="' + esc(t.id) + '">تمّت</button> ' : "") +
+            '<button class="btn small danger" data-act="task-del" data-id="' + esc(t.id) + '">حذف</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش مهام</strong>اضغط «مهمة جديدة» وأسندها لموظف بتاريخ استحقاق.</div>') +
+      "</div>";
+    return { title: "المهام", crumb: list.length + " مهمة", html: html, after: function () {
+      var sel = document.getElementById("taskStatusF");
+      if (sel) sel.addEventListener("change", function () { S.taskF = { status: sel.value }; D.render(); });
+    } };
+  };
+  A["task-new"] = function () { taskModal({}); };
+  A["task-edit"] = function (id) {
+    var t = arr("tasks").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!t) { D.toast("المهمة مش موجودة", true); return; }
+    taskModal(t);
+  };
+  function taskModal(t) {
+    var emps = arr("employees").filter(function (e) { return String(e.status) !== "ended"; });
+    D.modal("<h2>" + (t.id ? "تعديل مهمة" : "مهمة جديدة") + "</h2>" +
+      '<div class="field"><label for="tkTitle">العنوان</label><input class="input" id="tkTitle" value="' + esc(t.title || "") + '"></div>' +
+      '<div class="field"><label for="tkDesc">الوصف</label><input class="input" id="tkDesc" value="' + esc(t.description || "") + '"></div>' +
+      '<div class="field"><label for="tkAssignee">المسند إليه</label><select class="select" id="tkAssignee"><option value="">— بدون —</option>' +
+        emps.map(function (e) { return '<option value="' + esc(e.id) + '"' + (String(t.assigneeId) === String(e.id) ? " selected" : "") + ">" + esc(e.name) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label for="tkDue">تاريخ الاستحقاق</label><input class="input" type="date" id="tkDue" value="' + esc(t.dueDate || "") + '"></div>' +
+      '<div class="field"><label for="tkStatus">الحالة</label><select class="select" id="tkStatus">' +
+        '<option value="open"' + ((t.status || "open") === "open" ? " selected" : "") + ">مفتوحة</option>" +
+        '<option value="in_progress"' + (t.status === "in_progress" ? " selected" : "") + ">جارية</option>" +
+        '<option value="done"' + (t.status === "done" ? " selected" : "") + ">تمت</option></select></div>" +
+      '<div class="field"><label for="tkPri">الأولوية</label><select class="select" id="tkPri">' +
+        '<option value="low"' + (t.priority === "low" ? " selected" : "") + ">منخفضة</option>" +
+        '<option value="normal"' + ((t.priority || "normal") === "normal" ? " selected" : "") + ">عادية</option>" +
+        '<option value="high"' + (t.priority === "high" ? " selected" : "") + ">عالية</option></select></div>" +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="task-save" data-id="' + esc(t.id || "") + '">حفظ</button>' +
+        '<button class="btn" data-act="close-modal">إلغاء</button></div>');
+  }
+  A["task-save"] = function (id) {
+    var payload = { id: id || "", title: (document.getElementById("tkTitle") || {}).value, description: (document.getElementById("tkDesc") || {}).value,
+      assigneeId: (document.getElementById("tkAssignee") || {}).value, dueDate: (document.getElementById("tkDue") || {}).value,
+      status: (document.getElementById("tkStatus") || {}).value, priority: (document.getElementById("tkPri") || {}).value };
+    D.api({ action: "saveTask", pin: S.pin, task: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظت المهمة"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["task-done"] = function (id) {
+    var t = arr("tasks").filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!t) return;
+    var payload = { id: t.id, title: t.title, description: t.description, assigneeId: t.assigneeId, dueDate: t.dueDate, priority: t.priority, status: "done" };
+    D.api({ action: "saveTask", pin: S.pin, task: payload }).then(function () {
+      D.toast("المهمة اتقفلت"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["task-del"] = function (id) {
+    if (!window.confirm("تحذف المهمة؟")) return;
+    D.api({ action: "deleteTask", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذفت المهمة"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
+  };
+
+  /* ======================= تسجيل فتح الشاشات ======================= */
+
+  var lastLogged = "";
+  window.MasarScreenLog = function (view, title) {
+    if (D.DEMO || !view) return;
+    if (lastLogged === view) return;
+    lastLogged = view;
+    try {
+      D.api({ action: "logScreen", view: view, title: title || "" }).catch(function () {});
+    } catch (e) {}
+  };
+
+  /* ======================= القائمة ======================= */
+  if (D.addNav) {
+    D.addNav("payroll", [["payroll_insurance", "ملف التأمينات"], ["payroll_journal", "القيد المحاسبي"]]);
+    D.addNav("reports", [["report_builder", "منشئ التقارير"], ["screen_log", "سجل الشاشات"]]);
+    D.addNav("settings", [["accounts", "شجرة الحسابات"], ["devices", "أجهزة البصمة"], ["screen_log", "سجل الشاشات"]]);
+    D.addNav("att", [["devices", "أجهزة البصمة"]]);
+    D.addNav("perf", [["tasks", "المهام"], ["skills", "مكتبة المهارات"], ["skill_matrix", "مصفوفة المهارات"], ["job_skills", "متطلبات الوظائف"]]);
+  }
+})();

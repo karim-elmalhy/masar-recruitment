@@ -1789,6 +1789,7 @@
     mountExportInScreen();
     $("sideNote").textContent = DEMO ? "وضع تجريبي — بيانات وهمية" : "متصل بالباك-إند";
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+    if (typeof window.MasarScreenLog === "function") window.MasarScreenLog(S.view, out.title || "");
   }
 
   /* تاريخ النهاردة بشهر النهاردة بتوقيت القاهرة — مش UTC.
