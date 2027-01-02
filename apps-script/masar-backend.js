@@ -144,7 +144,10 @@ var SHEETS = {
   Tasks: ['id','title','description','assigneeId','dueDate','status','priority','createdAt','updatedAt'],
   /* ===== v13: نماذج التقييم والعلاوات ===== */
   EvalTemplates: ['id','name','criteria','active','createdAt','updatedAt'],
-  Rewards: ['id','employeeId','employeeName','type','amount','reason','status','reviewId','createdAt','updatedAt']
+  Rewards: ['id','employeeId','employeeName','type','amount','reason','status','reviewId','createdAt','updatedAt'],
+  /* ===== v14: محرك التنبيهات ===== */
+  AlertRules: ['id','key','label','enabled','recipients','schedule','daysBefore','email','push','updatedAt'],
+  AlertLog: ['id','at','ruleKey','recipient','channel','status','note','by']
 };
 
 var STAGE_LABELS = {
@@ -403,6 +406,10 @@ function doPost(e) {
       case 'saveReward':      requireAction_(body, 'saveReward'); return json_({ ok: true, reward: saveReward_(body.reward || {}) });
       case 'decideReward':    requireAction_(body, 'decideReward'); return json_({ ok: true, reward: decideReward_(body.id || '', body.status || '') });
       case 'deleteReward':    requireAction_(body, 'deleteReward'); return json_(deleteReward_(body.id || ''));
+      /* ===== v14: التنبيهات ===== */
+      case 'alertsData':      requireAction_(body, 'alertsData'); return json_(alertsData_());
+      case 'saveAlertRule':   requireAction_(body, 'saveAlertRule'); return json_({ ok: true, rule: saveAlertRule_(body.rule || {}) });
+      case 'alertTest':       return json_(alertTest_(requireAction_(body, 'alertTest'), body));
       case 'ackReview':       return json_(acknowledgeReview_(body.token || '', body.id || '', body.comment || ''));
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
@@ -524,7 +531,7 @@ var ID_PREFIX = {
   Custody: 'cus_', OnboardingTasks: 'onb_', Users: 'usr_', ReviewCycles: 'cyc_',
   Accounts: 'acc_', PostingMap: 'pm_', ReportDefs: 'rpt_', Devices: 'dev_', ScreenLog: 'sl_',
   Skills: 'skl_', EmployeeSkills: 'esk_', JobSkills: 'jsk_', Tasks: 'tsk_',
-  EvalTemplates: 'tpl_', Rewards: 'rwd_'
+  EvalTemplates: 'tpl_', Rewards: 'rwd_', AlertRules: 'alr_', AlertLog: 'all_'
 };
 
 /* معرّف بديل ثابت لسطر مش عنده id: بيعتمد على الكود أو رقم الصف في الشيت،
@@ -681,7 +688,8 @@ var HRDATA_KEY_DOMAIN = {
   devices: 'attendance', deviceSyncLog: 'attendance',
   skills: 'performance', skillScales: 'performance', employeeSkills: 'performance',
   jobSkills: 'performance', tasks: 'performance',
-  evalTemplates: 'performance', rewards: 'performance'
+  evalTemplates: 'performance', rewards: 'performance',
+  alertRules: 'audit', alertLog: 'audit'
 };
 
 /* جزاء: بيتحفظ كمسودة أو معتمد. المعتمد بس هو اللي بيتخصم في الرواتب. */
@@ -1261,6 +1269,8 @@ function hrDataAll_() {
     tasks: readAll_('Tasks'),
     evalTemplates: readAll_('EvalTemplates'),
     rewards: readAll_('Rewards'),
+    alertRules: (function () { seedAlertRules_(); return readAll_('AlertRules'); })(),
+    alertLog: readAll_('AlertLog').slice(0, 200),
     capabilities: { reviewCycles: true, letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
   };
 }
@@ -1379,7 +1389,8 @@ var ACTION_DOMAIN = {
   saveJobSkill: 'performance', deleteJobSkill: 'performance',
   saveTask: 'performance', deleteTask: 'performance',
   perfData: 'performance', saveTemplate: 'performance', deleteTemplate: 'performance',
-  saveReward: 'performance', decideReward: 'performance', deleteReward: 'performance'
+  saveReward: 'performance', decideReward: 'performance', deleteReward: 'performance',
+  alertsData: 'audit', saveAlertRule: 'audit', alertTest: 'audit'
 };
 
 /* ---- الأدوار الإدارية فوق الـ PIN ----
@@ -1415,7 +1426,8 @@ var GROUP_OVERRIDE = {
   accountsData: 'settings.read', payrollJournal: 'payroll.read', insuranceFile: 'payroll.read', payrollCheck: 'payroll.read',
   reportBuilderData: 'reports.read', runReport: 'reports.read', saveReportDef: 'reports.write', deleteReportDef: 'reports.write',
   screenLogList: 'audit.read', devicesData: 'attendance.read',
-  skillsData: 'performance.read', perfData: 'performance.read'
+  skillsData: 'performance.read', perfData: 'performance.read',
+  alertsData: 'audit.read'
 };
 Object.keys(ACTION_DOMAIN).forEach(function (a) {
   ACTION_GROUP[a] = GROUP_OVERRIDE[a] || (ACTION_DOMAIN[a] + '.write');
@@ -6641,4 +6653,82 @@ function deleteReward_(id) {
   if (!deleteRow_('Rewards', id)) throw new Error('المقترح مش موجود');
   cacheClear_();
   return { ok: true, id: id };
+}
+
+/* =====================================================================
+   v14 — محرك التنبيهات: قواعد قابلة للتفعيل، مواعيد، سجل إرسال، وبريد فعلي.
+   ===================================================================== */
+var ALERT_RULE_DEFAULTS = [
+  { key: 'contract', label: 'عقود تنتهي', daysBefore: 60 },
+  { key: 'probation', label: 'فترة تجربة تنتهي', daysBefore: 30 },
+  { key: 'doc', label: 'مستندات تنتهي', daysBefore: 60 },
+  { key: 'balance', label: 'أرصدة إجازات قربت تخلص', daysBefore: 5 },
+  { key: 'request', label: 'طلبات عدّت المدة', daysBefore: 3 },
+  { key: 'leave', label: 'إجازات معلّقة', daysBefore: 3 }
+];
+
+function seedAlertRules_() {
+  if (readAll_('AlertRules').length) return;
+  ALERT_RULE_DEFAULTS.forEach(function (r) {
+    appendRow_('AlertRules', {
+      id: uid_(), key: r.key, label: r.label, enabled: '0', recipients: 'hr', schedule: 'daily',
+      daysBefore: r.daysBefore, email: '1', push: '1', updatedAt: nowIso_()
+    });
+  });
+}
+
+function alertsData_() {
+  seedAlertRules_();
+  return { ok: true, rules: readAll_('AlertRules'), log: readAll_('AlertLog').slice(0, 200) };
+}
+
+function saveAlertRule_(r) {
+  seedAlertRules_();
+  var key = String(r.key || '');
+  var cur = readAll_('AlertRules').filter(function (x) { return String(x.key) === key; })[0];
+  if (!cur) throw new Error('قاعدة التنبيه مش موجودة');
+  cur.enabled = (r.enabled === '1' || r.enabled === true || r.enabled === 'true') ? '1' : '0';
+  cur.recipients = String(r.recipients || 'hr');
+  cur.schedule = String(r.schedule || 'daily');
+  cur.daysBefore = numOr0_(r.daysBefore);
+  cur.email = (r.email === '1' || r.email === true || r.email === 'true') ? '1' : '0';
+  cur.push = (r.push === '1' || r.push === true || r.push === 'true') ? '1' : '0';
+  cur.updatedAt = nowIso_();
+  updateRow_('AlertRules', cur);
+  cacheClear_();
+  return cur;
+}
+
+function alertLog_(entry) {
+  var rec = { id: uid_(), at: nowIso_(), ruleKey: String(entry.ruleKey || ''), recipient: String(entry.recipient || ''),
+    channel: String(entry.channel || 'email'), status: String(entry.status || 'sent'), note: String(entry.note || ''),
+    by: String(entry.by || '') };
+  appendRow_('AlertLog', rec);
+  return rec;
+}
+
+/* إرسال بريد فعلي: MailApp في Apps Script. لو مش متاح (بيئة اختبار) بيرجع خطأ صريح. */
+function sendAlertMail_(to, subject, body) {
+  if (typeof MailApp === 'undefined' || !MailApp || typeof MailApp.sendEmail !== 'function') {
+    throw new Error('خدمة البريد (MailApp) مش متاحة في البيئة دي');
+  }
+  MailApp.sendEmail(String(to), String(subject), String(body));
+  return true;
+}
+
+function alertTest_(ctx, body) {
+  var to = String(body.to || '').trim();
+  if (!to || to.indexOf('@') < 0) throw new Error('اكتب بريد صحيح للاختبار');
+  var subject = 'تجربة تنبيه — مسار';
+  var text = 'دي رسالة تجربة من نظام مسار. لو وصلتك، قناة البريد شغالة.';
+  try {
+    sendAlertMail_(to, subject, text);
+    alertLog_({ ruleKey: 'test', recipient: to, channel: 'email', status: 'sent', note: subject, by: (ctx && ctx.user && ctx.user.name) || 'المالك' });
+    cacheClear_();
+    return { ok: true, sent: true, to: to };
+  } catch (e) {
+    alertLog_({ ruleKey: 'test', recipient: to, channel: 'email', status: 'failed', note: String(e && e.message || e), by: (ctx && ctx.user && ctx.user.name) || 'المالك' });
+    cacheClear_();
+    throw e;
+  }
 }

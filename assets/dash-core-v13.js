@@ -1570,6 +1570,17 @@
             hw.rewards = (hw.rewards || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
           }
+          case "alertsData": resolve({ ok: true, rules: hw.alertRules || [], log: hw.alertLog || [] }); return;
+          case "saveAlertRule": {
+            (hw.alertRules || []).forEach(function (x) { if (String(x.key) === String((p.rule || {}).key)) Object.assign(x, p.rule); });
+            demoHrSave(hw); resolve({ ok: true, rule: p.rule }); return;
+          }
+          case "alertTest": {
+            if (!p.to || String(p.to).indexOf("@") < 0) { resolve({ ok: false, error: "اكتب بريد صحيح." }); return; }
+            hw.alertLog = hw.alertLog || [];
+            hw.alertLog.push({ id: "all_" + Date.now().toString(36), at: nowISO(), ruleKey: "test", recipient: p.to, channel: "email", status: "sent", note: "وضع تجريبي — مفيش بريد حقيقي" });
+            demoHrSave(hw); resolve({ ok: true, sent: true, to: p.to }); return;
+          }
         }
         resolve({ ok: false, error: "أمر غير معروف: " + p.action });
       }, 160);

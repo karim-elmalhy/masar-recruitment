@@ -1,8 +1,8 @@
 # الباك-إند — النسخة الرابعة (v11 + v12)
 
-**SHA1:** `9cd0a27af885a6e16b2cf040550103cae790f1a0`
-**عدد السطور:** 6,644
-**عدد الإجراءات:** 165 (كانت 133)
+**SHA1:** `0735577ea76f12a24ac1c4b7410e8aa9d30c8e70`
+**عدد السطور:** 6734
+**عدد الإجراءات:** 168 (كانت 133)
 
 الملف: `apps-script/masar-backend.js` — الصقه في Apps Script مرة واحدة، وبعدها Deploy → New version.
 
@@ -40,9 +40,17 @@
 | `saveTemplate` / `deleteTemplate` | نموذج تقييم بعناصر وأوزان، مجموعها لازم 100 |
 | `saveReward` / `decideReward` / `deleteReward` | علاوة/مكافأة/ترقية بحالات مقترح/مطبّق/مستبعد |
 
+### v14 — محرك التنبيهات
+
+| الإجراء | اللي بيعمله |
+| --- | --- |
+| `alertsData` | قواعد التنبيه (6 قواعد تُزرع معطّلة) + سجل الإرسال |
+| `saveAlertRule` | تفعيل قاعدة، المستلم، الموعد، الأيام قبلها، البريد والإشعار |
+| `alertTest` | إرسال بريد تجربة فعلي عبر MailApp وتسجيل النتيجة (نجاح/فشل) |
+
 ### جداول جديدة
 
-`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks`, `EvalTemplates`, `Rewards` — بتتعمل لوحدها أول استخدام.
+`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks`, `EvalTemplates`, `Rewards`, `AlertRules`, `AlertLog` — بتتعمل لوحدها أول استخدام.
 
 ### قاعدة الغياب (تصحيح من الدراسة)
 
@@ -65,6 +73,6 @@
 ## الاختبار
 
 - `node tests/run-backend-tests.js` — 203 نجاح، 0 فشل.
-- `node tests/run-sheets-tests.js` — 165 نجاح، 0 فشل.
-- `node tests/run-v11-tests.js` — 106 نجاح، 0 فشل (جديد: القيد، التأمينات، الفحص، التقارير، السجل، الأجهزة، قاعدة الغياب، المهارات والمهام).
+- `node tests/run-sheets-tests.js` — 168 نجاح، 0 فشل.
+- `node tests/run-v11-tests.js` — 116 نجاح، 0 فشل (جديد: القيد، التأمينات، الفحص، التقارير، السجل، الأجهزة، قاعدة الغياب، المهارات والمهام).
 - `node tests/run-nav-tests.js` / `run-design-tests.js` / `run-forms-tests.js` — كلها خضراء.

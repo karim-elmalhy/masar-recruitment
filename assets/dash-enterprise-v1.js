@@ -1083,7 +1083,55 @@
     }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
   };
 
+  /* ======================= قواعد التنبيهات ======================= */
+  VIEWS.alert_rules = function () {
+    var rules = arr("alertRules");
+    var log = arr("alertLog");
+    var RECIP = { hr: "الموارد البشرية", manager: "المدير المباشر", employee: "الموظف", owner: "صاحب الشركة" };
+    var SCHED = { daily: "كل يوم صباحًا", weekly: "أول كل أسبوع", monthly: "أول كل شهر" };
+    var html = guard() + '<div class="card"><div class="card-head"><h2>قواعد التنبيهات</h2><span class="spacer"></span>' +
+      '<input class="input" id="alTestTo" type="email" placeholder="بريد الاختبار" dir="ltr" style="max-width:220px">' +
+      '<button class="btn small" data-act="alert-test" type="button">إرسال تجربة</button></div>' +
+      '<p class="small muted">كل تنبيه معطّل حتى تفعّله. «قبلها بـ» عدد الأيام قبل الاستحقاق. البريد بيتبعت من MailApp في Apps Script.</p>' +
+      (rules.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>التنبيه</th><th>مفعّل</th><th>المستلم</th><th>الموعد</th><th>قبلها بـ (يوم)</th><th>البريد</th><th>الإشعار</th><th></th></tr></thead><tbody>' +
+        rules.map(function (r) {
+          return '<tr><td>' + esc(r.label) + '</td>' +
+            '<td><input type="checkbox" data-al-enabled="' + esc(r.key) + '"' + (String(r.enabled) === "1" ? " checked" : "") + "></td>" +
+            '<td><select class="select" data-al-recipients="' + esc(r.key) + '">' + Object.keys(RECIP).map(function (k) { return '<option value="' + k + '"' + (String(r.recipients) === k ? " selected" : "") + ">" + RECIP[k] + "</option>"; }).join("") + "</select></td>" +
+            '<td><select class="select" data-al-schedule="' + esc(r.key) + '">' + Object.keys(SCHED).map(function (k) { return '<option value="' + k + '"' + (String(r.schedule) === k ? " selected" : "") + ">" + SCHED[k] + "</option>"; }).join("") + "</select></td>" +
+            '<td><input class="input" type="number" min="0" data-al-days="' + esc(r.key) + '" value="' + esc(r.daysBefore || 0) + '" style="max-width:80px"></td>' +
+            '<td><input type="checkbox" data-al-email="' + esc(r.key) + '"' + (String(r.email) === "1" ? " checked" : "") + "></td>" +
+            '<td><input type="checkbox" data-al-push="' + esc(r.key) + '"' + (String(r.push) === "1" ? " checked" : "") + "></td>" +
+            '<td><button class="btn small primary" data-act="alert-save" data-id="' + esc(r.key) + '" type="button">حفظ</button></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش قواعد</strong>أعد تحميل الصفحة لزرع القواعد الافتراضية.</div>') +
+      "</div>" +
+      '<div class="card" style="margin-top:14px"><div class="card-head"><h3>سجل الإرسال</h3></div>' +
+      (log.length ? '<div class="table-wrap"><table class="data dense"><thead><tr><th>الوقت</th><th>القاعدة</th><th>المستلم</th><th>القناة</th><th>الحالة</th><th>ملاحظة</th></tr></thead><tbody>' +
+        log.map(function (x) {
+          return "<tr><td class=\"nowrap\">" + esc(D.fmtDateTime ? D.fmtDateTime(x.at) : x.at) + "</td><td>" + esc(x.ruleKey) + "</td><td>" + esc(x.recipient) +
+            "</td><td>" + esc(x.channel) + '</td><td><span class="badge ' + (x.status === "sent" ? "ok" : "bad") + '">' + esc(x.status === "sent" ? "تم الإرسال" : "فشل") + "</span></td><td>" + esc(x.note || "") + "</td></tr>";
+        }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش رسائل مسجلة.</p>') + "</div>";
+    return { title: "قواعد التنبيهات", crumb: rules.length + " قاعدة", html: html };
+  };
+  A["alert-save"] = function (key) {
+    function val(sel) { var el = document.querySelector(sel); return el ? (el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value) : ""; }
+    var rule = { key: key, enabled: val('[data-al-enabled="' + key + '"]'), recipients: val('[data-al-recipients="' + key + '"]'),
+      schedule: val('[data-al-schedule="' + key + '"]'), daysBefore: num(val('[data-al-days="' + key + '"]')),
+      email: val('[data-al-email="' + key + '"]'), push: val('[data-al-push="' + key + '"]') };
+    D.api({ action: "saveAlertRule", pin: S.pin, rule: rule }).then(function () {
+      D.toast("اتحفظت قاعدة التنبيه"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["alert-test"] = function () {
+    var to = (document.getElementById("alTestTo") || {}).value || "";
+    if (!to) { D.toast("اكتب بريد للاختبار", true); return; }
+    D.api({ action: "alertTest", pin: S.pin, to: to }).then(function () {
+      D.toast("اتبعت رسالة تجربة إلى " + to); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الإرسال", true); });
+  };
+
   /* ======================= تسجيل فتح الشاشات ======================= */
+
 
 
   var lastLogged = "";
@@ -1104,5 +1152,6 @@
     D.addNav("att", [["devices", "أجهزة البصمة"]]);
     D.addNav("perf", [["tasks", "المهام"], ["skills", "مكتبة المهارات"], ["skill_matrix", "مصفوفة المهارات"], ["job_skills", "متطلبات الوظائف"]]);
     D.addNav("perf", [["perf_templates", "نماذج التقييم"], ["rewards", "العلاوات والمكافآت"]]);
+    D.addNav("home", [["alert_rules", "قواعد التنبيهات"]]);
   }
 })();

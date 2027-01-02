@@ -128,7 +128,7 @@ function load(env) {
     ' saveReportDef_: saveReportDef_, deleteReportDef_: deleteReportDef_, screenLogList_: screenLogList_,' +
     ' logScreen_: logScreen_, saveDevice_: saveDevice_, deleteDevice_: deleteDevice_, devicesData_: devicesData_,' +
     ' readAll_: readAll_, appendRow_: appendRow_, ACTION_DOMAIN: ACTION_DOMAIN, ACTION_GROUP: ACTION_GROUP, monthAttendanceFor_: monthAttendanceFor_, payrollPeriod_: payrollPeriod_, settingVal_: settingVal_,' +
-    ' ROLE_GROUPS: ROLE_GROUPS, doPost: doPost, requirePin_: requirePin_, skillsData_: skillsData_, saveSkill_: saveSkill_, deleteSkill_: deleteSkill_, saveSkillScale_: saveSkillScale_, saveEmployeeSkill_: saveEmployeeSkill_, deleteEmployeeSkill_: deleteEmployeeSkill_, saveJobSkill_: saveJobSkill_, deleteJobSkill_: deleteJobSkill_, saveTask_: saveTask_, deleteTask_: deleteTask_, perfData_: perfData_, saveTemplate_: saveTemplate_, deleteTemplate_: deleteTemplate_, saveReward_: saveReward_, decideReward_: decideReward_, deleteReward_: deleteReward_ };';
+    ' ROLE_GROUPS: ROLE_GROUPS, doPost: doPost, requirePin_: requirePin_, skillsData_: skillsData_, saveSkill_: saveSkill_, deleteSkill_: deleteSkill_, saveSkillScale_: saveSkillScale_, saveEmployeeSkill_: saveEmployeeSkill_, deleteEmployeeSkill_: deleteEmployeeSkill_, saveJobSkill_: saveJobSkill_, deleteJobSkill_: deleteJobSkill_, saveTask_: saveTask_, deleteTask_: deleteTask_, perfData_: perfData_, saveTemplate_: saveTemplate_, deleteTemplate_: deleteTemplate_, saveReward_: saveReward_, decideReward_: decideReward_, deleteReward_: deleteReward_, alertsData_: alertsData_, saveAlertRule_: saveAlertRule_, alertTest_: alertTest_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -366,6 +366,24 @@ function seedPayroll(env) {
   ['perfData','saveTemplate','deleteTemplate','saveReward','decideReward','deleteReward'].forEach(function (a) {
     ok('الإجراء ' + a + ' مصنّف', !!T.ACTION_DOMAIN[a] && !!T.ACTION_GROUP[a]);
   });
+})();
+
+/* [11] محرك التنبيهات */
+(function testAlerts() {
+  console.log('\n[11] قواعد التنبيهات');
+  var env = makeEnv();
+  var T = load(env);
+  var d = T.alertsData_();
+  ok('القواعد الافتراضية اتزرعت 6', d.rules.length === 6, d.rules.length);
+  ok('كل القواعد معطّلة افتراضيًا', d.rules.every(function (r) { return String(r.enabled) === '0'; }));
+  var r = T.saveAlertRule_({ key: 'contract', enabled: '1', recipients: 'manager', schedule: 'weekly', daysBefore: 45, email: '1', push: '0' });
+  ok('حفظ قاعدة بيفعّلها', r.enabled === '1' && r.daysBefore === 45 && r.recipients === 'manager');
+  ok('قاعدة مش موجودة مرفوضة', (function () { try { T.saveAlertRule_({ key: 'nope' }); return false; } catch (e) { return true; } })());
+  throws('بريد اختبار غير صحيح مرفوض', function () { T.alertTest_({}, { to: 'x' }); }, 'بريد صحيح');
+  throws('من غير MailApp بيرجع خطأ صريح', function () { T.alertTest_({}, { to: 'a@b.com' }); }, 'MailApp');
+  var log = T.readAll_('AlertLog');
+  ok('المحاولة الفاشلة بتتسجل في السجل', log.length === 1 && log[0].status === 'failed');
+  ['alertsData','saveAlertRule','alertTest'].forEach(function (a) { ok('الإجراء ' + a + ' مصنّف', !!T.ACTION_DOMAIN[a] && !!T.ACTION_GROUP[a]); });
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');
