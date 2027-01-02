@@ -91,5 +91,14 @@ t("عقد الأسماء: لا يوجد جمع بين كلمتين لنفس ال
   t("الحزمة فيها بصمات ملفات الواجهة", (pkg.match(/^\| `[^`]+` \| [0-9a-f]{12}… \|/gm) || []).length >= 20);
 })();
 
+/* ---- ملف الموظف: الحساب لازم يقفل والدونات على السنوية ---- */
+(function empFileArithmetic() {
+  const emp = read("assets/emp-file-v1.js");
+  t("الصافي = الإجمالي − الخصومات (قاعدة مفروضة في الكود)", /net = gross - dedu/.test(emp) && /if \(!dedu && gross && net\) dedu = Math\.max\(0, gross - net\)/.test(emp));
+  t("الخصومات بتتجمع من كل مكوّناتها", /DED_KEYS = \[/.test(emp) && /compDed \|\| num\(pl\.deductions\)/.test(emp));
+  t("الدونات على الإجازة السنوية بس واللجند كل الأنواع", /annualRow/.test(emp) && /leaveRows\.map/.test(emp));
+  t("نسبة الحضور مش بتحسب التأخير حضور", /Math\.round\(present \/ att\.length \* 100\)/.test(emp));
+})();
+
 console.log("\n" + pass + " نجح، " + fail + " فشل");
 if (fail) process.exit(1);

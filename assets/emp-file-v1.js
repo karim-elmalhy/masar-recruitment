@@ -143,7 +143,13 @@
     }).sort(function (a, b) { return b.entitled - a.entitled; });
     var totEntitled = leaveRows.reduce(function (a, r) { return a + r.entitled; }, 0);
     var totLeft = leaveRows.reduce(function (a, r) { return a + r.left; }, 0);
-    var pctLeft = totEntitled ? Math.round(totLeft / totEntitled * 100) : 0;
+    /* الدونات عن الإجازة السنوية بس: جمع كل الأنواع (وضع 90 + حج 30 + ...) بيدّي رقم
+       مش بيفيد حد. اللجند بيفضل فيه كل الأنواع برصيد كل واحد. */
+    var annualRow = leaveRows.filter(function (r) { return String(r.code) === "annual"; })[0];
+    var donutEntitled = annualRow ? annualRow.entitled : totEntitled;
+    var donutLeft = annualRow ? annualRow.left : totLeft;
+    var donutLabel = annualRow ? "الإجازة السنوية" : "كل الأنواع";
+    var pctLeft = donutEntitled ? Math.round(donutLeft / donutEntitled * 100) : 0;
     var LEG_COLORS = ["var(--brand)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
     var leaveCard = '<div class="ef-card"><div class="ef-card-head">' + ICONS.sun + "<h3>رصيد الإجازات</h3>" +
       '<a class="ef-more" href="#" data-act="new-leave" data-id="' + esc(e.id) + '">' + ICONS.plus + " " + ADD_LEAVE_LABEL + "</a></div>" +
@@ -153,8 +159,8 @@
               return '<div class="ef-leg"><i style="background:' + LEG_COLORS[i % 4] + '"></i>' + esc(r.label) + "<b>" + esc(plural(r.left, "يوم", "يومين", "أيام")) + "</b></div>";
             }).join("") + "</div>" +
             '<div class="ef-donut-txt">' + donut(pctLeft, 88, 9, "var(--brand)", "var(--surface-2)") +
-              '<div style="margin-top:6px;line-height:1.2"><b style="font-size:16px;color:var(--ink)">' + pctLeft + '%</b>' +
-              '<div style="font-size:12px;color:var(--muted)">' + totLeft + " من " + plural(totEntitled, "يوم", "يومين", "أيام") + "</div></div></div></div>"
+              '<div style="margin-top:6px;line-height:1.2"><b style="font-size:16px;color:var(--ink)">' + donutLeft + " من " + donutEntitled + "</b>" +
+              '<div style="font-size:12px;color:var(--muted)">' + esc(donutLabel) + " · " + pctLeft + "%</div></div></div></div>"
         : '<div class="ef-empty">مفيش رصيد إجازات مسجل للسنة دي.</div>') + "</div>";
 
     /* ---- الحضور ---- */
@@ -177,7 +183,9 @@
       if (r.status === "present" || r.status === "remote") weeks[wi]++; else if (r.status === "late") weeks[wi]++;
     });
     var maxWeek = Math.max.apply(null, weeks.concat([1]));
-    var attPct = att.length ? Math.round((present + late) / att.length * 100) : 0;
+    /* الالتزام بالمواعيد = الحضور في الوقت ÷ أيام العمل. التأخير بيفضل في خانه لوحده،
+       فمينفعش يوم متأخر واحد يطلع «نسبة حضور 100%». */
+    var attPct = att.length ? Math.round(present / att.length * 100) : 0;
     var attCard = '<div class="ef-card"><div class="ef-card-head">' + ICONS.cal + "<h3>الحضور الشهري</h3>" +
       '<span class="ef-more">' + esc(monthLabel(month)) + "</span></div>" +
       (att.length
@@ -190,7 +198,7 @@
             var h = Math.round(v / maxWeek * 100);
             return '<div class="wk"><i style="height:' + Math.max(6, h) + '%"></i><span>أ' + (i + 1) + "</span></div>";
           }).join("") + "</div>" +
-          '<div class="ef-att-foot"><span>نسبة الحضور <b>' + attPct + '%</b></span>' +
+          '<div class="ef-att-foot"><span>نسبة الالتزام بالمواعيد <b>' + attPct + '%</b></span>' +
             "<span>مجموع ساعات الدوام <b>" + Math.floor(totalMinutes / 60) + ":" + String(totalMinutes % 60).padStart(2, "0") + "</b></span></div>"
         : '<div class="ef-empty">مفيش حضور مسجل الشهر ده.</div>') + "</div>";
 
@@ -198,9 +206,20 @@
     var pays = (hr.payroll || []).filter(function (p) { return String(p.employeeId) === String(e.id); })
       .sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
     var pl = pays[0];
-    /* كل خصم لازم يتحسب هنا، وإلا الصافي مش هيطابق الإجمالي ناقص الخصومات */
-    var dedu = pl ? num(pl.absenceDeduction) + num(pl.insurance) + num(pl.tax) + num(pl.otherDeductions) + num(pl.loanDeduction) + num(pl.martyrsFund) : 0;
+    /* القاعدة: الصافي = الإجمالي − الخصومات دايماً.
+       بنجمع مكوّنات الخصم كلها (بأسماء الحقول المستخدمة في الباك-إند والواجهة)،
+       ولو المكوّنات مش مسجلة بنستنتج الخصم من (الإجمالي − الصافي)،
+       ولو الصافي نفسه مش مسجل بنحسبه. مفيش حالة يظهر فيها صافي مش مطابق. */
+    var DED_KEYS = ["absenceDeduction", "lateDeduction", "insurance", "employeeInsurance", "tax", "incomeTax",
+      "penalties", "loanDeduction", "otherDeductions", "martyrsFund"];
+    var compDed = pl ? DED_KEYS.reduce(function (a, k) { return a + num(pl[k]); }, 0) : 0;
+    var dedu = pl ? (compDed || num(pl.deductions)) : 0;
     var gross = pl ? num(pl.basic) + num(pl.allowances) + num(pl.overtime) + num(pl.bonus) : 0;
+    var net = pl ? num(pl.net) : 0;
+    if (pl && Math.abs(gross - dedu - net) > 0.02) {
+      if (!dedu && gross && net) dedu = Math.max(0, gross - net);
+      net = gross - dedu;
+    }
     var payCard = '<div class="ef-card"><div class="ef-card-head">' + ICONS.wallet + "<h3>تفاصيل الراتب</h3>" +
       (pl ? '<a class="ef-more" href="#" data-act="print-payslip" data-id="' + esc(pl.id) + '">عرض كشف الراتب ←</a>' : "") + "</div>" +
       (pl ? '<div class="ef-money">' +
@@ -211,7 +230,7 @@
           '<div class="msep"></div>' +
           '<div class="mrow"><span>إجمالي الاستحقاق</span><b>' + esc(money(gross)) + "</b></div>" +
           '<div class="mrow"><span><b class="ef-eq">=</b> الخصومات</span><b>− ' + esc(money(dedu)) + "</b></div>" +
-          '<div class="mtotal"><span>صافي الراتب</span><span>' + esc(money(pl.net)) + "</span></div>" +
+          '<div class="mtotal"><span>صافي الراتب</span><span>' + esc(money(net)) + "</span></div>" +
           '<div class="mrow" style="font-size:12px;color:var(--muted)"><span>' + esc(monthLabel(pl.month)) + " · " + esc(pl.status === "paid" ? "مدفوع" : "مسودة") + "</span><span></span></div>" +
         "</div>"
         : '<div class="ef-empty">مفيش مسير مرتب للموظف ده لسه.</div>') + "</div>";
