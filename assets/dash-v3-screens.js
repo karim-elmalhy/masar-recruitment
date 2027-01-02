@@ -580,5 +580,6 @@
     });
     Array.prototype.forEach.call(root.querySelectorAll(".card"), function (c) { c.classList.add("v3-card"); });
     Array.prototype.forEach.call(root.querySelectorAll(".card-head"), function (c) { c.classList.add("v3-card-head"); });
+    Array.prototype.forEach.call(root.querySelectorAll(".empty"), function (c) { c.classList.add("v3-empty"); });
   };
 })();
