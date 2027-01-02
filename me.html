@@ -559,7 +559,7 @@
     return num2(l.basic) + num2(l.allowances) + num2(l.overtime) + num2(l.bonus);
   }
   function slipDeductions(l) {
-    return num2(l.absenceDeduction) + num2(l.insurance) + num2(l.tax) + num2(l.otherDeductions) + num2(l.loanDeduction);
+    return num2(l.absenceDeduction) + num2(l.insurance || l.employeeInsurance) + num2(l.tax) + num2(l.martyrsFund) + num2(l.otherDeductions) + num2(l.loanDeduction) + num2(l.lateDeduction);
   }
   function num2(v) { var n = Number(v); return isFinite(n) ? n : 0; }
 
@@ -571,8 +571,10 @@
       (num2(l.bonus) ? line("مكافأة", l.bonus) : "") +
       '<div class="me-row"><span class="muted">إجمالي المستحقات</span><b>' + esc(money(slipEarnings(l))) + "</b></div>" +
       (num2(l.absenceDeduction) ? line("خصم غياب", l.absenceDeduction) : "") +
-      (num2(l.insurance) ? line("تأمينات", l.insurance) : "") +
+      (num2(l.insurance || l.employeeInsurance) ? line("تأمينات", l.insurance || l.employeeInsurance) : "") +
       (num2(l.tax) ? line("ضرايب", l.tax) : "") +
+      (num2(l.martyrsFund) ? line("صندوق الشهداء", l.martyrsFund) : "") +
+      (num2(l.lateDeduction) ? line("خصم تأخير", l.lateDeduction) : "") +
       (num2(l.otherDeductions) ? line("خصومات أخرى", l.otherDeductions) : "") +
       (num2(l.loanDeduction) ? line("أقساط سلف", l.loanDeduction) : "") +
       '<div class="me-row"><span class="muted">إجمالي الاستقطاعات</span><b>' + esc(money(slipDeductions(l))) + "</b></div>" +
@@ -902,7 +904,7 @@
       line("الراتب الأساسي", l.basic) + line("البدلات", l.allowances) +
       (Number(l.overtime) ? line("ساعات إضافية", l.overtime) : "") + (Number(l.bonus) ? line("مكافأة", l.bonus) : "") +
       "</tbody></table><table><thead><tr><th colspan='2'>الاستقطاعات</th></tr></thead><tbody>" +
-      line("خصم غياب", l.absenceDeduction) + line("تأمينات", l.insurance) + line("ضرايب", l.tax) + line("خصومات أخرى", l.otherDeductions) +
+      line("خصم غياب", l.absenceDeduction) + line("تأمينات", l.insurance || l.employeeInsurance) + line("ضرايب", l.tax) + (Number(l.martyrsFund) ? line("صندوق الشهداء", l.martyrsFund) : "") + (Number(l.lateDeduction) ? line("خصم تأخير", l.lateDeduction) : "") + line("خصومات أخرى", l.otherDeductions) + (Number(l.loanDeduction) ? line("أقساط سلف", l.loanDeduction) : "") +
       "</tbody></table><div class='net'><span>الصافي</span><span>" + esc(docMoney(l.net)) + "</span></div>" +
       "<p style='font-size: 12px;color:#6b7c79;margin-top:16px'>صادر من مسار — للاستفسار كلّم الموارد البشرية.</p>" +
       "</body></html>";
