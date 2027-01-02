@@ -1570,7 +1570,15 @@
             hw.rewards = (hw.rewards || []).filter(function (x) { return String(x.id) !== String(p.id); });
             demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
           }
-          case "alertsData": resolve({ ok: true, rules: hw.alertRules || [], log: hw.alertLog || [] }); return;
+          case "alertsData": resolve({ ok: true, rules: hw.alertRules || [], log: hw.alertLog || [], schedules: hw.alertSchedules || [] }); return;
+          case "saveAlertSchedule": {
+            var as2 = p.schedule || {}; if (!need(as2.name, "اسم الموعد مطلوب.")) return;
+            upsert(hw.alertSchedules = hw.alertSchedules || [], as2, "als_"); demoHrSave(hw); resolve({ ok: true, schedule: as2 }); return;
+          }
+          case "deleteAlertSchedule": {
+            hw.alertSchedules = (hw.alertSchedules || []).filter(function (x) { return String(x.id) !== String(p.id); });
+            demoHrSave(hw); resolve({ ok: true, id: p.id }); return;
+          }
           case "saveAlertRule": {
             (hw.alertRules || []).forEach(function (x) { if (String(x.key) === String((p.rule || {}).key)) Object.assign(x, p.rule); });
             demoHrSave(hw); resolve({ ok: true, rule: p.rule }); return;

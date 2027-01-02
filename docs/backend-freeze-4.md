@@ -1,8 +1,8 @@
 # الباك-إند — النسخة الرابعة (v11 + v12)
 
-**SHA1:** `0735577ea76f12a24ac1c4b7410e8aa9d30c8e70`
+**SHA1:** `ce3f3ed4b43ec6509bb193fedd09725d9f36d2a8`
 **عدد السطور:** 6734
-**عدد الإجراءات:** 168 (كانت 133)
+**عدد الإجراءات:** 170 (كانت 133)
 
 الملف: `apps-script/masar-backend.js` — الصقه في Apps Script مرة واحدة، وبعدها Deploy → New version.
 
@@ -48,9 +48,15 @@
 | `saveAlertRule` | تفعيل قاعدة، المستلم، الموعد، الأيام قبلها، البريد والإشعار |
 | `alertTest` | إرسال بريد تجربة فعلي عبر MailApp وتسجيل النتيجة (نجاح/فشل) |
 
+### v14b — مواعيد التنبيهات
+
+| الإجراء | اللي بيعمله |
+| --- | --- |
+| `saveAlertSchedule` / `deleteAlertSchedule` | موعد تنبيه: وقت ثابت HH:MM أو بعد بداية/نهاية الوردية بإزاحة 0–720 دقيقة |
+
 ### جداول جديدة
 
-`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks`, `EvalTemplates`, `Rewards`, `AlertRules`, `AlertLog` — بتتعمل لوحدها أول استخدام.
+`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks`, `EvalTemplates`, `Rewards`, `AlertRules`, `AlertLog`, `AlertSchedules` — بتتعمل لوحدها أول استخدام.
 
 ### قاعدة الغياب (تصحيح من الدراسة)
 
@@ -73,6 +79,6 @@
 ## الاختبار
 
 - `node tests/run-backend-tests.js` — 203 نجاح، 0 فشل.
-- `node tests/run-sheets-tests.js` — 168 نجاح، 0 فشل.
-- `node tests/run-v11-tests.js` — 116 نجاح، 0 فشل (جديد: القيد، التأمينات، الفحص، التقارير، السجل، الأجهزة، قاعدة الغياب، المهارات والمهام).
+- `node tests/run-sheets-tests.js` — 170 نجاح، 0 فشل.
+- `node tests/run-v11-tests.js` — 123 نجاح، 0 فشل (جديد: القيد، التأمينات، الفحص، التقارير، السجل، الأجهزة، قاعدة الغياب، المهارات والمهام).
 - `node tests/run-nav-tests.js` / `run-design-tests.js` / `run-forms-tests.js` — كلها خضراء.

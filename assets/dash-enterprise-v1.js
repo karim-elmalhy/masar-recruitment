@@ -1087,7 +1087,7 @@
   VIEWS.alert_rules = function () {
     var rules = arr("alertRules");
     var log = arr("alertLog");
-    var RECIP = { hr: "الموارد البشرية", manager: "المدير المباشر", employee: "الموظف", owner: "صاحب الشركة" };
+    var RECIP = { hr: "الموارد البشرية", manager: "المدير المباشر", dept_manager: "مدير الإدارة", employee: "الموظف", owner: "صاحب الشركة", group: "مجموعة مستخدمين" };
     var SCHED = { daily: "كل يوم صباحًا", weekly: "أول كل أسبوع", monthly: "أول كل شهر" };
     var html = guard() + '<div class="card"><div class="card-head"><h2>قواعد التنبيهات</h2><span class="spacer"></span>' +
       '<input class="input" id="alTestTo" type="email" placeholder="بريد الاختبار" dir="ltr" style="max-width:220px">' +
@@ -1105,6 +1105,20 @@
             '<td><button class="btn small primary" data-act="alert-save" data-id="' + esc(r.key) + '" type="button">حفظ</button></td></tr>';
         }).join("") + "</tbody></table></div>" : '<div class="empty"><strong>مفيش قواعد</strong>أعد تحميل الصفحة لزرع القواعد الافتراضية.</div>') +
       "</div>" +
+      (function () {
+        var sch = arr("alertSchedules");
+        var TY = { fixed_time: "وقت ثابت في اليوم", after_shift_start: "بعد بداية الوردية", after_shift_end: "بعد نهاية الوردية" };
+        return '<div class="card" style="margin-top:14px"><div class="card-head"><h3>مواعيد التنبيهات</h3><span class="spacer"></span>' +
+          '<button class="btn small primary" data-act="as-new" type="button">موعد جديد</button></div>' +
+          '<p class="small muted">وقت ثابت في اليوم، أو بعد بداية/نهاية وردية كل موظف بإزاحة بالدقائق.</p>' +
+          (sch.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الموعد</th><th>النوع</th><th>الوقت / الإزاحة</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+            sch.map(function (x) {
+              return "<tr><td>" + esc(x.name) + "</td><td>" + esc(TY[x.type] || x.type) + "</td><td>" +
+                (x.type === "fixed_time" ? esc(x.time) : esc("+ " + (x.offsetMinutes || 0) + " دقيقة")) + "</td><td>" +
+                (String(x.active) === "0" ? '<span class="badge">موقوف</span>' : '<span class="badge ok">مفعّل</span>') +
+                '</td><td><button class="btn small danger" data-act="as-del" data-id="' + esc(x.id) + '">حذف</button></td></tr>';
+            }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش مواعيد.</p>') + "</div>";
+      })() +
       '<div class="card" style="margin-top:14px"><div class="card-head"><h3>سجل الإرسال</h3></div>' +
       (log.length ? '<div class="table-wrap"><table class="data dense"><thead><tr><th>الوقت</th><th>القاعدة</th><th>المستلم</th><th>القناة</th><th>الحالة</th><th>ملاحظة</th></tr></thead><tbody>' +
         log.map(function (x) {
@@ -1121,6 +1135,31 @@
     D.api({ action: "saveAlertRule", pin: S.pin, rule: rule }).then(function () {
       D.toast("اتحفظت قاعدة التنبيه"); return D.loadHr().then(function () { D.render(); });
     }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["as-new"] = function () {
+    D.modal("<h2>موعد تنبيه جديد</h2>" +
+      '<div class="field"><label for="asName">اسم الموعد</label><input class="input" id="asName"></div>' +
+      '<div class="field"><label for="asType">النوع</label><select class="select" id="asType">' +
+        '<option value="fixed_time">وقت ثابت في اليوم</option>' +
+        '<option value="after_shift_start">بعد بداية الوردية</option>' +
+        '<option value="after_shift_end">بعد نهاية الوردية</option></select></div>' +
+      '<div class="field"><label for="asTime">الوقت (لو وقت ثابت)</label><input class="input" type="time" id="asTime" value="08:00"></div>' +
+      '<div class="field"><label for="asOffset">الإزاحة بالدقائق (لو بعد الوردية)</label><input class="input" type="number" id="asOffset" min="0" max="720" value="0"></div>' +
+      '<div class="file-actions" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn primary" data-act="as-save">حفظ</button><button class="btn" data-act="close-modal">إلغاء</button></div>');
+  };
+  A["as-save"] = function () {
+    var payload = { name: (document.getElementById("asName") || {}).value, type: (document.getElementById("asType") || {}).value,
+      time: (document.getElementById("asTime") || {}).value, offsetMinutes: num((document.getElementById("asOffset") || {}).value) };
+    D.api({ action: "saveAlertSchedule", pin: S.pin, schedule: payload }).then(function () {
+      D.closeModal(); D.toast("اتحفظ الموعد"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحفظ", true); });
+  };
+  A["as-del"] = function (id) {
+    if (!window.confirm("تحذف الموعد؟")) return;
+    D.api({ action: "deleteAlertSchedule", pin: S.pin, id: id }).then(function () {
+      D.toast("اتحذف الموعد"); return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast(e.message || "تعذّر الحذف", true); });
   };
   A["alert-test"] = function () {
     var to = (document.getElementById("alTestTo") || {}).value || "";

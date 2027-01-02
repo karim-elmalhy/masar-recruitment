@@ -38,11 +38,14 @@
 | `assets/dash-compliance-v1.js` + `compliance-refs-v1.js` | درع الامتثال، والمراجع القانونية في ملف بيانات واحد |
 | `assets/dash-reports-hub-v1.js` | لوحة التقارير |
 | `assets/dash-docs-v2.js` | الخطابات (قوالب + ترقيم + طباعة) وتنبيهات انتهاء المستندات والعقود |
+| `assets/dash-enterprise-v1.js` | v11–v14: لوحة التحكم الشاملة، القيد المحاسبي، ملف التأمينات، فحص الكشف، شجرة الحسابات، منشئ التقارير، سجل الشاشات، أجهزة البصمة، المهام والمهارات، نماذج التقييم والعلاوات، قواعد ومواعيد التنبيهات |
 | `apps-script/masar-backend.js` | **الباك-إند كامل في ملف واحد** — ده اللي بيتلصق في Apps Script |
 | `apps-script/Code.gs` | كودك الأصلي (توظيف بس) — مرجع ونسخة احتياطية، **مش بيتلصق** ومش بيتنشر |
 | `docs/install.md` | خطوات التركيب والتحقق والرجوع |
 
 شرح كل وحدة: [`docs/modules.md`](docs/modules.md).
+جرد الفجوات مقابل دراسة HR Masr: [`docs/gap-sweep.md`](docs/gap-sweep.md).
+آخر نسخة باك-إند وتغييراتها: [`docs/backend-freeze-4.md`](docs/backend-freeze-4.md).
 
 ## حدود معروفة
 

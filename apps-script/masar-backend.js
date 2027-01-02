@@ -147,7 +147,8 @@ var SHEETS = {
   Rewards: ['id','employeeId','employeeName','type','amount','reason','status','reviewId','createdAt','updatedAt'],
   /* ===== v14: محرك التنبيهات ===== */
   AlertRules: ['id','key','label','enabled','recipients','schedule','daysBefore','email','push','updatedAt'],
-  AlertLog: ['id','at','ruleKey','recipient','channel','status','note','by']
+  AlertLog: ['id','at','ruleKey','recipient','channel','status','note','by'],
+  AlertSchedules: ['id','name','type','time','offsetMinutes','active','note','createdAt','updatedAt']
 };
 
 var STAGE_LABELS = {
@@ -410,6 +411,8 @@ function doPost(e) {
       case 'alertsData':      requireAction_(body, 'alertsData'); return json_(alertsData_());
       case 'saveAlertRule':   requireAction_(body, 'saveAlertRule'); return json_({ ok: true, rule: saveAlertRule_(body.rule || {}) });
       case 'alertTest':       return json_(alertTest_(requireAction_(body, 'alertTest'), body));
+      case 'saveAlertSchedule':   requireAction_(body, 'saveAlertSchedule'); return json_({ ok: true, schedule: saveAlertSchedule_(body.schedule || {}) });
+      case 'deleteAlertSchedule': requireAction_(body, 'deleteAlertSchedule'); return json_(deleteAlertSchedule_(body.id || ''));
       case 'ackReview':       return json_(acknowledgeReview_(body.token || '', body.id || '', body.comment || ''));
       default:              return json_({ ok: false, error: 'إجراء غير معروف: ' + body.action });
     }
@@ -531,7 +534,7 @@ var ID_PREFIX = {
   Custody: 'cus_', OnboardingTasks: 'onb_', Users: 'usr_', ReviewCycles: 'cyc_',
   Accounts: 'acc_', PostingMap: 'pm_', ReportDefs: 'rpt_', Devices: 'dev_', ScreenLog: 'sl_',
   Skills: 'skl_', EmployeeSkills: 'esk_', JobSkills: 'jsk_', Tasks: 'tsk_',
-  EvalTemplates: 'tpl_', Rewards: 'rwd_', AlertRules: 'alr_', AlertLog: 'all_'
+  EvalTemplates: 'tpl_', Rewards: 'rwd_', AlertRules: 'alr_', AlertLog: 'all_', AlertSchedules: 'als_'
 };
 
 /* معرّف بديل ثابت لسطر مش عنده id: بيعتمد على الكود أو رقم الصف في الشيت،
@@ -689,7 +692,7 @@ var HRDATA_KEY_DOMAIN = {
   skills: 'performance', skillScales: 'performance', employeeSkills: 'performance',
   jobSkills: 'performance', tasks: 'performance',
   evalTemplates: 'performance', rewards: 'performance',
-  alertRules: 'audit', alertLog: 'audit'
+  alertRules: 'audit', alertLog: 'audit', alertSchedules: 'audit'
 };
 
 /* جزاء: بيتحفظ كمسودة أو معتمد. المعتمد بس هو اللي بيتخصم في الرواتب. */
@@ -1271,6 +1274,7 @@ function hrDataAll_() {
     rewards: readAll_('Rewards'),
     alertRules: (function () { seedAlertRules_(); return readAll_('AlertRules'); })(),
     alertLog: readAll_('AlertLog').slice(0, 200),
+    alertSchedules: (function () { seedAlertSchedules_(); return readAll_('AlertSchedules'); })(),
     capabilities: { reviewCycles: true, letters: true, expiryAlerts: true, payrollCompliance: true, loans: true, hr: true, payroll: true, performance: true, requests: true, reports: true, objectives: true, selfReview: true, auth: true, cases: true, documents: true, leavePolicy: true, balances: true, holidays: true, approvals: true }
   };
 }
@@ -1390,7 +1394,8 @@ var ACTION_DOMAIN = {
   saveTask: 'performance', deleteTask: 'performance',
   perfData: 'performance', saveTemplate: 'performance', deleteTemplate: 'performance',
   saveReward: 'performance', decideReward: 'performance', deleteReward: 'performance',
-  alertsData: 'audit', saveAlertRule: 'audit', alertTest: 'audit'
+  alertsData: 'audit', saveAlertRule: 'audit', alertTest: 'audit',
+  saveAlertSchedule: 'audit', deleteAlertSchedule: 'audit'
 };
 
 /* ---- الأدوار الإدارية فوق الـ PIN ----
@@ -6679,7 +6684,9 @@ function seedAlertRules_() {
 
 function alertsData_() {
   seedAlertRules_();
-  return { ok: true, rules: readAll_('AlertRules'), log: readAll_('AlertLog').slice(0, 200) };
+  seedAlertSchedules_();
+  return { ok: true, rules: readAll_('AlertRules'), log: readAll_('AlertLog').slice(0, 200),
+    schedules: readAll_('AlertSchedules'), scheduleTypes: ALERT_SCHED_TYPES };
 }
 
 function saveAlertRule_(r) {
@@ -6731,4 +6738,47 @@ function alertTest_(ctx, body) {
     cacheClear_();
     throw e;
   }
+}
+
+/* ---------- v14b: مواعيد التنبيهات ---------- */
+var ALERT_SCHED_TYPES = { fixed_time: 'وقت ثابت في اليوم', after_shift_start: 'بعد بداية الوردية', after_shift_end: 'بعد نهاية الوردية' };
+
+function seedAlertSchedules_() {
+  if (readAll_('AlertSchedules').length) return;
+  appendRow_('AlertSchedules', { id: uid_(), name: 'صباح يومي 08:00', type: 'fixed_time', time: '08:00', offsetMinutes: 0, active: '1', note: '', updatedAt: nowIso_() });
+}
+
+function saveAlertSchedule_(s) {
+  var name = String(s.name || '').trim();
+  if (!name) throw new Error('اسم الموعد مطلوب');
+  var type = ALERT_SCHED_TYPES[s.type] ? s.type : 'fixed_time';
+  var rec = merge_({}, s);
+  rec.name = name; rec.type = type;
+  if (type === 'fixed_time') {
+    if (!/^\d{2}:\d{2}$/.test(String(s.time || ''))) throw new Error('الوقت مطلوب بصيغة HH:MM');
+    rec.time = String(s.time);
+  } else {
+    rec.time = '';
+    rec.offsetMinutes = numOr0_(s.offsetMinutes);
+    if (rec.offsetMinutes < 0 || rec.offsetMinutes > 720) throw new Error('الإزاحة بالدقائق لازم تكون من 0 إلى 720');
+  }
+  rec.active = (s.active === '0' || s.active === 'false') ? '0' : '1';
+  rec.updatedAt = nowIso_();
+  if (rec.id) {
+    var cur = findRow_('AlertSchedules', rec.id);
+    if (!cur) throw new Error('الموعد مش موجود');
+    rec = merge_(cur, rec); rec.updatedAt = nowIso_();
+    updateRow_('AlertSchedules', rec);
+  } else {
+    rec.id = uid_(); rec.createdAt = rec.updatedAt;
+    appendRow_('AlertSchedules', rec);
+  }
+  cacheClear_();
+  return rec;
+}
+
+function deleteAlertSchedule_(id) {
+  if (!deleteRow_('AlertSchedules', id)) throw new Error('الموعد مش موجود');
+  cacheClear_();
+  return { ok: true, id: id };
 }

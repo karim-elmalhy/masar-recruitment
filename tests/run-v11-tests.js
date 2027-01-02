@@ -128,7 +128,7 @@ function load(env) {
     ' saveReportDef_: saveReportDef_, deleteReportDef_: deleteReportDef_, screenLogList_: screenLogList_,' +
     ' logScreen_: logScreen_, saveDevice_: saveDevice_, deleteDevice_: deleteDevice_, devicesData_: devicesData_,' +
     ' readAll_: readAll_, appendRow_: appendRow_, ACTION_DOMAIN: ACTION_DOMAIN, ACTION_GROUP: ACTION_GROUP, monthAttendanceFor_: monthAttendanceFor_, payrollPeriod_: payrollPeriod_, settingVal_: settingVal_,' +
-    ' ROLE_GROUPS: ROLE_GROUPS, doPost: doPost, requirePin_: requirePin_, skillsData_: skillsData_, saveSkill_: saveSkill_, deleteSkill_: deleteSkill_, saveSkillScale_: saveSkillScale_, saveEmployeeSkill_: saveEmployeeSkill_, deleteEmployeeSkill_: deleteEmployeeSkill_, saveJobSkill_: saveJobSkill_, deleteJobSkill_: deleteJobSkill_, saveTask_: saveTask_, deleteTask_: deleteTask_, perfData_: perfData_, saveTemplate_: saveTemplate_, deleteTemplate_: deleteTemplate_, saveReward_: saveReward_, decideReward_: decideReward_, deleteReward_: deleteReward_, alertsData_: alertsData_, saveAlertRule_: saveAlertRule_, alertTest_: alertTest_ };';
+    ' ROLE_GROUPS: ROLE_GROUPS, doPost: doPost, requirePin_: requirePin_, skillsData_: skillsData_, saveSkill_: saveSkill_, deleteSkill_: deleteSkill_, saveSkillScale_: saveSkillScale_, saveEmployeeSkill_: saveEmployeeSkill_, deleteEmployeeSkill_: deleteEmployeeSkill_, saveJobSkill_: saveJobSkill_, deleteJobSkill_: deleteJobSkill_, saveTask_: saveTask_, deleteTask_: deleteTask_, perfData_: perfData_, saveTemplate_: saveTemplate_, deleteTemplate_: deleteTemplate_, saveReward_: saveReward_, decideReward_: decideReward_, deleteReward_: deleteReward_, alertsData_: alertsData_, saveAlertRule_: saveAlertRule_, alertTest_: alertTest_, saveAlertSchedule_: saveAlertSchedule_, deleteAlertSchedule_: deleteAlertSchedule_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -384,6 +384,22 @@ function seedPayroll(env) {
   var log = T.readAll_('AlertLog');
   ok('المحاولة الفاشلة بتتسجل في السجل', log.length === 1 && log[0].status === 'failed');
   ['alertsData','saveAlertRule','alertTest'].forEach(function (a) { ok('الإجراء ' + a + ' مصنّف', !!T.ACTION_DOMAIN[a] && !!T.ACTION_GROUP[a]); });
+})();
+
+/* [12] مواعيد التنبيهات */
+(function testAlertSchedules() {
+  console.log('\n[12] مواعيد التنبيهات');
+  var env = makeEnv();
+  var T = load(env);
+  var d = T.alertsData_();
+  ok('موعد افتراضي اتزرع', d.schedules.length === 1 && d.schedules[0].type === 'fixed_time');
+  var s1 = T.saveAlertSchedule_({ name: 'بعد الوردية', type: 'after_shift_end', offsetMinutes: 15 });
+  ok('موعد بعد الوردية اتحفظ', !!s1.id && s1.offsetMinutes === 15 && s1.time === '');
+  throws('وقت ثابت بدون صيغة HH:MM مرفوض', function () { T.saveAlertSchedule_({ name: 'x', type: 'fixed_time', time: '8' }); }, 'HH:MM');
+  throws('إزاحة أكبر من 720 مرفوضة', function () { T.saveAlertSchedule_({ name: 'x', type: 'after_shift_start', offsetMinutes: 900 }); }, '720');
+  T.deleteAlertSchedule_(s1.id);
+  ok('حذف الموعد', T.alertsData_().schedules.length === 1);
+  ['saveAlertSchedule','deleteAlertSchedule'].forEach(function (a) { ok('الإجراء ' + a + ' مصنّف', !!T.ACTION_DOMAIN[a] && !!T.ACTION_GROUP[a]); });
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

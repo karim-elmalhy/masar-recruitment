@@ -42,3 +42,7 @@
 ## جداول الشيت
 
 `Jobs`, `Candidates`, `Logs`, `Departments`, `Employees`, `Attendance`, `Leaves`, `LeaveTypes`, `LeaveBalances`, `Holidays`, `ApprovalSteps`, `Payroll`, `Loans`, `Reviews`, `ReviewCycles`, `Objectives`, `Users`, `ServiceCatalog`, `Requests`, `CaseEvents`, `Documents`, `LetterTemplates`, `Letters`, `DemoRequests`, `Settings`, `AuditLog`, `Notifications`.
+
+### جداول v11–v14
+
+`Accounts`, `PostingMap`, `ReportDefs`, `Devices`, `DeviceSyncLog`, `ScreenLog`, `Skills`, `SkillScales`, `EmployeeSkills`, `JobSkills`, `Tasks`, `EvalTemplates`, `Rewards`, `AlertRules`, `AlertLog`, `AlertSchedules`.
