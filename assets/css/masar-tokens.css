@@ -4,27 +4,31 @@
    ============================================================ */
 :root {
   /* اللون */
-  --bg: #F3F3EF;
+  --bg: #F5F6FB;
   --surface: #FFFFFF;
-  --surface-2: #ECEDE7;
-  --fg: #1A1C18;
-  --muted: #5C6157;
-  --border: #E5E6E0;
-  --border-strong: #7C8478;
-  --accent: #4D7C0F;
-  --accent-700: #3F660C;
-  --accent-300: #A3C46A;
-  --accent-soft: #EDF3E1;
-  --sidebar: #1C1F1A;
-  --sidebar-fg: #E8EAE4;
-  --sidebar-muted: #A7AFA0;
-  --sidebar-active: #2A2E26;
-  --success: #17694F;
-  --success-soft: #E6F2ED;
-  --warn: #8A5A00;
-  --warn-soft: #FFF4DC;
+  --surface-2: #EEF0F8;
+  --fg: #151827;
+  --muted: #5B6180;
+  --border: #E4E7F2;
+  --border-strong: #8A90AE;
+  --accent: #6D4DF2;
+  --accent-700: #5B3FE0;
+  --accent-300: #B9A6FF;
+  --accent-soft: #EDE9FE;
+  --accent-2: #2DD4BF;
+  --accent-text: #5B3FE0;
+  --accent-2-text: #0E7490;
+  --accent-2-soft: #D5F5F1;
+  --sidebar: #121628;
+  --sidebar-fg: #EEF0FF;
+  --sidebar-muted: #A3AACB;
+  --sidebar-active: #241F45;
+  --success: #0F766E;
+  --success-soft: #D5F5F1;
+  --warn: #92400E;
+  --warn-soft: #FEF3C7;
   --danger: #B42318;
-  --danger-soft: #FDECEA;
+  --danger-soft: #FEE4E2;
   --info: #1E4E79;
   /* الخط */
   --font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;

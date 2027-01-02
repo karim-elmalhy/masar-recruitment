@@ -92,19 +92,10 @@
       { n: ending.length, l: "عقود بتنتهي قريب", h: "خلال 45 يوم", go: "employees" },
       { n: openJobs, l: "وظائف مفتوحة", h: D.pl((S.candidates || []).length, "مرشح"), go: "jobs" }
     ];
-    function sparkSVG(seed, up) {
-      var n = 12, pts = [], v = 5;
-      for (var i = 0; i < n; i++) { v = Math.max(1, Math.min(9, v + ((((seed + 3) * (i + 3) * 37) % 5) - 2))); pts.push((i * 5.5).toFixed(1) + "," + (20 - v * 2).toFixed(1)); }
-      var col = up ? "var(--lime)" : "var(--on-dark-3)";
-      return '<svg width="62" height="20" viewBox="0 0 62 20" fill="none" aria-hidden="true" style="display:block">' +
-        '<polyline points="' + pts.join(" ") + '" stroke="' + col + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    }
-    var kpiHTML = kpis.map(function (k, ki) {
-      var up = !/متأخر|غائب|منتهية|مفتوحة|معلقة/.test(k.l + " " + k.h);
+    var kpiHTML = kpis.map(function (k) {
       return '<button class="kpi" data-act="go" data-id="' + k.go + '" style="text-align:start;position:relative">' +
         '<div class="num">' + k.n + '</div><div class="lbl">' + esc(k.l) + '</div>' +
-        '<div class="hint">' + esc(k.h) + "</div>" +
-        '<span style="position:absolute;inset-inline-end:10px;bottom:8px;opacity:.85">' + sparkSVG(ki + 1, up) + "</span></button>";
+        '<div class="hint">' + esc(k.h) + "</div></button>";
     }).join("");
 
     var alerts = [];
@@ -172,8 +163,36 @@
         '<button class="btn small" data-act="go" data-id="reports">التقارير</button></div>' +
       (deptBars ? '<div class="bars two">' + deptBars + "</div>" : (window.MasarSetupHint ? window.MasarSetupHint("مفيش إدارات مسجلة", 1) : '<p class="small muted">مفيش إدارات مسجلة.</p>')) + "</div>";
 
+
+    /* حضور آخر 7 أيام — من سجلات الحضور الحقيقية بس، ولو مفيش سجل بنعرض حالة فاضية */
+    var days = [];
+    for (var di = 6; di >= 0; di--) {
+      var dd = new Date(); dd.setDate(dd.getDate() - di);
+      var ds = dd.getFullYear() + "-" + ("0" + (dd.getMonth() + 1)).slice(-2) + "-" + ("0" + dd.getDate()).slice(-2);
+      var cnt = (S.hr.attendance || []).filter(function (r) {
+        return String(r.date).slice(0, 10) === ds && (r.status === "present" || r.status === "late" || r.status === "remote");
+      }).length;
+      days.push({ d: ds, n: cnt, lbl: D.fmtDate ? D.fmtDate(ds) : ds });
+    }
+    var anyAtt = days.some(function (x) { return x.n > 0; });
+    var weekCard;
+    if (!anyAtt) {
+      weekCard = '<div class="card"><div class="card-head"><h2>الحضور هذا الأسبوع</h2></div>' +
+        '<div class="empty"><strong>لا توجد سجلات حضور بعد</strong>يظهر الرسم بعد أول يوم عمل مسجّل.</div></div>';
+    } else {
+      var w = 560, h = 150, pad = 24, mx = Math.max.apply(null, days.map(function (x) { return x.n; })) || 1;
+      var pts = days.map(function (x, i) { return (pad + i * (w - pad * 2) / 6).toFixed(1) + "," + (h - pad - (x.n / mx) * (h - pad * 2)).toFixed(1); });
+      var svg = '<svg class="att-chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="حضور آخر 7 أيام">' +
+        '<line class="grid" x1="0" y1="' + (h - pad) + '" x2="' + w + '" y2="' + (h - pad) + '"/>' +
+        '<polygon class="area" points="' + pad + "," + (h - pad) + " " + pts.join(" ") + " " + (w - pad) + "," + (h - pad) + '"/>' +
+        '<polyline class="line" points="' + pts.join(" ") + '"/>' +
+        pts.map(function (p, i) { var xy = p.split(","); return '<circle class="dot" cx="' + xy[0] + '" cy="' + xy[1] + '" r="4"/><text x="' + xy[0] + '" y="' + (h - 6) + '" text-anchor="middle">' + esc(days[i].lbl) + "</text>"; }).join("") +
+        "</svg>";
+      weekCard = '<div class="card"><div class="card-head"><h2>الحضور هذا الأسبوع</h2><span class="hint">عدد الحضور لكل يوم</span></div>' + svg + "</div>";
+    }
+
     var extra = '<div class="grid two" style="margin-top:14px">' + pendCard + logCard + "</div>" +
-      '<div class="wide-row">' + todayCard + "</div>" + '<div class="wide-row">' + deptCard + "</div>";
+      '<div class="wide-row">' + weekCard + "</div>" + '<div class="wide-row">' + todayCard + "</div>" + '<div class="wide-row">' + deptCard + "</div>";
 
     return { title: "نظرة عامة", crumb: D.fmtDateTime(new Date().toISOString()), html: hrGuard() + '<div class="grid kpis">' + kpiHTML + "</div>" + quick + extra };
   };

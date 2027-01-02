@@ -31,7 +31,8 @@
 
   /* ---------- الثيمات والخطوط ---------- */
   var THEMES = [
-    { id: "olive", name: "زيتوني (الافتراضي)", c: ["#4d7c0f", "#a3e635", "#14171c"] },
+    { id: "violet", name: "فيولت→تركواز (الافتراضي)", c: ["#6d4df2", "#2dd4bf", "#151827"] },
+    { id: "olive", name: "زيتوني", c: ["#4d7c0f", "#a3e635", "#14171c"] },
     { id: "navy", name: "كحلي", c: ["#1d4ed8", "#7dd3fc", "#14171c"] },
     { id: "teal", name: "أخضر مزرق", c: ["#0f766e", "#5eead4", "#14171c"] },
     { id: "burgundy", name: "عنابي", c: ["#9f1239", "#fda4af", "#14171c"] },
@@ -41,11 +42,26 @@
   /* الخط ثابت: IBM Plex Sans Arabic بس (قرار المستخدم) */
   function applyTheme() {
     var root = document.documentElement;
-    var th = setting("ui.theme") || "olive";
-    if (th && th !== "olive") root.setAttribute("data-theme", th); else root.removeAttribute("data-theme");
+    var th = setting("ui.theme") || "violet";
+    if (th && th !== "violet") root.setAttribute("data-theme", th); else root.removeAttribute("data-theme");
     root.removeAttribute("data-font");
+    applyMode();
   }
-  window.MasarTheme = { apply: applyTheme, themes: THEMES };
+  function currentMode() { return setting("ui.mode") === "dark" ? "dark" : "light"; }
+  function applyMode() {
+    var m = currentMode();
+    if (m === "dark") document.documentElement.setAttribute("data-mode", "dark"); else document.documentElement.removeAttribute("data-mode");
+  }
+  function setMode(m) {
+    return D.api({ action: "saveSettings", pin: S.pin, settings: [{ key: "ui.mode", value: m }] }).then(function () {
+      return D.loadHr();
+    }).then(function () {
+      applyMode(); D.render();
+      D.toast(m === "dark" ? "الوضع الليلي اتفعّل" : "الوضع النهاري اتفعّل");
+    }).catch(function (e) { D.toast((e && e.message) || "تعذّر الحفظ", true); });
+  }
+  window.MasarTheme = { apply: applyTheme, themes: THEMES, mode: currentMode, setMode: setMode };
+  applyMode();
   applyTheme();
   var origLoadHr = D.loadHr;
   if (origLoadHr) {
@@ -53,6 +69,11 @@
   }
   var origRender = D.render;
   D.render = function () { applyTheme(); return origRender.apply(this, arguments); };
+  document.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("#modeBtn") : null;
+    if (!b) return;
+    setMode(currentMode() === "dark" ? "light" : "dark");
+  });
 
   /* ---------- الحقول القابلة للتخصيص في ملف الموظف ---------- */
   var EMP_FIELDS = [
@@ -221,7 +242,8 @@
 
   /* ---------- المظهر والهوية ---------- */
   VIEWS.st_brand = function () {
-    var curTheme = setting("ui.theme") || "olive";
+    var curTheme = setting("ui.theme") || "violet";
+    var curMode = currentMode();
     var logo = setting("company.logoUrl");
     var html = '<div class="card"><div class="card-head"><h2>المظهر والهوية</h2><span class="spacer"></span>' +
       '<span class="badge">المعاينة فورية قبل الحفظ</span></div>' +
@@ -232,6 +254,10 @@
           '<span class="nm">' + esc(t.name) + "</span></button>";
       }).join("") + "</div>" +
       '<p class="small muted" style="margin-top:6px">الخط ثابت على IBM Plex Sans Arabic. الثيم بيتغير للنظام كله (المسؤول بس اللي بيغيّره).</p>' +
+      '<h3 style="margin:16px 0 8px">وضع العرض</h3>' +
+      '<div class="swatches">' +
+      '<button class="swatch" type="button" data-act="st-pick-mode" data-id="light" aria-pressed="' + (curMode === "light" ? "true" : "false") + '"><span class="nm">نهاري</span></button>' +
+      '<button class="swatch" type="button" data-act="st-pick-mode" data-id="dark" aria-pressed="' + (curMode === "dark" ? "true" : "false") + '"><span class="nm">ليلي</span></button></div>' +
       '<h3 style="margin:16px 0 8px">لوجو الشركة</h3>' +
       '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">' +
       '<div class="field" style="flex:1 1 260px"><label for="stLogoFile">ارفع صورة (PNG أو JPG أقل من 2 ميجا)</label><input class="input" type="file" id="stLogoFile" accept="image/*"></div>' +
@@ -248,9 +274,19 @@
       '<button class="btn" type="button" data-act="st-reset-brand">رجوع للافتراضي</button></div></div>';
     return { title: "المظهر والهوية", crumb: "الإعدادات › المنشأة والهوية", html: html };
   };
+  A["st-pick-mode"] = function (id) {
+    var m = id === "dark" ? "dark" : "light";
+    if (m === "dark") document.documentElement.setAttribute("data-mode", "dark"); else document.documentElement.removeAttribute("data-mode");
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="st-pick-mode"]'), function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-id") === m ? "true" : "false");
+    });
+    S._brandPick = S._brandPick || {};
+    S._brandPick.mode = m;
+    D.toast("معاينة: " + (m === "dark" ? "الوضع الليلي" : "الوضع النهاري") + " — اضغط حفظ عشان تثبت");
+  };
   A["st-pick-theme"] = function (id) {
-    document.documentElement.setAttribute("data-theme", id === "olive" ? "" : id);
-    if (id === "olive") document.documentElement.removeAttribute("data-theme");
+    document.documentElement.setAttribute("data-theme", id === "violet" ? "" : id);
+    if (id === "violet") document.documentElement.removeAttribute("data-theme");
     Array.prototype.forEach.call(document.querySelectorAll("#themeSwatches .swatch"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-id") === id ? "true" : "false");
     });
@@ -259,16 +295,17 @@
     D.toast("معاينة: " + ((THEMES.filter(function (t) { return t.id === id; })[0] || {}).name || id) + " — اضغط حفظ عشان تثبت");
   };
   A["st-save-brand"] = function () {
-    var th = (S._brandPick && S._brandPick.theme) || setting("ui.theme") || "olive";
+    var th = (S._brandPick && S._brandPick.theme) || setting("ui.theme") || "violet";
+    var md = (S._brandPick && S._brandPick.mode) || currentMode();
     var urlEl = document.getElementById("stLogoUrl");
     var url = urlEl ? String(urlEl.value || "").trim() : setting("company.logoUrl");
-    var rows = [{ key: "ui.theme", value: th }, { key: "company.logoUrl", value: url }];
+    var rows = [{ key: "ui.theme", value: th }, { key: "ui.mode", value: md }, { key: "company.logoUrl", value: url }];
     S._brandPick = null;
     saveRows(rows, "اتحفظ المظهر والهوية — اتطبّق على كل الشاشات");
   };
   A["st-reset-brand"] = function () {
     S._brandPick = null;
-    saveRows([{ key: "ui.theme", value: "olive" }], "رجع للهوية الافتراضية");
+    saveRows([{ key: "ui.theme", value: "violet" }, { key: "ui.mode", value: "light" }], "رجع للهوية الافتراضية");
   };
   A["st-upload-logo"] = function () {
     var input = document.getElementById("stLogoFile");

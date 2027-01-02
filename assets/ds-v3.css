@@ -1,0 +1,153 @@
+/* ============================================================
+   مسار — طبقة المظهر v3: عائلة فيولت→تركواز + وضع ليلي.
+   بتتحمّل بعد ds-rebuild-v1.css، وبتشتغل على نفس متغيرات النظام
+   (--brand / --surface / --ink...) عشان كل الشاشات تورثها.
+   ============================================================ */
+:root {
+  --bg: #F5F6FB; --surface: #FFFFFF; --surface-2: #EEF0F8;
+  --ink: #151827; --ink-2: #3B4159; --muted: #5B6180;
+  --line: #E4E7F2; --line-2: #C9CEE4;
+  --brand: #6D4DF2; --brand-2: #5B3FE0; --brand-50: #EDE9FE; --brand-100: #D9D2FB;
+  --lime: #2DD4BF; --lime-soft: #D5F5F1;
+  --accent-text: #5B3FE0; --accent-2-text: #0E7490; --accent-2-soft: #D5F5F1;
+  --grad: linear-gradient(135deg, #6D4DF2 0%, #2DD4BF 100%);
+  --grad-soft: linear-gradient(160deg, #EDE9FE 0%, #FFFFFF 70%);
+  --ring: 0 0 0 3px rgba(109, 77, 242, .30);
+  --shadow-1: 0 1px 2px rgba(21, 24, 39, .04), 0 8px 24px -14px rgba(21, 24, 39, .18);
+  --shadow-2: 0 2px 4px rgba(21, 24, 39, .05), 0 18px 40px -18px rgba(21, 24, 39, .30);
+  --r-md: 16px; --r-lg: 20px;
+  --ok: #0F766E; --ok-bg: #D5F5F1; --ok-line: #A7E8E0;
+  --warn: #92400E; --warn-bg: #FEF3C7; --warn-line: #F5D98B;
+  --danger: #B42318; --danger-bg: #FEE4E2; --danger-line: #F5B5B0;
+  --info: #1E4E79; --info-bg: #E0EDF8; --info-line: #B5D2EA;
+  --side-bg: #FFFFFF; --side-fg: #151827; --side-mut: #5B6180; --side-line: #E4E7F2;
+  --chart-1: #5B3FE0; --chart-2: #0E7490; --chart-3: #B45309; --chart-4: #0369A1;
+}
+html[data-mode="dark"] {
+  --bg: #0A0D1A; --surface: #121628; --surface-2: #1A1F36;
+  --ink: #EEF0FF; --ink-2: #C9CEE8; --muted: #A3AACB;
+  --line: #232A47; --line-2: #34406A;
+  --brand: #6D4DF2; --brand-2: #B9A6FF; --brand-50: #241F45; --brand-100: #352C63;
+  --lime: #2DD4BF; --lime-soft: #12332F;
+  --accent-text: #B9A6FF; --accent-2-text: #5EEAD4; --accent-2-soft: #12332F;
+  --grad-soft: linear-gradient(160deg, #1B1F3D 0%, #121628 70%);
+  --ring: 0 0 0 3px rgba(185, 166, 255, .35);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .40), 0 10px 28px -14px rgba(0, 0, 0, .70);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, .50), 0 24px 48px -20px rgba(0, 0, 0, .80);
+  --ok: #5EEAD4; --ok-bg: #12332F; --ok-line: #1D4A44;
+  --warn: #FCD34D; --warn-bg: #3A2E0B; --warn-line: #5A4612;
+  --danger: #FCA5A5; --danger-bg: #3A1512; --danger-line: #5A211C;
+  --info: #93C5FD; --info-bg: #13213A; --info-line: #1E3557;
+  --side-bg: #0F1226; --side-fg: #EEF0FF; --side-mut: #A3AACB; --side-line: #232A47;
+  --chart-1: #B9A6FF; --chart-2: #5EEAD4; --chart-3: #FBBF24; --chart-4: #7DD3FC;
+}
+html[data-mode="dark"] { color-scheme: dark; }
+
+/* ---------- الشل ---------- */
+.sidebar { background: var(--side-bg) !important; color: var(--side-fg) !important; border-inline-end: 1px solid var(--side-line); }
+.side-brand { border-bottom-color: var(--side-line); }
+.side-mark { background: var(--grad); color: #fff; }
+.side-mark img { width: 100%; height: 100%; object-fit: contain; }
+.side-name { color: var(--side-fg); }
+.side-sub { color: var(--side-mut); }
+.nav-section { color: var(--side-mut); border-top-color: var(--side-line); }
+.sidebar .nav-grp-btn { color: var(--side-mut); }
+.sidebar .nav-grp-btn:hover { background: var(--surface-2); color: var(--side-fg); }
+.sidebar .nav-grp.active > .nav-grp-btn, .sidebar .nav-grp.open > .nav-grp-btn { color: var(--side-fg); }
+.sidebar .nav-icon { color: var(--side-mut); }
+.sidebar .nav-grp.active .nav-icon, .sidebar .nav-grp.open .nav-icon { color: var(--brand-2); }
+.sidebar .nav-sub { border-inline-start-color: var(--side-line); }
+.sidebar .nav-sub .nav-btn { color: var(--side-mut); }
+.sidebar .nav-sub .nav-btn:hover { background: var(--surface-2); color: var(--side-fg); }
+.sidebar .nav-sub .nav-btn[aria-current="page"] { background: var(--grad) !important; color: #fff !important; box-shadow: none !important; font-weight: 700; }
+.sidebar .nav-sub .nav-btn[aria-current="page"] .nav-icon { color: #fff; }
+.sidebar .count { background: var(--surface-2) !important; color: var(--side-fg) !important; }
+.sidebar .nav-sub .nav-btn[aria-current="page"] .count { background: rgba(255, 255, 255, .22); color: #fff; }
+.side-foot { background: transparent !important; border-top-color: var(--side-line); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+html[data-mode="dark"] { color-scheme: dark; }
+.side-btn { background: var(--surface-2) !important; color: var(--side-fg) !important; border-color: var(--side-line); }
+.side-btn:hover { background: var(--brand-50); }
+.side-note { color: var(--side-mut); }
+
+/* ---------- الهيدر ---------- */
+.topbar { background: var(--bg); border-bottom: 0; }
+.tb-search { background: var(--surface); border-color: var(--line); border-radius: var(--r-md); }
+.tb-search kbd { background: var(--surface-2) !important; color: var(--muted) !important; border-color: var(--line); }
+.tb-btn:hover { background: var(--surface); border-color: var(--line); }
+.tb-user .av { border-radius: var(--r-pill); background: var(--brand-50); color: var(--brand-2); }
+.user-menu { border-radius: var(--r-md); }
+
+/* ---------- الكروت ---------- */
+.card { border: 0; border-radius: var(--r-md); box-shadow: var(--shadow-1); }
+.kpi { border: 0; border-radius: var(--r-md); box-shadow: var(--shadow-1); background: var(--surface); }
+.kpi .num { color: var(--ink); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.kpi .lbl { color: var(--ink-2); font-weight: 600; }
+.kpi .hint { color: var(--muted); }
+.empty { border: 1px dashed var(--line-2); border-radius: var(--r-md); background: var(--surface-2); }
+
+/* ---------- الأزرار ---------- */
+.btn { border-radius: 10px; }
+.btn.primary { background: var(--grad); border-color: transparent; color: #fff; }
+.btn.primary:hover { filter: brightness(1.06); background: var(--grad); border-color: transparent; }
+.btn.active { background: var(--brand-50); border-color: var(--brand); color: var(--accent-text); }
+.btn:hover { background: var(--surface-2); }
+
+/* ---------- الشارات ---------- */
+.badge, .pill, .chip { border-radius: var(--r-pill); }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.badge.bad { background: var(--danger-bg); color: var(--danger); }
+.badge.info { background: var(--info-bg); color: var(--info); }
+
+/* ---------- الجداول ---------- */
+.table-wrap { border-color: var(--line); border-radius: var(--r-md); }
+.data thead th { color: var(--muted); }
+.data tbody tr:hover { background: var(--surface-2); }
+.data td, .data th { border-color: var(--line); }
+
+/* ---------- الحقول والمودال ---------- */
+.input, .select, .textarea { background: var(--surface); color: var(--ink); border-color: var(--line-2); border-radius: 10px; }
+.modal { background: var(--surface); border-radius: var(--r-lg); }
+.modal-back { background: rgba(10, 13, 26, .55); }
+.swatch { border-radius: var(--r-md); background: var(--surface); border-color: var(--line-2); }
+.swatch[aria-pressed="true"] { border-color: var(--brand); }
+.hint-box { background: var(--surface-2); border-color: var(--line); color: var(--ink-2); }
+.notice { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
+.notice b { color: var(--ink); }
+
+/* ---------- الرسوم ---------- */
+.bar-track { background: var(--surface-2); border-radius: var(--r-pill); }
+.bar-fill { background: var(--grad); border-radius: var(--r-pill); }
+.progress { background: var(--surface-2); }
+.progress i { background: var(--grad); }
+.att-chart { display: block; width: 100%; height: auto; }
+.att-chart .grid { stroke: var(--line); }
+.att-chart .line { stroke: var(--chart-1); fill: none; stroke-width: 2.5; }
+.att-chart .area { fill: var(--brand-50); }
+.att-chart .dot { fill: var(--chart-1); }
+.att-chart text { fill: var(--muted); font-size: 12px; }
+
+/* ---------- مفتاح الوضع الليلي ---------- */
+.mode-toggle .ico-sun { display: none; }
+html[data-mode="dark"] .mode-toggle .ico-sun { display: inline; }
+html[data-mode="dark"] .mode-toggle .ico-moon { display: none; }
+
+/* ---------- معاينة النماذج داخل المودال: ورقة بيضاء دايماً حتى في الوضع الليلي ---------- */
+html[data-mode="dark"] .form-preview { background: #fff; color: #000; border-radius: 8px; padding: 10px; }
+html[data-mode="dark"] .form-preview * { color: #000 !important; border-color: #000 !important; background: transparent !important; }
+html[data-mode="dark"] .form-preview th, html[data-mode="dark"] .form-preview td { background: #fff !important; }
+
+/* ---------- الست ثيمات: كل ثيمة تاخد التدرج ونصوص الأكسنت بتاعتها فوق v3 ---------- */
+html[data-theme="navy"] { --brand:#1d4ed8; --brand-2:#1e3a8a; --brand-50:#eef4ff; --brand-100:#c7d9fd; --lime:#38bdf8; --lime-soft:#e0f2fe; --grad:linear-gradient(135deg,#1d4ed8 0%,#38bdf8 100%); --grad-soft:linear-gradient(160deg,#eef4ff 0%,#FFFFFF 70%); --accent-text:#1d4ed8; --accent-2-text:#0369a1; --accent-2-soft:#e0f2fe; --ring:0 0 0 3px rgba(29,78,216,.28); }
+html[data-theme="teal"] { --brand:#0f766e; --brand-2:#115e59; --brand-50:#eafaf7; --brand-100:#b5e6df; --lime:#2dd4bf; --lime-soft:#d5f5f1; --grad:linear-gradient(135deg,#0f766e 0%,#2dd4bf 100%); --grad-soft:linear-gradient(160deg,#eafaf7 0%,#FFFFFF 70%); --accent-text:#0f766e; --accent-2-text:#0e7490; --accent-2-soft:#d5f5f1; --ring:0 0 0 3px rgba(15,118,110,.26); }
+html[data-theme="burgundy"] { --brand:#9f1239; --brand-2:#881337; --brand-50:#fff1f4; --brand-100:#fbd0da; --lime:#fb7185; --lime-soft:#ffe4e6; --grad:linear-gradient(135deg,#9f1239 0%,#fb7185 100%); --grad-soft:linear-gradient(160deg,#fff1f4 0%,#FFFFFF 70%); --accent-text:#9f1239; --accent-2-text:#be123c; --accent-2-soft:#ffe4e6; --ring:0 0 0 3px rgba(159,18,57,.25); }
+html[data-theme="amber"] { --brand:#b45309; --brand-2:#92400e; --brand-50:#fff7ea; --brand-100:#f6dcb0; --lime:#f59e0b; --lime-soft:#fef3c7; --grad:linear-gradient(135deg,#b45309 0%,#f59e0b 100%); --grad-soft:linear-gradient(160deg,#fff7ea 0%,#FFFFFF 70%); --accent-text:#b45309; --accent-2-text:#c2410c; --accent-2-soft:#fef3c7; --ring:0 0 0 3px rgba(180,83,9,.25); }
+html[data-theme="graphite"] { --brand:#334155; --brand-2:#1e293b; --brand-50:#f1f5f9; --brand-100:#cbd5e1; --lime:#64748b; --lime-soft:#e2e8f0; --grad:linear-gradient(135deg,#334155 0%,#64748b 100%); --grad-soft:linear-gradient(160deg,#f1f5f9 0%,#FFFFFF 70%); --accent-text:#334155; --accent-2-text:#475569; --accent-2-soft:#e2e8f0; --ring:0 0 0 3px rgba(51,65,85,.25); }
+html[data-theme="olive"] { --brand:rgb(77 124 15); --brand-2:rgb(63 98 18); --brand-50:rgb(241 247 230); --brand-100:rgb(223 236 198); --lime:rgb(139 195 74); --lime-soft:rgb(236 252 203); --grad:linear-gradient(135deg,rgb(77 124 15) 0%,rgb(139 195 74) 100%); --grad-soft:linear-gradient(160deg,rgb(241 247 230) 0%,#FFFFFF 70%); --accent-text:rgb(63 98 18); --accent-2-text:rgb(77 124 15); --accent-2-soft:rgb(236 252 203); --ring:0 0 0 3px rgba(77,124,15,.25); }
+html[data-mode="dark"][data-theme="navy"] { --brand-50:#1b2444; --brand-100:#26325e; --accent-text:#93c5fd; --accent-2-text:#7dd3fc; --accent-2-soft:#0c2a44; --lime-soft:#0c2a44; --grad-soft:linear-gradient(160deg,#1b2444 0%,#121628 70%); }
+html[data-mode="dark"][data-theme="teal"] { --brand-50:#0f2f2c; --brand-100:#17423e; --accent-text:#5eead4; --accent-2-text:#5eead4; --accent-2-soft:#12332f; --lime-soft:#12332f; --grad-soft:linear-gradient(160deg,#0f2f2c 0%,#121628 70%); }
+html[data-mode="dark"][data-theme="burgundy"] { --brand-50:#3a1520; --brand-100:#521e2e; --accent-text:#fda4af; --accent-2-text:#fb7185; --accent-2-soft:#3a1520; --lime-soft:#3a1520; --grad-soft:linear-gradient(160deg,#3a1520 0%,#121628 70%); }
+html[data-mode="dark"][data-theme="amber"] { --brand-50:#3a2a0b; --brand-100:#523b11; --accent-text:#fcd34d; --accent-2-text:#fbbf24; --accent-2-soft:#3a2a0b; --lime-soft:#3a2a0b; --grad-soft:linear-gradient(160deg,#3a2a0b 0%,#121628 70%); }
+html[data-mode="dark"][data-theme="graphite"] { --brand-50:#232c3b; --brand-100:#334155; --accent-text:#cbd5e1; --accent-2-text:#94a3b8; --accent-2-soft:#232c3b; --lime-soft:#232c3b; --grad-soft:linear-gradient(160deg,#232c3b 0%,#121628 70%); }
+html[data-mode="dark"][data-theme="olive"] { --brand-50:rgb(31 46 12); --brand-100:rgb(44 65 17); --accent-text:rgb(163 230 53); --accent-2-text:rgb(139 195 74); --accent-2-soft:rgb(31 46 12); --lime-soft:rgb(31 46 12); --grad-soft:linear-gradient(160deg,rgb(31 46 12) 0%,#121628 70%); }

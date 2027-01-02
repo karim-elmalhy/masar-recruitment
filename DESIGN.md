@@ -19,27 +19,27 @@ Four layers, with a share of pixels to keep them honest: neutrals 70-90%, accent
 
 | Token | Value | Use | Measured contrast |
 | --- | --- | --- | --- |
-| `--bg` | `#F3F3EF` | tinted neutral page ground | fg on bg 15.7:1 |
+| `--bg` | `#F5F6FB` | tinted neutral page ground | fg on bg 16.33:1 |
 | `--surface` | `#FFFFFF` | cards, tables, inputs | fg on surface 17.17:1 |
-| `--surface-2` | `#ECEDE7` | inset panels, table header tint | muted on surface-2 5.5:1 |
-| `--fg` | `#1A1C18` | body text | 16.01:1 on bg |
-| `--muted` | `#5C6157` | secondary text, labels | 6.36:1 on surface |
-| `--border` | `#E5E6E0` | rare structural divider only; prefer background or space | decorative, never a control boundary |
-| `--border-strong` | `#7C8478` | input and control boundaries | 3.87:1 on surface, 3.44:1 on surface-2 |
-| `--accent` | `#4D7C0F` | primary action, selection, focus | 4.99:1 on surface, 4.66:1 on bg |
-| `--accent-700` | `#3F660C` | accent text on tinted surfaces | 6.74:1 on white, 5.94:1 on accent-soft |
-| `--accent-300` | `#A3C46A` | focus ring on dark surfaces | 8.46:1 on sidebar |
-| `--accent-soft` | `#EDF3E1` | selected row, chips | accent alone on it is 4.40:1, so chip text uses `--accent-700` |
-| `--sidebar` | `#1C1F1A` | sidebar background | sidebar-fg 13.74:1 |
-| `--sidebar-fg` | `#E8EAE4` | sidebar text | 13.74:1 |
-| `--sidebar-muted` | `#A7AFA0` | sidebar secondary text | 7.37:1 |
-| `--sidebar-active` | `#2A2E26` | active nav row | 1.20:1 against sidebar, so the active row also carries the accent bar and 600 weight |
-| `--success` | `#17694F` | success text and icon | 6.62:1 on white |
-| `--success-soft` | `#E6F2ED` | success chip background | use `--success` text on it |
-| `--warn` | `#8A5A00` | warning text and icon | 5.43:1 on warn-soft |
-| `--warn-soft` | `#FFF4DC` | warning chip background | |
+| `--surface-2` | `#EEF0F8` | inset panels, table header tint | muted on surface-2 5.32:1 |
+| `--fg` | `#151827` | body text | 16.33:1 on bg |
+| `--muted` | `#5B6180` | secondary text, labels | 6.06:1 on surface |
+| `--border` | `#E4E7F2` | rare structural divider only; prefer background or space | decorative, never a control boundary |
+| `--border-strong` | `#8A90AE` | input and control boundaries | 3.14:1 on surface |
+| `--accent` | `#6D4DF2` | primary action, selection, focus | 5.26:1 on surface |
+| `--accent-700` | `#5B3FE0` | accent text on tinted surfaces | 6.50:1 on white, 5.47:1 on accent-soft |
+| `--accent-300` | `#B9A6FF` | focus ring on dark surfaces | 8.51:1 on sidebar |
+| `--accent-soft` | `#EDE9FE` | selected row, chips | accent alone on it is 4.40:1, so chip text uses `--accent-700` |
+| `--sidebar` | `#121628` | sidebar background | sidebar-fg 15.83:1 |
+| `--sidebar-fg` | `#EEF0FF` | sidebar text | 15.83:1 |
+| `--sidebar-muted` | `#A3AACB` | sidebar secondary text | 7.83:1 |
+| `--sidebar-active` | `#241F45` | active nav row | 1.31:1 against sidebar, so the active row also carries the accent bar and 600 weight |
+| `--success` | `#0F766E` | success text and icon | 4.73:1 on success-soft |
+| `--success-soft` | `#D5F5F1` | success chip background | use `--success` text on it |
+| `--warn` | `#92400E` | warning text and icon | 6.37:1 on warn-soft |
+| `--warn-soft` | `#FEF3C7` | warning chip background | |
 | `--danger` | `#B42318` | error and destructive | 6.57:1 on white |
-| `--danger-soft` | `#FDECEA` | error chip, invalid field | 5.75:1 |
+| `--danger-soft` | `#FEE4E2` | error chip, invalid field | 5.45:1 |
 | `--info` | `#1E4E79` | informational | 8.67:1 on white |
 
 Ratios above were computed with the WCAG 2.x relative luminance formula for this file. If you change a value, recompute and update the row.
