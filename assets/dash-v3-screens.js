@@ -585,7 +585,7 @@
     /* شيل أي عنوان جوه المحتوى مكرر عنوان الصفحة */
     try {
       var pt = (document.getElementById("pageTitle") && document.getElementById("pageTitle").textContent || "").trim();
-      if (pt) Array.prototype.forEach.call(root.querySelectorAll(".card-head h2, .card-head h3, h2.v3-dup, h3.v3-dup"), function (h) {
+      if (pt) Array.prototype.forEach.call(root.querySelectorAll(".card-head h2, .card-head h3, .page-head h1, .page-head h2, .page-head h3, h2.v3-dup, h3.v3-dup"), function (h) {
         if ((h.textContent || "").trim() === pt) h.style.display = "none";
       });
     } catch (e) {}

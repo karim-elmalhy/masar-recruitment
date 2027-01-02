@@ -481,8 +481,8 @@
         }).join("") + "</tbody></table></div></div>";
     }).join("");
     return {
-      title: "النماذج", crumb: "الموارد البشرية",
-      html: '<div class="page-head"><div><h1>النماذج والطباعة</h1>' +
+      title: "النماذج والطباعة", crumb: "الموارد البشرية",
+      html: '<div class="page-head"><div>' +
         '<p class="small muted">كل نموذج A4 جاهز للطباعة بترويسة الشركة وبيانات الموظف والتوقيعات. اختر النموذج ثم الموظف.</p></div></div>' +
         cards
     };
