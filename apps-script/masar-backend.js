@@ -216,22 +216,33 @@ function extCachePurge_() {
 
 function doPost(e) {
   cacheClear_();
-  var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-  var action = String(body.action || '');
-  var isRead = !!READ_ACTIONS_[action];
-  var lock = isRead ? null : LockService.getScriptLock();
+  var body = {};
+  var action = '';
+  var isRead = false;
+  var lock = null;
   var locked = false;
   try {
+    var rawBody = (e && e.postData && e.postData.contents) || '{}';
+    try {
+      body = JSON.parse(rawBody);
+    } catch (parseErr) {
+      throw new Error('صيغة الطلب غير صحيحة. أرسل JSON صالحًا.');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new Error('محتوى الطلب يجب أن يكون كائن JSON صالحًا.');
+    }
+    action = String(body.action || '');
+    isRead = !!READ_ACTIONS_[action];
+    lock = isRead ? null : LockService.getScriptLock();
     if (lock) { lock.waitLock(30000); locked = true; }
     if (typeof setAuditActor_ === 'function') setAuditActor_(actorFromBody_(body));
     switch (body.action) {
       case 'bootstrap': {
         /* طلب واحد لأول رسم للوحة: بيانات الإدارة + HR + سياسة الإجازات */
         var bctx = requireAction_(body, 'hrData');
-        var badm = extCacheGet_('admindata', 30, function () {
-          return { ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') };
-        });
-        var bhr = extCacheGet_('hrdata', 30, function () { return hrData_(bctx); });
+        /* بيانات الإدارة وHR حساسة وتختلف حسب صلاحيات المستخدم؛ لا تستخدم لها ScriptCache مشتركًا. */
+        var badm = { ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') };
+        var bhr = hrData_(bctx);
         var blp = leavePolicy_(body.year || '');
         return json_({ ok: true, admin: badm, hr: bhr, leavePolicy: blp });
       }
@@ -239,9 +250,10 @@ function doPost(e) {
         return { ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) };
       }));
       case 'apply':         return json_(apply_(body.candidate || {}, body.cvFile || null));
-      case 'adminData':     requireAction_(body, 'adminData'); return json_(extCacheGet_('admindata', 30, function () {
-        return { ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') };
-      }));
+      case 'adminData': {
+        requireAction_(body, 'adminData');
+        return json_({ ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') });
+      }
       case 'saveJob':       requireAction_(body, 'saveJob'); return json_({ ok: true, job: saveJob_(body.job || {}) });
       case 'deleteJob':     requireAction_(body, 'deleteJob'); if (!deleteRow_('Jobs', body.id)) throw new Error('الوظيفة غير موجودة'); return json_({ ok: true });
       case 'saveCandidate': requireAction_(body, 'saveCandidate'); return json_({ ok: true, candidate: saveCandidate_(body.candidate || {}, body.logNote || '', body.expectedUpdatedAt || '') });
@@ -249,7 +261,7 @@ function doPost(e) {
       /* ===== نظام HR ===== */
       case 'hrData': {
         var hctx = requireAction_(body, 'hrData');
-        return json_(extCacheGet_('hrdata', 30, function () { return hrData_(hctx); }));
+        return json_(hrData_(hctx));
       }
       case 'driveImportList': {
         requireAction_(body, 'driveImportList');
