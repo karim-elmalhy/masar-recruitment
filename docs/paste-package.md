@@ -1,6 +1,6 @@
 # حزمة اللصقة — ملف واحد
 
-آخر بناء: 2027-01-02 19:28 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
+آخر بناء: 2027-01-02 19:30 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
 
 الملف ده فيه كل حاجة: **الواجهة** (الملفات وبصماتها) + **الباك-إند** كامل جاهز للّصق + **SHA1** + **خطوات النشر**.
 
@@ -40,7 +40,7 @@
 
 | الملف | SHA1 (أول 12) | أسطر |
 |---|---|---|
-| `dashboard.html` | 26355a9373bb… | 182 |
+| `dashboard.html` | 9c61889c8c95… | 182 |
 | `index.html` | fe013b962472… | 315 |
 | `login.html` | 439af7c12573… | 151 |
 | `config.js` | 4e9f188ae170… | 15 |
@@ -70,7 +70,7 @@
 | `assets/dash-payroll-v2.js` | c3fcdaa5683f… | 708 |
 | `assets/dash-permissions-v1.js` | ecd5fd2e9d6d… | 140 |
 | `assets/dash-reports-hub-v1.js` | f1ce494fb984… | 173 |
-| `assets/dash-settings-v2.js` | b554161b342d… | 680 |
+| `assets/dash-settings-v2.js` | 1fbc0d6f8c66… | 690 |
 | `assets/dash-setup-v1.js` | 15bc49ab9eb3… | 469 |
 | `assets/dash-users-v1.js` | b9d1f783f6ed… | 163 |
 | `assets/dash-v3-screens.js` | a416e811cbad… | 751 |

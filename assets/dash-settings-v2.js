@@ -48,19 +48,29 @@
     root.removeAttribute("data-font");
     applyMode();
   }
-  function currentMode() { return setting("ui.mode") === "dark" ? "dark" : "light"; }
+  /* الوضع تفضيل عرض على الجهاز ده الأول، وبعدين إعداد الشركة لو مفيش تفضيل محلي */
+  function localMode() { try { return localStorage.getItem("masar.ui.mode") || ""; } catch (e) { return ""; } }
+  function currentMode() {
+    var lm = localMode();
+    if (lm === "dark" || lm === "light") return lm;
+    return setting("ui.mode") === "dark" ? "dark" : "light";
+  }
   function applyMode() {
     var m = currentMode();
     if (m === "dark") document.documentElement.setAttribute("data-mode", "dark"); else document.documentElement.removeAttribute("data-mode");
     try { localStorage.setItem("masar.ui.mode", m); } catch (e) {}
   }
   function setMode(m) {
-    return D.api({ action: "saveSettings", pin: S.pin, settings: [{ key: "ui.mode", value: m }] }).then(function () {
-      return D.loadHr();
-    }).then(function () {
-      applyMode(); D.render();
-      D.toast(m === "dark" ? "الوضع الليلي اتفعّل" : "الوضع النهاري اتفعّل");
-    }).catch(function (e) { D.toast((e && e.message) || "تعذّر الحفظ", true); });
+    m = m === "dark" ? "dark" : "light";
+    /* التطبيق فوري على الجهاز، والحفظ على السيرفر بعدين.
+       قبل كده كان التطبيق مستني نجاح الحفظ — فأي فشل (صلاحية، نسخة قديمة، نت)
+       كان الزرار يبان إنه مش شغال والشاشة تفضل زي ما هي. */
+    try { localStorage.setItem("masar.ui.mode", m); } catch (e) {}
+    applyMode(); D.render();
+    D.toast(m === "dark" ? "الوضع الليلي اتفعّل" : "الوضع النهاري اتفعّل");
+    return D.api({ action: "saveSettings", pin: S.pin, settings: [{ key: "ui.mode", value: m }] })
+      .then(function () { return D.loadHr(); })
+      .catch(function () { /* التفضيل المحلي كفاية — مفيش داعي نزعج المستخدم */ });
   }
   window.MasarTheme = { apply: applyTheme, themes: THEMES, mode: currentMode, setMode: setMode };
   applyMode();
