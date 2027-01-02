@@ -53,6 +53,12 @@
     return out;
   }
 
+  var REASONS = { resignation: "استقالة", termination: "فصل", contract_end: "انتهاء العقد" };
+  function reasonOf(e) {
+    var r = String((e && e.exitReason) || "");
+    return REASONS[r] ? r : "";
+  }
+
   function clearanceFor(e) {
     var b = blockers(e);
     return { emp: e, blockers: b, ready: b.length === 0 };
@@ -61,14 +67,23 @@
   window.MasarClearance = clearanceFor;
 
   VIEWS.offboarding = function () {
-    var rows = activeEmps().map(clearanceFor);
-    var ready = rows.filter(function (r) { return r.ready; });
+    var allRows = activeEmps().map(clearanceFor);
+    var flt = String(S.offFilter || "all");
+    if (flt !== "all" && flt !== "none" && !REASONS[flt]) flt = "all";
+    var rows = flt === "all" ? allRows : allRows.filter(function (r) { return flt === "none" ? !reasonOf(r.emp) : reasonOf(r.emp) === flt; });
+    var ready = allRows.filter(function (r) { return r.ready; });
     var ended = endedEmps();
+    var byReason = { resignation: 0, termination: 0, contract_end: 0, none: 0 };
+    allRows.forEach(function (r) { var k = reasonOf(r.emp); byReason[k || "none"]++; });
+    var chips = [["all", "الكل (" + allRows.length + ")"]].concat(Object.keys(REASONS).map(function (k) {
+      return [k, REASONS[k] + " (" + byReason[k] + ")"];
+    })).concat(byReason.none ? [["none", "من غير سبب (" + byReason.none + ")"]] : []);
 
     var cards = rows.map(function (r) {
       var e = r.emp;
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(e.name || "—") + '</div><span class="spacer"></span>' +
-        '<span class="badge ' + (r.ready ? "ok" : "warn") + '">' + (r.ready ? "جاهز للإنهاء" : "فيه موانع") + "</span></div>" +
+        '<span class="badge ' + (r.ready ? "ok" : "warn") + '">' + (r.ready ? "جاهز للإنهاء" : "فيه موانع") + "</span>" +
+        (reasonOf(e) ? ' <span class="badge">' + esc(REASONS[reasonOf(e)]) + "</span>" : "") + "</div>" +
         (function () {
           if (!r.blockers.length) return '<div class="mc-meta"><span>مفيش موانع — العهد والسلف والطلبات مقفولة.</span></div>';
           return '<div class="mc-meta" style="flex-direction:column;align-items:flex-start;gap:4px">' +
@@ -82,7 +97,7 @@
 
     var endedCards = ended.map(function (e) {
       return '<div class="mobile-card"><div class="mc-top"><div class="mc-name truncate">' + esc(e.name || "—") + '</div><span class="spacer"></span>' +
-        '<span class="badge">منتهي</span></div>' +
+        '<span class="badge">منتهي</span>' + (reasonOf(e) ? ' <span class="badge">' + esc(REASONS[reasonOf(e)]) + "</span>" : "") + "</div>" +
         '<div class="cell-sub">' + esc(e.jobTitle || "من غير مسمى وظيفي") + (e.archivedAt ? " · أُرشف " + esc(D.fmtDate(e.archivedAt)) : "") + "</div>" +
         '<div class="approval-actions"><button class="btn small" data-act="offboard-restore" data-id="' + esc(e.id) + '">رجّعه للعمل</button></div>' +
         "</div>";
@@ -99,7 +114,21 @@
             : ready.length === 2 ? "موظفان جاهزان للإنهاء"
             : ready.length + " موظفين جاهزين للإنهاء") +
           (ended.length ? " · مؤرشف: " + D.pl(ended.length, "ملف") : "") + "</p>" +
-        '<div class="mobile-cards">' + (cards || '<p class="small muted">مفيش موظفين على رأس العمل.</p>') + "</div>" +
+        '<div class="file-actions" style="flex-wrap:wrap;margin-bottom:10px">' + chips.map(function (c) {
+          return '<button class="btn small' + (flt === c[0] ? " active" : "") + '" data-act="offboard-filter" data-id="' + c[0] + '">' + esc(c[1]) + "</button>";
+        }).join("") + "</div>" +
+        (rows.length ? '<div class="table-wrap desk-only"><table class="data"><thead><tr><th>الموظف</th><th>سبب الإنهاء</th><th>الحالة</th><th>الموانع</th><th></th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            var e = r.emp;
+            return "<tr><td>" + esc(e.name || "—") + '<div class="cell-sub">' + esc(e.jobTitle || "") + "</div></td>" +
+              "<td>" + (reasonOf(e) ? '<span class="badge">' + esc(REASONS[reasonOf(e)]) + "</span>" : '<span class="small muted">من غير سبب</span>') + "</td>" +
+              '<td><span class="badge ' + (r.ready ? "ok" : "warn") + '">' + (r.ready ? "جاهز للإنهاء" : "فيه موانع") + "</span></td>" +
+              '<td class="small">' + (r.blockers.length ? esc(r.blockers.map(function (b) { return b.text; }).join(" · ")) : "مفيش") + "</td>" +
+              '<td class="nowrap"><button class="btn small" data-act="offboard-check" data-id="' + esc(e.id) + '">فحص الإخلاء</button> ' +
+              '<button class="btn small danger" data-act="offboard-archive" data-id="' + esc(e.id) + '"' + (r.ready ? "" : " disabled") + ">إنهاء الخدمة</button></td></tr>";
+          }).join("") + "</tbody></table></div>"
+          : '<p class="small muted">مفيش موظفين بالسبب ده على رأس العمل.</p>') +
+        '<div class="mobile-cards">' + (cards || '<p class="small muted">مفيش موظفين بالسبب ده على رأس العمل.</p>') + "</div>" +
         (ended.length ? '<h3 style="margin:18px 0 8px">ملفات مؤرشفة</h3><div class="mobile-cards">' + endedCards + "</div>" : "")
     };
   };
@@ -127,6 +156,11 @@
     /* نفس نافذة إنهاء الخدمة اللي في ملف الموظف — تاريخ آخر يوم عمل مطلوب */
     if (window.DashActions && window.DashActions["emp-exit"]) { window.DashActions["emp-exit"](id); return; }
     D.toast("شاشة إنهاء الخدمة مش محمّلة", true);
+  };
+
+  A["offboard-filter"] = function (id) {
+    S.offFilter = String(id || "all");
+    D.render();
   };
 
   A["offboard-restore"] = function (id) {

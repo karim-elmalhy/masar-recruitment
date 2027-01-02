@@ -67,9 +67,11 @@
       });
       return !hasCustody && !hasReq && !hasLoan;
     }).length;
+    var readyReason = { resignation: 0, termination: 0, contract_end: 0 };
+    emps.forEach(function (e) { if (readyReason[String(e.exitReason || "")] !== undefined) readyReason[String(e.exitReason)]++; });
 
     return {
-      month: m, emps: emps.length, attRate: attRate, attRecords: att.length,
+      month: m, emps: emps.length, readyReason: readyReason, attRate: attRate, attRecords: att.length,
       liabDays: liabDays, net: net, payLines: pay.length,
       openReq: openReq, openGrv: openGrv, penTotal: penTotal,
       running: running.length, ens: ens.length,
@@ -95,7 +97,7 @@
       ["التدريب", "برامج جارية", k.running ? D.pl(k.running, "برنامج") : "مفيش"],
       ["التدريب", "ترشيحات مسجلة", k.ens ? D.pl(k.ens, "ترشيح") : "مفيش"],
       ["العهد والأصول", "عهد مُسلّمة", k.held ? D.pl(k.held, "عهدة") + " بقيمة " + moneyOr0(k.heldValue) : "مفيش"],
-      ["إنهاء الخدمة", "جاهزون للإنهاء", k.readyOff ? D.pl(k.readyOff, "موظف") : "مفيش"]
+      ["إنهاء الخدمة", "جاهزون للإنهاء", k.readyOff ? D.pl(k.readyOff, "موظف") + " · استقالة " + k.readyReason.resignation + " · فصل " + k.readyReason.termination + " · انتهاء العقد " + k.readyReason.contract_end : "مفيش"]
     ];
 
     var table = '<div class="table-wrap"><table class="data"><thead><tr><th>الوحدة</th><th>المؤشر</th><th>القيمة</th></tr></thead><tbody>' +

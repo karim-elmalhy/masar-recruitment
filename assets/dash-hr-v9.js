@@ -2352,6 +2352,10 @@
     if (!e) return;
     D.modal("<h2>إنهاء خدمة — " + esc(e.name || "") + "</h2>" +
       '<div class="field"><label for="exEnd">آخر يوم عمل</label><input class="input ltr" id="exEnd" type="date" value="' + esc(today()) + '"></div>' +
+      '<div class="field"><label for="exReason">سبب الإنهاء</label><select class="select" id="exReason">' +
+        [["resignation", "استقالة"], ["termination", "فصل"], ["contract_end", "انتهاء العقد"]].map(function (o) {
+          return '<option value="' + o[0] + '"' + ((e.exitReason || "resignation") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+        }).join("") + "</select></div>" +
       '<p class="small muted" style="margin-top:8px">بعد الحفظ: الملف بيتأرشف (بيفضل في الشيت)، الشهر ده بيتعمل له سطر مسير بالتناسب، والتسوية بتتحسب من ملفه.</p>' +
       '<div class="stack" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="emp-exit-run" data-id="' + esc(e.id) + '">إنهاء الخدمة</button>' +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
@@ -2364,8 +2368,9 @@
     var end = el ? String(el.value || "").trim() : "";
     if (!end) { D.toast("اكتب آخر يوم عمل", true); return; }
     if (e.hireDate && end < String(e.hireDate).slice(0, 10)) { D.toast("آخر يوم عمل قبل تاريخ التعيين", true); return; }
+    var reason = (document.getElementById("exReason") || {}).value || "resignation";
     /* saveEmployee بيتحقق من الاسم والكود، فلازم يتبعتوا مع التعديل */
-    D.api({ action: "saveEmployee", pin: S.pin, employee: { id: e.id, name: e.name, code: e.code, endDate: end } })
+    D.api({ action: "saveEmployee", pin: S.pin, employee: { id: e.id, name: e.name, code: e.code, endDate: end, exitReason: reason } })
       .then(function () { return D.api({ action: "archiveEmployee", pin: S.pin, id: e.id }); })
       .then(function () { D.closeModal(); return D.loadHr(); })
       .then(function () { D.toast("اتنهت خدمة " + (e.name || "الموظف") + " — آخر يوم عمل " + D.fmtDate(end)); D.render(); })

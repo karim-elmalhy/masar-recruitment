@@ -75,7 +75,7 @@ function load(env) {
   var src = fs.readFileSync(FILE, 'utf8') +
     '\n;globalThis.__T = { requirePin_: requirePin_, pinLockLeftMs_: pinLockLeftMs_,' +
     ' checkLoginRate_: checkLoginRate_, loginKey_: loginKey_, hashPass_: hashPass_,' +
-    ' payslipAllowed_: payslipAllowed_, penaltyDeductionFor_: penaltyDeductionFor_,' +
+    ' payslipAllowed_: payslipAllowed_, payslipVisible_: payslipVisible_, penaltyDeductionFor_: penaltyDeductionFor_,' +
     ' PIN_MAX_TRIES: PIN_MAX_TRIES, PIN_LOCK_MINUTES: PIN_LOCK_MINUTES,' +
     ' classifyAttendanceRows_: classifyAttendanceRows_, importAttendance_: importAttendance_, saveUser_: saveUser_, publicUser_: publicUser_, teamIds_: teamIds_,' +
     ' salaryTotalsFromItems_: salaryTotalsFromItems_, SALARY_KINDS: SALARY_KINDS,' +
@@ -164,6 +164,14 @@ function load(env) {
   ok('موظف تاني مرفوض', !T.payslipAllowed_(other, empA));
   ok('من غير جلسة مرفوض', !T.payslipAllowed_(null, empA));
   ok('من غير موظف مرفوض', !T.payslipAllowed_(hr, null));
+  /* القسيمة المسودة: الموظف ميشوفهاش، والمدير/HR لسه بيشوفوها */
+  ok('موظف مش بيشوف قسيمة مسودة', !T.payslipVisible_({ role: 'employee', user: { employeeId: 'emp_1' } }, { status: 'draft' }));
+  ok('موظف بيشوف قسيمة معتمدة', T.payslipVisible_({ role: 'employee', user: { employeeId: 'emp_1' } }, { status: 'approved' }));
+  ok('موظف بيشوف قسيمة مصروفة', T.payslipVisible_({ role: 'employee', user: { employeeId: 'emp_1' } }, { status: 'paid' }));
+  ok('HR بيشوف المسودة', T.payslipVisible_(hr, { status: 'draft' }));
+  ok('مسؤول الرواتب بيشوف المسودة', T.payslipVisible_({ role: 'payroll_officer', user: {} }, { status: 'draft' }));
+  ok('المدير بيشوف المسودة', T.payslipVisible_({ role: 'manager', user: { employeeId: 'emp_9' } }, { status: 'draft' }));
+  ok('سطر من غير حالة يُعامل كمسودة', !T.payslipVisible_({ role: 'employee', user: { employeeId: 'emp_1' } }, {}));
 })();
 
 

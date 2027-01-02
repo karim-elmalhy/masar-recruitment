@@ -63,7 +63,7 @@ var SHEETS = {
     'basicSalary','allowances','insuranceNo','bankAccount','leaveGroupCode',
     'phonePunchAllowed','phonePunchLocationId','phonePunchDeviceId',
     'status','documents','notes','createdAt','updatedAt',
-    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths','endDate',
+    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths','endDate','exitReason',
     'religion','maritalStatus','nationality'],
   /* ===== v10: جداول إضافية ===== */
   Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','appliedMonth','appliedRunId','createdAt','updatedAt'],
@@ -289,6 +289,8 @@ function doPost(e) {
         var pemp = readAll_('Employees').filter(function (e) { return String(e.id) === String(body.employeeId || ''); })[0];
         if (!pemp) throw new Error('الموظف غير موجود');
         if (!payslipAllowed_(pctx, pemp)) throw new Error('مالكش صلاحية تشوف كشف الراتب ده');
+        var pline = readAll_('Payroll').filter(function (r) { return String(r.employeeId) === String(body.employeeId || '') && String(r.month) === String(body.month || ''); })[0];
+        if (pline && !payslipVisible_(pctx, pline)) throw new Error('القسيمة لسه مسودة — مش متاحة قبل الاعتماد');
         return json_(payslipFor_(body.month || '', body.employeeId || ''));
       }
       case 'bankFile':        requireAction_(body, 'bankFile'); return json_(bankFileFor_(body.month || ''));
@@ -1157,7 +1159,8 @@ function mySpace_(token) {
   var mine = function (rows) {
     return (rows || []).filter(function (r) { return String(r.employeeId) === empId; });
   };
-  var payslips = mine(readAll_('Payroll')).sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
+  /* الموظف ميشوفش القسيمة وهي مسودة — تبان بعد الاعتماد بس */
+  var payslips = mine(readAll_('Payroll')).filter(function (r) { return String(r.status || 'draft') !== 'draft'; }).sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
   var balances = mine(readAll_('LeaveBalances'));
   var enrollments = mine(readAll_('TrainingEnrollments'));
   var trainings = readAll_('Trainings');
@@ -1891,6 +1894,7 @@ function saveEmployee_(employee) {
   if (rec.basicSalary !== '' && numOr0_(rec.basicSalary) < 0) throw new Error('الراتب لا يمكن أن يكون سالبًا');
   if (!rec.status) rec.status = 'active';
   if (['active', 'on_leave', 'ended'].indexOf(rec.status) < 0) throw new Error('حالة موظف غير صحيحة');
+  if (rec.exitReason && ['resignation', 'termination', 'contract_end'].indexOf(String(rec.exitReason)) < 0) throw new Error('سبب إنهاء الخدمة غير صحيح');
   var allEmp = readAll_('Employees');
   var selfId = String(rec.id || '');
   function other(fn) {
@@ -2072,7 +2076,7 @@ function meData_(token) {
     ok: true, user: publicUser_(ctx.user), employee: emp,
     leaves: mine(readAll_('Leaves')),
     attendance: mine(readAll_('Attendance')).filter(function (r) { return String(r.date).indexOf(month) === 0; }),
-    payroll: mine(readAll_('Payroll')),
+    payroll: mine(readAll_('Payroll')).filter(function (r) { return String(r.status || 'draft') !== 'draft'; }),
     objectives: mine(readAll_('Objectives')),
     reviews: mine(readAll_('Reviews')).map(function (r) {
       return { id: r.id, period: r.period, cycle: r.cycle, cycleId: r.cycleId, total: r.total, rating: r.rating, status: r.status,
@@ -4130,6 +4134,14 @@ function payslipAllowed_(ctx, emp) {
   return String(emp.id) === me;
 }
 
+/* هل القسيمة تبان لصاحب الصلاحية؟ المسودة للمدير/HR بس، والموظف يشوفها بعد الاعتماد */
+function payslipVisible_(ctx, row) {
+  if (!row) return false;
+  var privileged = !!(ctx && (ctx.owner || ctx.role === 'hr_admin' || ctx.role === 'payroll_officer' || ctx.role === 'manager'));
+  if (privileged) return true;
+  return String(row.status || 'draft') !== 'draft';
+}
+
 /* ===== بنود المرتب: قراءة وحفظ وحذف وترحيل ===== */
 function salaryItemsPayload_(employeeId) {
   var items = employeeId ? salaryItemsFor_(employeeId) : readAll_('SalaryItems').filter(salaryItemActive_);
@@ -5168,6 +5180,9 @@ function payslipDetail_(token, id) {
   if (!row) return { ok: false, error: 'القسيمة مش موجودة' };
   if (!privileged && String(row.employeeId) !== String(ctx.user.employeeId)) {
     return { ok: false, error: 'القسيمة مش بتاعتك' };
+  }
+  if (!payslipVisible_(ctx, row)) {
+    return { ok: false, error: 'القسيمة لسه مسودة — مش متاحة قبل الاعتماد' };
   }
   logAccess_(ctx.user, 'Payroll', row.id, 'قسيمة ' + (row.month || ''));
   return { ok: true, payslip: row };
