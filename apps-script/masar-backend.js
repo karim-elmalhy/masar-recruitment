@@ -181,25 +181,76 @@ function archiveEmployee_(id, status) {
   return rec;
 }
 
+/* إجراءات قراءة بحتة: من غير قفل — القفل للكتابة بس */
+var READ_ACTIONS_ = {
+  publicJobs: 1, adminData: 1, hrData: 1, driveImportList: 1, login: 1, meData: 1, teamData: 1,
+  serviceCatalog: 1, caseList: 1, myDocuments: 1, employeeDocuments: 1, settlement: 1, listUsers: 1,
+  publicReview: 1, payrollSettings: 1, payslip: 1, salaryItems: 1, onboardingData: 1, myAttendance: 1,
+  myProfile: 1, mySpace: 1, orgTree: 1, auditList: 1, auditTrail: 1, auditSummary: 1, auditSettings: 1,
+  myNotifications: 1, listNotifications: 1, leavePolicy: 1, leaveGroups: 1, lateBrackets: 1,
+  punchLocations: 1, leaveMovements: 1, balanceStatement: 1, myLeave: 1, lettersData: 1,
+  expiryAlerts: 1, myLetters: 1, companyInfo: 1, payslipDetail: 1, cyclesData: 1, accountsData: 1,
+  payrollJournal: 1, insuranceFile: 1, payrollCheck: 1, reportBuilderData: 1, runReport: 1,
+  screenLogList: 1, devicesData: 1, skillsData: 1, perfData: 1, alertsData: 1
+};
+
+/* كاش قصير للقراءات الساخنة — بيتفضّى بعد أي كتابة ناجحة */
+var EXT_CACHE_KEYS_ = ['pubjobs', 'hrdata', 'admindata'];
+function extCacheGet_(key, secs, fn) {
+  try {
+    var c = CacheService.getScriptCache();
+    var hit = c.get(key);
+    if (hit) return JSON.parse(hit);
+    var val = fn();
+    try { c.put(key, JSON.stringify(val), secs); } catch (e2) {}
+    return val;
+  } catch (e) { return fn(); }
+}
+function extCachePurge_() {
+  try {
+    var c = CacheService.getScriptCache();
+    if (c.remove) c.remove(EXT_CACHE_KEYS_);
+    else EXT_CACHE_KEYS_.forEach(function (k) { c.put(k, '', 1); });
+  } catch (e) {}
+}
+
 function doPost(e) {
   cacheClear_();
-  var lock = LockService.getScriptLock();
+  var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  var action = String(body.action || '');
+  var isRead = !!READ_ACTIONS_[action];
+  var lock = isRead ? null : LockService.getScriptLock();
   var locked = false;
   try {
-    lock.waitLock(30000);
-    locked = true;
-    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (lock) { lock.waitLock(30000); locked = true; }
     if (typeof setAuditActor_ === 'function') setAuditActor_(actorFromBody_(body));
     switch (body.action) {
-      case 'publicJobs':    return json_({ ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) });
+      case 'bootstrap': {
+        /* طلب واحد لأول رسم للوحة: بيانات الإدارة + HR + سياسة الإجازات */
+        var bctx = requireAction_(body, 'hrData');
+        var badm = extCacheGet_('admindata', 30, function () {
+          return { ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') };
+        });
+        var bhr = extCacheGet_('hrdata', 30, function () { return hrData_(bctx); });
+        var blp = leavePolicy_(body.year || '');
+        return json_({ ok: true, admin: badm, hr: bhr, leavePolicy: blp });
+      }
+      case 'publicJobs':    return json_(extCacheGet_('pubjobs', 45, function () {
+        return { ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) };
+      }));
       case 'apply':         return json_(apply_(body.candidate || {}, body.cvFile || null));
-      case 'adminData':     requireAction_(body, 'adminData'); return json_({ ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') });
+      case 'adminData':     requireAction_(body, 'adminData'); return json_(extCacheGet_('admindata', 30, function () {
+        return { ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') };
+      }));
       case 'saveJob':       requireAction_(body, 'saveJob'); return json_({ ok: true, job: saveJob_(body.job || {}) });
       case 'deleteJob':     requireAction_(body, 'deleteJob'); if (!deleteRow_('Jobs', body.id)) throw new Error('الوظيفة غير موجودة'); return json_({ ok: true });
       case 'saveCandidate': requireAction_(body, 'saveCandidate'); return json_({ ok: true, candidate: saveCandidate_(body.candidate || {}, body.logNote || '', body.expectedUpdatedAt || '') });
       case 'deleteCandidate': requireAction_(body, 'deleteCandidate'); if (!deleteRow_('Candidates', body.id)) throw new Error('المرشح غير موجود'); return json_({ ok: true });
       /* ===== نظام HR ===== */
-      case 'hrData':          return json_(hrData_(requireAction_(body, 'hrData')));
+      case 'hrData': {
+        var hctx = requireAction_(body, 'hrData');
+        return json_(extCacheGet_('hrdata', 30, function () { return hrData_(hctx); }));
+      }
       case 'driveImportList': {
         requireAction_(body, 'driveImportList');
         var fit = DriveApp.getFiles();
@@ -469,6 +520,7 @@ function doPost(e) {
     return json_({ ok: false, error: String(err && err.message || err) });
   } finally {
     if (locked) lock.releaseLock();
+    if (!isRead) extCachePurge_();
   }
 }
 
@@ -531,6 +583,7 @@ function requirePin_(pin) {
 }
 
 function sheet_(name) {
+  if (CACHE_['sh:' + name]) return CACHE_['sh:' + name];
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
@@ -555,15 +608,19 @@ function sheet_(name) {
     var col = headers.indexOf(field);
     if (col >= 0) sh.getRange(2, col + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
   });
+  CACHE_['sh:' + name] = sh;
   return sh;
 }
 
 function headers_(name, sh) {
+  if (CACHE_['hdr:' + name]) return CACHE_['hdr:' + name];
   sh = sh || sheet_(name);
   var lastCol = Math.max(sh.getLastColumn(), 1);
   /* لا نحذف العناوين الفارغة حتى لا تنزاح الأعمدة عند الكتابة */
-  return sh.getRange(1, 1, 1, lastCol).getValues()[0]
+  var hs = sh.getRange(1, 1, 1, lastCol).getValues()[0]
     .map(function (h) { return String(h || ''); });
+  CACHE_['hdr:' + name] = hs;
+  return hs;
 }
 
 function safeCell_(v) {
@@ -597,9 +654,16 @@ function syntheticId_(name, row, obj, sheetRow) {
 }
 
 function readAll_(name) {
+  /* الشيت بيتقرا مرة واحدة في الطلب الواحد — أي كتابة بتلغي النسخة المحفوظة */
+  if (CACHE_['rows:' + name]) return CACHE_['rows:' + name];
   var sh = sheet_(name);
-  var values = sh.getDataRange().getValues();
-  if (values.length < 2) return [];
+  var values = CACHE_['vals:' + name];
+  if (!values) {
+    values = sh.getDataRange().getValues();
+    CACHE_['vals:' + name] = values;
+    if (values.length) CACHE_['hdr:' + name] = values[0].map(function (h) { return String(h || ''); });
+  }
+  if (values.length < 2) { CACHE_['rows:' + name] = []; return []; }
   var headers = values[0];
   var out = [];
   for (var r = 1; r < values.length; r++) {
@@ -622,13 +686,16 @@ function readAll_(name) {
   }
   // الأحدث أولًا للمرشحين والسجلات
   if (name !== 'Jobs') out.reverse();
+  CACHE_['rows:' + name] = out;
   return out;
 }
+function dropRows_(name) { delete CACHE_['rows:' + name]; delete CACHE_['vals:' + name]; }
 
 function appendRow_(name, obj) {
   var sh = sheet_(name);
   var headers = headers_(name, sh);
   sh.appendRow(headers.map(function (h) { return safeCell_(obj[h] !== undefined ? obj[h] : ''); }));
+  dropRows_(name);
   if (typeof auditHook_ === 'function') auditHook_(name, 'create', null, obj, null);
 }
 
@@ -670,6 +737,7 @@ function updateRow_(name, obj) {
   var headers = headers_(name, sh);
   sh.getRange(idx, 1, 1, headers.length)
     .setValues([headers.map(function (h) { return safeCell_(obj[h] !== undefined ? obj[h] : ''); })]);
+  dropRows_(name);
   if (typeof auditHook_ === 'function') auditHook_(name, 'update', before_, obj, null);
 }
 
@@ -678,6 +746,7 @@ function deleteRow_(name, id) {
   if (idx <= 0) return false;
   var before_ = (typeof auditHook_ === 'function') ? findRow_(name, id) : null;
   sheet_(name).deleteRow(idx);
+  dropRows_(name);
   if (typeof auditHook_ === 'function') auditHook_(name, 'delete', before_, null, null);
   return true;
 }

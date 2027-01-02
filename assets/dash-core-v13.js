@@ -2237,6 +2237,64 @@
   }
   function thisMonthISO() { return todayISO().slice(0, 7); }
 
+  function applyAdmin_(res) {
+    res = res || {};
+    S.jobs = res.jobs || [];
+    S.candidates = res.candidates || [];
+    S.logs = res.logs || [];
+    S.schemaVersion = res.schemaVersion === undefined ? null : res.schemaVersion;
+    S.caps = res.capabilities || {};
+    S.lastSync = new Date();
+    return res;
+  }
+  function applyHr_(res, lp) {
+    var hr = {
+      employees: [], departments: [], attendance: [], leaves: [], settings: [],
+      payroll: [], reviews: [], requests: [], objectives: [],
+      leaveTypes: [], leaveGroups: [], leaveBalances: [], holidays: [], approvalSteps: [], salaryItems: []
+    };
+    Object.keys(res || {}).forEach(function (k) {
+      if (k === "ok" || k === "capabilities" || k === "schemaVersion") return;
+      if (Object.prototype.toString.call(res[k]) === "[object Array]") hr[k] = res[k];
+      else if (k === "roleMatrix" || k === "myPermissions") hr[k] = res[k];
+    });
+    S.hr = hr;
+    S.hrCaps = (res && res.capabilities) || {};
+    S.hrSchema = (res && res.schemaVersion) || 0;
+    S.hrError = null;
+    var bals = (lp && lp.balances) || [];
+    if (bals.length) {
+      hr.leaveBalances = bals.map(function (b) {
+        return {
+          id: String(b.employeeId) + "-" + String(b.typeCode) + "-" + String(b.year),
+          employeeId: b.employeeId, employeeName: b.employeeName, year: b.year,
+          type: b.typeName || b.typeCode, leaveType: b.typeName || b.typeCode, typeCode: b.typeCode,
+          entitled: b.entitled, used: b.used, pending: b.pending, remaining: b.remaining,
+          available: b.available, carried: b.carried, adjusted: b.adjusted, source: b.source,
+          unseeded: b.source === "movements" && !(Number(b.entitled) || 0) && !(Number(b.carried) || 0)
+        };
+      });
+    }
+    return res;
+  }
+  /* bootstrap: طلب واحد يجيب كل اللي أول رسم محتاجه */
+  function bootstrap() {
+    return api({ action: "bootstrap", pin: S.pin }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || "تعذّر تحميل البيانات");
+      applyAdmin_(res.admin);
+      applyHr_(res.hr, res.leavePolicy);
+      return res;
+    }).catch(function (err) {
+      if (err && err.code === "server") throw err;
+      /* لو الباك-إند القديم مش فيه bootstrap: رجوع للطلبين */
+      if (/غير معروف/.test(String(err && err.message || ""))) {
+        return Promise.all([adminData(), loadHr()]).then(function () { return { ok: true }; });
+      }
+      S.hrError = err && err.message ? err.message : "تعذّر تحميل بيانات الموظفين";
+      throw err;
+    });
+  }
+
   function loadHr() {
     return api({ action: "hrData", pin: S.pin }).then(function (res) {
       /* بناخد كل المصفوفات اللي الباك-إند بيرجعها، مش قائمة ثابتة،
@@ -2366,7 +2424,7 @@
     S.view = S.view && S.view !== "overview" && navAllowed(groupOfView(S.view)) ? S.view : first;
     $("loginView").hidden = true;
     render();
-    return loadHr().then(function () { render(); });
+    return bootstrap().then(function () { render(); });
   }
   function firstAllowedView() {
     if (S.role === "hr_admin" || S.role === "hr_manager") return "hr_overview";
@@ -2628,7 +2686,7 @@
         if (S.pin) { login(S.pin); } else { logout(err.message); }
       });
     } else if (S.pin) {
-      adminData().then(function () { S.view = "hr_overview"; render(); return loadHr(); }).then(function () { render(); })
+      bootstrap().then(function () { S.view = "hr_overview"; render(); }).then(function () { render(); })
         .catch(function (err) { logout(err.message); });
     } else {
       showLogin();

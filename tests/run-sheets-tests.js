@@ -546,9 +546,9 @@ function load(env) {
     { id: 'lv_2', employeeId: 'emp_2', type: 'annual', status: 'approved', days: 5 }
   ]);
   sheetOf('Payroll', [
-    { id: 'pay_1', employeeId: 'emp_1', month: '2026-11', net: 13000, basic: 14500 },
-    { id: 'pay_2', employeeId: 'emp_1', month: '2026-12', net: 14000, basic: 14500 },
-    { id: 'pay_3', employeeId: 'emp_2', month: '2026-12', net: 20000, basic: 21000 }
+    { id: 'pay_1', employeeId: 'emp_1', month: '2026-11', net: 13000, basic: 14500, status: 'approved' },
+    { id: 'pay_2', employeeId: 'emp_1', month: '2026-12', net: 14000, basic: 14500, status: 'approved' },
+    { id: 'pay_3', employeeId: 'emp_2', month: '2026-12', net: 20000, basic: 21000, status: 'approved' }
   ]);
   sheetOf('Custody', [
     { id: 'cus_1', employeeId: 'emp_1', itemName: 'لابتوب', status: 'handed' },
