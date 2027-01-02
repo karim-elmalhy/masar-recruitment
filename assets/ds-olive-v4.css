@@ -13,7 +13,6 @@
   --surface: #ffffff;
   --surface-2: #fbfaf7;
   --line: #e8e4db;
-  --line-2: #d7d2c6;
 
   /* الشل الغامق = أوليف غامق */
   --dark: #2b3526;
@@ -30,14 +29,10 @@
   --muted: #75797b;
 
   /* علامة ودلالات */
-  --brand: #3f5233;           /* أوليف غامق */
-  --brand-2: #33422a;
-  --lime: #b99b5c;            /* اللمسة الذهبية الهادية */
-  --lime-soft: #f6f1e5;
-  --lime-line: #e3d6b8;
-  --sage: #8fa383;            /* سيج */
-  --sage-soft: #eef1ea;
-  --sage-line: #d5ddcd;
+  /* ألوان العلامة بقت توكنز في ds-rebuild-v1.css */
+  --sage: var(--brand);
+  --sage-soft: var(--brand-50);
+  --sage-line: var(--brand-100);
 
   --ok: #3d6b46;
   --ok-bg: #eff5ee;

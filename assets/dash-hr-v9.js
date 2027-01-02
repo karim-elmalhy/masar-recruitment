@@ -95,7 +95,7 @@
     function sparkSVG(seed, up) {
       var n = 12, pts = [], v = 5;
       for (var i = 0; i < n; i++) { v = Math.max(1, Math.min(9, v + ((((seed + 3) * (i + 3) * 37) % 5) - 2))); pts.push((i * 5.5).toFixed(1) + "," + (20 - v * 2).toFixed(1)); }
-      var col = up ? "#a3e635" : "#a9b0ba";
+      var col = up ? "var(--lime)" : "var(--on-dark-3)";
       return '<svg width="62" height="20" viewBox="0 0 62 20" fill="none" aria-hidden="true" style="display:block">' +
         '<polyline points="' + pts.join(" ") + '" stroke="' + col + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     }
@@ -749,15 +749,15 @@
     var PT = { warning: "إنذار", deduction: "خصم", suspension: "وقف عن العمل", termination: "إنهاء خدمة" };
 
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
-      "<title>ملف موظف — " + esc(e.name || "") + "</title><style>" +
+      "<title>ملف موظف — " + esc(e.name || "") + "</title><style>" + D.brandVars() +
       "@page{size:A4;margin:14mm}" +
       "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff;font-size:12.5px}" +
       ".sheet{max-width:760px;margin:0 auto}" +
-      ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:10px;margin-bottom:14px}" +
-      ".mark{width:36px;height:36px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}" +
+      ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--brand);padding-bottom:10px;margin-bottom:14px}" +
+      ".mark{width:36px;height:36px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}" +
       ".brand{display:flex;align-items:center;gap:10px}.brand b{font-size:16px}.brand span{display:block;font-size: 12px;color:#6b7c79}" +
       ".who{margin:6px 0 14px}.who h1{font-size:20px;margin:0 0 2px}.who .sub{color:#41524f;font-size:12px}" +
-      "h2{font-size:13.5px;color:#0b5e52;border-bottom:1px solid #dbe7e4;padding-bottom:4px;margin:13px 0 7px}" +
+      "h2{font-size:13.5px;color:var(--brand);border-bottom:1px solid #dbe7e4;padding-bottom:4px;margin:13px 0 7px}" +
       "table{width:100%;border-collapse:collapse;margin-bottom:6px}" +
       "th{background:#f1f7f5;text-align:right;padding:6px 8px;border:1px solid #dbe7e4;font-size: 12px}" +
       "td{padding:5px 8px;border:1px solid #dbe7e4;font-size:12px}" +
@@ -769,7 +769,7 @@
       ".foot{margin-top:10px;border-top:1px solid #dbe7e4;padding-top:6px;font-size: 12px;color:#6b7c79;display:flex;justify-content:space-between;page-break-before:avoid}" +
       "</style></head><body><div class='sheet'>" +
       "<div class='head'><div class='brand'><div class='mark'>م</div><div><b>" + esc(legal) + "</b><span>" +
-        esc(brandEn || "مسار") + "</span></div></div><div style='font-size:13px;font-weight:800;color:#0b5e52'>ملف موظف</div></div>" +
+        esc(brandEn || "مسار") + "</span></div></div><div style='font-size:13px;font-weight:800;color:var(--brand)'>ملف موظف</div></div>" +
       "<div class='who'><h1>" + esc(e.name || "—") + "</h1><div class='sub'>" +
         [e.jobTitle, deptName(e.department), e.code].filter(Boolean).map(esc).join(" · ") + "</div></div>" +
       "<h2>البيانات الأساسية</h2><div class='kv'>" +
@@ -1370,15 +1370,15 @@
     var ded = num(l.absenceDeduction) + num(l.insurance) + num(l.tax) + num(l.otherDeductions);
     return "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
       "<title>كشف راتب — " + esc(l.employeeName || (e ? e.name : "")) + " — " + esc(monthLabel(String(l.month))) + "</title>" +
-      "<style>" +
+      "<style>" + D.brandVars() +
       "@page{size:A4;margin:14mm}" +
       "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;padding:0;background:#fff}" +
       ".slip{max-width:720px;margin:0 auto}" +
-      ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:18px}" +
+      ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--brand);padding-bottom:12px;margin-bottom:18px}" +
       ".brand{display:flex;align-items:center;gap:10px}" +
-      ".mark{width:38px;height:38px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}" +
+      ".mark{width:38px;height:38px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}" +
       ".brand b{font-size:18px}.brand span{display:block;font-size:12px;color:#6b7c79}" +
-      ".title{font-size:15px;font-weight:800;color:#0b5e52}" +
+      ".title{font-size:15px;font-weight:800;color:var(--brand)}" +
       ".meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:13px;margin-bottom:16px}" +
       ".meta div{display:flex;justify-content:space-between;border-bottom:1px dotted #d8e3e0;padding:4px 0}" +
       ".meta b{font-weight:700}" +
@@ -1386,7 +1386,7 @@
       "th{background:#f1f7f5;text-align:right;padding:8px;border:1px solid #dbe7e4;font-size:12.5px}" +
       "td{padding:8px;border:1px solid #dbe7e4}" +
       "tr.strong td{font-weight:800;background:#f8fbfa}" +
-      ".net{display:flex;justify-content:space-between;align-items:center;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-size:16px;font-weight:800;margin-top:6px}" +
+      ".net{display:flex;justify-content:space-between;align-items:center;background:var(--brand);color:#fff;padding:12px 14px;border-radius:10px;font-size:16px;font-weight:800;margin-top:6px}" +
       ".foot{margin-top:22px;font-size: 12px;color:#6b7c79;display:flex;justify-content:space-between;border-top:1px solid #dbe7e4;padding-top:10px}" +
       ".sign{margin-top:34px;display:flex;justify-content:space-between;font-size:12px;color:#41524f}" +
       ".sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
@@ -2178,7 +2178,7 @@
   A["import-employees"] = function () {
     D.modal('<h2>استيراد موظفين من CSV</h2>' +
       '<p class="small muted">السطر الأول لازم يكون رؤوس الأعمدة. الأعمدة المتاحة: الاسم، الموبايل، الإيميل، المسمى، الإدارة، الدرجة، تاريخ التعيين، نوع العقد، نهاية العقد، الأساسي، البدلات، التأمينات، الحالة. الاسم إلزامي.</p>' +
-      '<style>' +
+      '<style>' + D.brandVars() +
         '.dz{display:block;border:1.5px dashed var(--line-2);border-radius:6px;background:var(--surface-2);padding:18px 14px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}' +
         '.dz:hover,.dz.over{border-color:var(--lime);background:var(--lime-soft)}' +
         '.dz svg{width:26px;height:26px;stroke:var(--brand);fill:none;stroke-width:1.6;margin-bottom:6px}' +

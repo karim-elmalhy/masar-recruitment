@@ -54,7 +54,7 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
 .shell.side-collapsed .nav-grp-btn .count {
   position: absolute; inset-inline-end: 4px; top: 2px;
   min-width: 16px; height: 16px; line-height: 16px; font-size: var(--fs-min);
-  padding: 0 3px; border-radius: 999px; background: var(--brand, #4d7c0f); color: #fff;
+  padding: 0 3px; border-radius: 999px; background: var(--brand); color: #fff;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .shell.side-collapsed .nav-btn, .shell.side-collapsed .nav-grp-btn { position: relative; }
@@ -91,7 +91,7 @@ body.modal-open { position: fixed; inset: 0; width: 100%; overflow: hidden; }
 }
 .sidebar .nav-btn[aria-current="page"]::before, .sidebar .nav-btn.active::before {
   content: ""; position: absolute; inset-inline-start: 0; top: 8px; bottom: 8px;
-  width: 3px; border-radius: 0; background: var(--lime, #a3e635);
+  width: 3px; border-radius: 0; background: var(--lime);
 }
 .sidebar, .sidebar * { animation: none !important; }
 

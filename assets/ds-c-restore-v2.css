@@ -37,8 +37,8 @@
 .empty-state { color: #4a5550; }
 .empty-state strong { color: #16241f; }
 /* الشارة على هيرو فاتح: أخضر غامق مقروء (هيرو غامق ليه قواعده فوق) */
-.hero:not(.hero-dark) .eyebrow, .site-hero:not(.hero-dark) .eyebrow { color: #3f5f14; }
-.hero:not(.hero-dark) .eyebrow .dot { color: #4d7c0f; }
+.hero:not(.hero-dark) .eyebrow, .site-hero:not(.hero-dark) .eyebrow { color: var(--brand-2); }
+.hero:not(.hero-dark) .eyebrow .dot { color: var(--brand); }
 /* الرمادي الأساسي: 5.5:1 على الأبيض بدل 4.4 — html:root عشان تغلب :root اللي في الملفات التانية */
 html:root { --muted: #5b6470; }
 /* سطر الملاحظة تحت الهيرو بيقعد على شريط غامق */
@@ -46,12 +46,12 @@ html:root { --muted: #5b6470; }
 
 /* نص جوه الشارة بياخد لون الشارة نفسها (مش لون الأب الغامق) */
 .hero .eyebrow span, .site-hero .eyebrow span { color: inherit; }
-.hero:not(.hero-dark) .eyebrow span { color: #3f5f14; }
+.hero:not(.hero-dark) .eyebrow span { color: var(--brand-2); }
 
 /* الشارة (eyebrow) شيب فاتح فوق الهيرو الغامق: نصها أخضر غامق، مش لون نص الهيرو */
-.hero .eyebrow, .site-hero .eyebrow { color: #3f5f14; }
-.hero .eyebrow span, .site-hero .eyebrow span { color: #3f5f14; }
-.hero .eyebrow .dot, .site-hero .eyebrow .dot { color: #4d7c0f; }
+.hero .eyebrow, .site-hero .eyebrow { color: var(--brand-2); }
+.hero .eyebrow span, .site-hero .eyebrow span { color: var(--brand-2); }
+.hero .eyebrow .dot, .site-hero .eyebrow .dot { color: var(--brand); }
 
 /* ملاحظة أسفل كارت الهيرو: خط فاصل هادي بدل إطار متقطع بيلبس شكل كونترول فاضي */
 .hero .hero-note, .site-hero .hero-note {

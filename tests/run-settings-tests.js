@@ -43,3 +43,35 @@ console.log("\n" + pass + " نجح، " + fail + " فشل");
   if (f2) process.exit(1);
 })();
 if (fail) process.exit(1);
+
+/* تغطية الثيم: ممنوع لون علامة حرفي بره ملف التوكنز */
+(function () {
+  const fs2 = require("fs"), path2 = require("path");
+  const root2 = path2.join(__dirname, "..");
+  const html = fs2.readFileSync(path2.join(root2, "dashboard.html"), "utf8");
+  const cssFiles = (html.match(/href="assets\/[^"]+\.css"/g) || []).map((x) => x.slice(6, -1)).filter((f) => f !== "assets/ds-rebuild-v1.css");
+  const jsFiles = fs2.readdirSync(path2.join(root2, "assets")).filter((f) => /^dash-.*\.js$/.test(f)).map((f) => "assets/" + f);
+  const BRAND = /#(4d7c0f|3f6212|a3e635|f1f7e6|dfecc6|f2fbdc|65a30d|b4ef5c|3f5f14|0b5e52|84cc16|6b8f1f)\b/i;
+  let bad = [], p3 = 0, f3 = 0;
+  function t3(name, ok, extra) { if (ok) p3++; else f3++; console.log((ok ? "  PASS  " : "  FAIL  ") + name + (extra ? " → " + extra : "")); }
+  cssFiles.forEach((f) => {
+    fs2.readFileSync(path2.join(root2, f), "utf8").split("\n").forEach((line, i) => {
+      if (BRAND.test(line)) bad.push(f + ":" + (i + 1));
+    });
+  });
+  jsFiles.forEach((f) => {
+    fs2.readFileSync(path2.join(root2, f), "utf8").split("\n").forEach((line, i) => {
+      if (BRAND.test(line) && !/id: "(olive|navy|teal|burgundy|amber|graphite)"/.test(line)) bad.push(f + ":" + (i + 1));
+    });
+  });
+  /* الاستثناء الوحيد في HTML: أيقونة التبويب = مارك مسار (زيتوني + ليموني) */
+  html.split("\n").forEach((line, i) => {
+    if (BRAND.test(line) && !/rel="icon"/.test(line)) bad.push("dashboard.html:" + (i + 1));
+  });
+  t3("مفيش لون علامة حرفي بره ملف التوكنز (CSS/JS/HTML)", bad.length === 0, bad.slice(0, 6).join(", "));
+  t3("التوكنز نفسها في ملف واحد", fs2.readFileSync(path2.join(root2, "assets/ds-rebuild-v1.css"), "utf8").includes('html[data-theme="navy"]'));
+  t3("الوثائق المطبوعة بتاخد متغيرات العلامة الحالية", jsFiles.some((f) => fs2.readFileSync(path2.join(root2, f), "utf8").includes("D.brandVars()")));
+  t3("أزرار السايدبار بتاخد من التوكنز", fs2.readFileSync(path2.join(root2, "assets/ds-rebuild-v1.css"), "utf8").includes(".side-btn { min-height: var(--tap); border-radius: var(--r-sm); border: 1px solid var(--dark-line); background: var(--dark-2)"));
+  console.log("\n" + p3 + " نجح، " + f3 + " فشل");
+  if (f3) process.exit(1);
+})();

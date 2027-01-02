@@ -28,10 +28,7 @@
   --muted: #646b73; /* was #71777f — 4.25:1 on surface-2, now 5.07:1 */
 
   /* علامة + دلالات */
-  --brand: #4d7c0f;
-  --brand-2: #3f6212;
-  --lime: #a3e635;
-  --lime-soft: #f2fbdc;
+  /* ألوان العلامة في ds-rebuild-v1.css */
   --lime-line: #cbe88a;
   --ok: #15803d;
   --ok-bg: #f0fdf4;
@@ -131,7 +128,7 @@ bdi, .ltr, .dp-input { direction: ltr; unicode-bidi: isolate; }
 .btn:active { transform: translateY(1px); }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; transform: none; }
 .btn-primary { background: var(--lime); border-color: var(--lime); color: #14171c; }
-.btn-primary:hover { background: #b4ef5c; border-color: #b4ef5c; color: #14171c; }
+.btn-primary:hover { background: var(--lime); border-color: var(--lime); color: #14171c; }
 .btn-dark { background: var(--dark); border-color: var(--dark); color: #fff; }
 .btn-dark:hover { background: var(--dark-2); border-color: var(--dark-2); color: #fff; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
@@ -205,7 +202,7 @@ bdi, .ltr, .dp-input { direction: ltr; unicode-bidi: isolate; }
   background: var(--surface); border: 1px solid var(--line-2); color: var(--ink-2);
   white-space: nowrap;
 }
-.chip.on { background: var(--lime-soft); border-color: var(--lime-line); color: #3f6212; }
+.chip.on { background: var(--lime-soft); border-color: var(--lime-line); color: var(--brand-2); }
 .chip button { border: 0; background: none; padding: 0; cursor: pointer; color: inherit; display: inline-flex; }
 .chip svg { width: 12px; height: 12px; }
 /* شريحة قابلة للضغط = زر: حد المسّ الأدنى 36px زي باقي الأزرار (26px للشارة الثابتة بس) */
@@ -411,7 +408,7 @@ table.data tr.sel { background: var(--lime-soft); }
 
 /* أزرار قديمة */
 .btn.primary { background: var(--lime); border-color: var(--lime); color: #14171c; }
-.btn.primary:hover { background: #b4ef5c; border-color: #b4ef5c; }
+.btn.primary:hover { background: var(--lime); border-color: var(--lime); }
 .btn.secondary { background: var(--surface); color: var(--ink); border-color: var(--line-2); }
 .btn.small, .btn-sm { min-height: 36px; padding: 0 var(--s-4); font-size: var(--fs-12); }
 .btn-block { width: 100%; }

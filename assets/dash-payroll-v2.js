@@ -572,14 +572,14 @@
     }).join("") + "</tr>";
 
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
-      "<title>كشف رواتب — " + esc(monthLabel(m)) + "</title><style>" +
+      "<title>كشف رواتب — " + esc(monthLabel(m)) + "</title><style>" + D.brandVars() +
       "@page{size:A4 landscape;margin:12mm}" +
       "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff;font-size: 12px}" +
       ".sheet{max-width:100%;margin:0 auto}" +
-      ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:10px;margin-bottom:12px}" +
-      ".brand{display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;border-radius:9px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800}" +
+      ".head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--brand);padding-bottom:10px;margin-bottom:12px}" +
+      ".brand{display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800}" +
       ".brand b{font-size:15px}.brand span{display:block;font-size: 12px;color:#6b7c79}" +
-      ".title{font-size:14px;font-weight:800;color:#0b5e52}" +
+      ".title{font-size:14px;font-weight:800;color:var(--brand)}" +
       /* الريجستر 16 عمود: عرض الورقة الأفقي 273مم، فالجداول بتاخد 10.5px
          وحشو 4px عشان ما يطلعش عمود بره الورقة */
       "table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#f1f7f5;text-align:right;padding:4px 3px;border:1px solid #dbe7e4;font-size:12px;font-weight:700;line-height:1.25}" +
@@ -654,15 +654,15 @@
     }
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
       "<title>كشف راتب — " + esc(emp.name || l.employeeName || "") + " — " + esc(monthLabel(l.month)) + "</title>" +
-      "<style>@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff}" +
-      ".slip{max-width:720px;margin:0 auto}.head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b5e52;padding-bottom:12px;margin-bottom:18px}" +
-      ".brand{display:flex;align-items:center;gap:10px}.mark{width:38px;height:38px;border-radius:10px;background:#0b5e52;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}" +
-      ".brand b{font-size:18px}.brand span{display:block;font-size:12px;color:#6b7c79}.title{font-size:15px;font-weight:800;color:#0b5e52}" +
+      "<style>" + D.brandVars() + "@page{size:A4;margin:14mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0;background:#fff}" +
+      ".slip{max-width:720px;margin:0 auto}.head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--brand);padding-bottom:12px;margin-bottom:18px}" +
+      ".brand{display:flex;align-items:center;gap:10px}.mark{width:38px;height:38px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}" +
+      ".brand b{font-size:18px}.brand span{display:block;font-size:12px;color:#6b7c79}.title{font-size:15px;font-weight:800;color:var(--brand)}" +
       ".meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:13px;margin-bottom:16px}" +
       ".meta div{display:flex;justify-content:space-between;border-bottom:1px dotted #d8e3e0;padding:4px 0}" +
       "table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px}th{background:#f1f7f5;text-align:right;padding:8px;border:1px solid #dbe7e4;font-size:12.5px}" +
       "td{padding:8px;border:1px solid #dbe7e4}tr.strong td{font-weight:800;background:#f8fbfa}" +
-      ".net{display:flex;justify-content:space-between;background:#0b5e52;color:#fff;padding:12px 14px;border-radius:10px;font-size:16px;font-weight:800;margin-top:6px}" +
+      ".net{display:flex;justify-content:space-between;background:var(--brand);color:#fff;padding:12px 14px;border-radius:10px;font-size:16px;font-weight:800;margin-top:6px}" +
       ".sign{margin-top:34px;display:flex;justify-content:space-between;font-size:12px;color:#41524f}.sign div{width:45%;border-top:1px solid #9fb3ae;padding-top:6px;text-align:center}" +
       ".foot{margin-top:22px;font-size: 12px;color:#6b7c79;display:flex;justify-content:space-between;border-top:1px solid #dbe7e4;padding-top:10px}</style></head><body><div class='slip'>" +
       "<div class='head'><div class='brand'><div class='mark'>" + esc(String(brand).trim().charAt(0) || "م") + "</div><div><b>" + esc(brand) + "</b><span>" + esc(brandSub) + "</span></div></div>" +

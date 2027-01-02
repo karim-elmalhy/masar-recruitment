@@ -73,7 +73,7 @@
             return '<div class="small" style="padding:6px 0;border-bottom:1px solid var(--line)">' +
               "<b>" + esc(c.label) + "</b>" +
               '<div class="muted" style="margin-top:2px">من: ' + esc(c.from || "—") + "</div>" +
-              '<div style="color:#0b5e52;font-weight:700">إلى: ' + esc(c.to || "—") + "</div></div>";
+              '<div style="color:var(--brand);font-weight:700">إلى: ' + esc(c.to || "—") + "</div></div>";
           }).join("") + "</div>" : "") +
         '<div class="field" style="margin-top:8px"><label for="rsn_' + esc(it.id) + '">سبب القرار (اختياري)</label>' +
           '<input class="input" id="rsn_' + esc(it.id) + '" placeholder="مثال: تغطية الفريق"></div>' +

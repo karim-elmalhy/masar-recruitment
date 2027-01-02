@@ -2025,6 +2025,12 @@
   }
 
   /* اسم اللي داخل اللوحة ودوره — من الجلسة مش من نص ثابت */
+  /* متغيرات العلامة الحالية للوثائق المطبوعة (نافذة لوحدها مش واخدة الـ CSS) */
+  function brandVars() {
+    var cs = getComputedStyle(document.documentElement);
+    function v(n, d) { var x = cs.getPropertyValue(n).trim(); return x || d; }
+    return ":root{--brand:" + v("--brand", "") + ";--brand-2:" + v("--brand-2", "") + ";--lime:" + v("--lime", "") + ";--on-dark-3:" + v("--on-dark-3", "") + "}";
+  }
   function identity() {
     var name = (S.user && S.user.name) ? S.user.name : "المالك";
     var role = ROLE_LABEL[S.role] || "مدير الموارد البشرية";
@@ -2596,7 +2602,7 @@
     api: api, adminData: adminData, saveCandidate: saveCandidate, reload: reload,
     loadHr: loadHr, hr: function () { return S.hr; },
     todayISO: todayISO, thisMonthISO: thisMonthISO,
-    render: render, setView: setView, renderNav: renderNav, toast: toast,
+    render: render, setView: setView, renderNav: renderNav, toast: toast, brandVars: brandVars,
     modal: modal, closeModal: closeModal, logout: logout, login: login, addNav: addNav
   };
 

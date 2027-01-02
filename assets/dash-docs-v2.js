@@ -142,9 +142,9 @@
     var e = empById(l.employeeId) || {};
     var html = "<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
       "<title>" + esc(l.subject || "خطاب") + " — " + esc(l.serial) + "</title>" +
-      "<style>@page{size:A4;margin:22mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;line-height:2;margin:0}" +
-      ".sheet{max-width:720px;margin:0 auto}.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0b5e52;padding-bottom:10px;margin-bottom:26px}" +
-      ".brand{font-weight:800;font-size:19px;color:#0b5e52}.brand small{display:block;font-weight:400;font-size:12px;color:#6b7c79}" +
+      "<style>" + D.brandVars() + "@page{size:A4;margin:22mm}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;line-height:2;margin:0}" +
+      ".sheet{max-width:720px;margin:0 auto}.head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--brand);padding-bottom:10px;margin-bottom:26px}" +
+      ".brand{font-weight:800;font-size:19px;color:var(--brand)}.brand small{display:block;font-weight:400;font-size:12px;color:#6b7c79}" +
       ".serial{font-size:12px;color:#6b7c79;text-align:left}.serial b{display:block;color:#12211f;font-size:13px}" +
       ".subject{font-weight:800;font-size:16px;margin:0 0 18px}.body{white-space:pre-wrap;font-size:14.5px}" +
       ".sign{margin-top:52px;display:flex;justify-content:space-between;font-size:12.5px;color:#41524f}" +

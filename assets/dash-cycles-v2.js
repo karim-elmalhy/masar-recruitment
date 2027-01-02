@@ -66,7 +66,7 @@
   function bar(pct, tone) {
     return '<div style="height:8px;border-radius:99px;background:#eef4f2;overflow:hidden;min-width:80px">' +
       '<div style="height:100%;width:' + Math.max(0, Math.min(100, pct)) + "%;background:" +
-      (tone === "ok" ? "#0b5e52" : tone === "warn" ? "#b7791f" : "#94a3a0") + '"></div></div>';
+      (tone === "ok" ? "var(--brand)" : tone === "warn" ? "#b7791f" : "#94a3a0") + '"></div></div>';
   }
 
   VIEWS.cycles = function () {
@@ -267,9 +267,9 @@
     if (!w) { D.toast("المتصفح منع فتح نافذة الطباعة", true); return; }
     w.document.open();
     w.document.write("<!doctype html><html lang='ar-EG' dir='rtl'><head><meta charset='utf-8'>" +
-      "<title>تقرير تقييم — " + esc(name) + "</title><style>@page{size:A4;margin:16mm}" +
+      "<title>تقرير تقييم — " + esc(name) + "</title><style>" + D.brandVars() + "@page{size:A4;margin:16mm}" +
       "body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#12211f;margin:0}" +
-      "h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 8px;color:#0b5e52}" +
+      "h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 8px;color:var(--brand)}" +
       ".muted{color:#6b7c79;font-size:12px}" +
       "table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #dbe7e4;padding:7px;text-align:right;font-size:13px}" +
       "th{background:#f1f7f5}.tot{font-weight:800;background:#f8fbfa}" +
