@@ -1154,4 +1154,42 @@
     D.addNav("perf", [["perf_templates", "نماذج التقييم"], ["rewards", "العلاوات والمكافآت"]]);
     D.addNav("home", [["alert_rules", "قواعد التنبيهات"]]);
   }
+
+  /* ======================= ملف الموظف: المهارات والمهام ======================= */
+  var origEmployee = VIEWS.employee;
+  if (origEmployee) {
+    VIEWS.employee = function () {
+      var out = origEmployee();
+      if (!out || !out.html) return out;
+      var empId = S.sel;
+      var e = arr("employees").filter(function (x) { return String(x.id) === String(empId); })[0];
+      if (!e) return out;
+      var mine = arr("employeeSkills").filter(function (x) { return String(x.employeeId) === String(empId); });
+      var reqs = arr("jobSkills").filter(function (r) { return String(r.jobTitle || "").trim() === String(e.jobTitle || "").trim(); });
+      var gaps = reqs.filter(function (r) {
+        var have = mine.filter(function (x) { return String(x.skillId) === String(r.skillId); })[0];
+        return !have || num(have.level) < num(r.requiredLevel);
+      });
+      var myTasks = arr("tasks").filter(function (t) { return String(t.assigneeId) === String(empId) && t.status !== "done"; });
+      var skillsHtml = '<div class="card" style="margin-top:14px"><div class="card-head"><h3>المهارات</h3><span class="spacer"></span>' +
+        '<button class="btn small" data-act="go" data-id="skill_matrix">مصفوفة المهارات</button></div>' +
+        (mine.length ? '<div class="file-actions" style="justify-content:flex-start;flex-wrap:wrap">' +
+          mine.map(function (x) {
+            var sk = skillById(x.skillId);
+            return '<span class="badge ok">' + esc((sk ? sk.name : "—") + " · " + x.level) + "</span>";
+          }).join("") + "</div>" : '<p class="small muted">مفيش مهارات مسجلة للموظف ده.</p>') +
+        (reqs.length ? '<p class="small muted" style="margin-top:8px">' + (gaps.length
+          ? "فجوة " + gaps.length + " من متطلبات «" + esc(e.jobTitle || "") + "»: " + gaps.map(function (r) { var sk = skillById(r.skillId); return esc((sk ? sk.name : "") + " (مطلوب " + r.requiredLevel + ")"); }).join("، ")
+          : "مطابق لمتطلبات «" + esc(e.jobTitle || "") + "».") + "</p>" : "") + "</div>";
+      var tasksHtml = '<div class="card" style="margin-top:14px"><div class="card-head"><h3>المهام المفتوحة</h3><span class="spacer"></span>' +
+        '<button class="btn small" data-act="go" data-id="tasks">كل المهام</button></div>' +
+        (myTasks.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>المهمة</th><th>الاستحقاق</th><th>الحالة</th></tr></thead><tbody>' +
+          myTasks.map(function (t) {
+            return "<tr><td>" + esc(t.title) + '</td><td class="nowrap">' + esc(t.dueDate ? D.fmtDate(t.dueDate) : "—") +
+              "</td><td>" + esc({ open: "مفتوحة", in_progress: "جارية" }[t.status] || t.status) + "</td></tr>";
+          }).join("") + "</tbody></table></div>" : '<p class="small muted">مفيش مهام مفتوحة للموظف ده.</p>') + "</div>";
+      out.html += skillsHtml + tasksHtml;
+      return out;
+    };
+  }
 })();
