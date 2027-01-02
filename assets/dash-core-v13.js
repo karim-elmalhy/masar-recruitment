@@ -1906,38 +1906,51 @@
     return "";   /* مفيش إيموجي كأيقونة */
   }
 
+  /* v3: قائمة جانبية بمستوى واحد — 8 عناصر أساسية، والصفحات الفرعية تابات تحت العنوان */
+  var V3_NAV = [
+    { id: "v3-home", name: "لوحة القيادة", icon: "overview", groups: ["home"] },
+    { id: "v3-people", name: "الموظفين", icon: "users", groups: ["people"] },
+    { id: "v3-att", name: "الحضور والإجازات", icon: "calendar", groups: ["att", "leaves"] },
+    { id: "v3-payroll", name: "الرواتب", icon: "wallet", groups: ["payroll"] },
+    { id: "v3-recruit", name: "التوظيف", icon: "briefcase", groups: ["recruit", "onboarding"] },
+    { id: "v3-perf", name: "الأداء", icon: "star", groups: ["perf", "training"] },
+    { id: "v3-reports", name: "التقارير", icon: "chart", groups: ["reports"] },
+    { id: "v3-settings", name: "الإعدادات", icon: "settings", groups: ["settings", "relations", "assets", "self_service"] }
+  ];
+  function v3GroupsFor(gid) {
+    var g = V3_NAV.filter(function (x) { return x.id === gid; })[0];
+    return g ? g.groups : [gid];
+  }
+  function v3NavItems(gid) {
+    var out = [];
+    v3GroupsFor(gid).forEach(function (gg) {
+      NAV.forEach(function (g) { if (g && g.id === gg && g.items) out = out.concat(g.items); });
+    });
+    return out;
+  }
   function renderNav() {
     var cur = groupOfView(S.view);
-    var lastSec = "";
-    $("nav").innerHTML = NAV.filter(function (g) { return g && g.items && navAllowed(g.id); }).map(function (g) {
-      var sec = "";
-      if (g.section && g.section !== lastSec) { lastSec = g.section; sec = '<div class="nav-section">' + esc(NAV_SECTIONS[g.section] || g.section) + "</div>"; }
-      var open = navGroupOpen(g.id);
-      var isActive = cur === g.id;
-      var items = g.items.map(function (n) {
-        var c = countFor(n[0]);
-        var active = S.view === n[0];
-        return '<button class="nav-btn" type="button" data-nav="' + n[0] + '" title="' + esc(g.name + " — " + n[1]) + '" aria-label="' + esc(g.name + " — " + n[1]) + '"' +
-          (active ? ' aria-current="page"' : "") + '>' +
-          "<span>" + esc(n[1]) + "</span>" +
-          (c ? '<span class="count">' + c + "</span>" : "") + "</button>";
-      }).join("");
-      var gc = g.id === "people" ? countFor("employees") : g.id === "att" ? countFor("attendance") : g.id === "recruit" ? countFor("candidates") : 0;
-      return sec + '<div class="nav-grp' + (open ? " open" : "") + (isActive ? " active" : "") + '">' +
-        '<button class="nav-grp-btn" type="button" data-navgrp="' + g.id + '" title="' + esc(g.name) + '" aria-label="' + esc(g.name) + '" aria-expanded="' + (open ? "true" : "false") + '">' +
-          '<span class="nav-icon" aria-hidden="true">' + navIcon(g.icon) + "</span>" +
-          '<span class="nav-grp-name">' + esc(g.name) + "</span>" +
-          (gc ? '<span class="count">' + gc + "</span>" : "") +
-          '<span class="nav-caret" aria-hidden="true">▾</span></button>' +
-        '<div class="nav-sub">' + items + "</div></div>";
+    $("nav").innerHTML = V3_NAV.filter(function (v) {
+      return v.groups.some(function (gg) { return navAllowed(gg); });
+    }).map(function (v) {
+      var isActive = v.groups.indexOf(cur) >= 0;
+      var items = v3NavItems(v.id).filter(function (it) { return VIEWS[it[0]]; });
+      var target = items.length ? items[0][0] : "";
+      var gc = 0;
+      if (v.id === "v3-people") gc = countFor("employees") || 0;
+      else if (v.id === "v3-att") gc = countFor("attendance") || 0;
+      else if (v.id === "v3-recruit") gc = countFor("candidates") || 0;
+      return '<button class="nav-btn v3-nav-item' + (isActive ? " active" : "") + '" type="button" data-nav="' + esc(target) + '"' +
+        ' data-group="' + esc(v.id) + '" title="' + esc(v.name) + '" aria-label="' + esc(v.name) + '"' + (isActive ? ' aria-current="page"' : "") + '>' +
+        '<span class="nav-icon" aria-hidden="true">' + navIcon(v.icon) + "</span>" +
+        '<span class="v3-nav-name">' + esc(v.name) + "</span>" +
+        (gc ? '<span class="count">' + gc + "</span>" : "") + "</button>";
     }).join("");
-    /* على الموبايل: القائمة بتتقفل بعد أي اختيار */
     var sb = document.querySelector(".sidebar");
     if (sb) sb.classList.remove("nav-open");
     var nt = document.getElementById("navToggle");
     if (nt) nt.setAttribute("aria-expanded", "false");
   }
-
 
   /* ---------- منتقي الوحدات (Ctrl+K) وقائمة المستخدم ---------- */
   function navIndex() {
@@ -2041,6 +2054,9 @@
     if ($("userName")) $("userName").textContent = idn.name;
     if ($("userRole")) $("userRole").textContent = idn.role;
     if ($("userAv")) $("userAv").textContent = idn.initial || "م";
+    if ($("sideUserName")) $("sideUserName").textContent = idn.name;
+    if ($("sideUserRole")) $("sideUserRole").textContent = idn.role;
+    if ($("sideUserAv")) $("sideUserAv").textContent = idn.initial || "م";
   }
 
   /* ---------- على الموبايل: أي جدول بيتحوّل كروت تلقائيًا ----------
@@ -2167,6 +2183,18 @@
     }
     var pah = document.getElementById("pageActions");
     if (pah) pah.innerHTML = out.primary || "";
+    var pth = document.getElementById("pageTabs");
+    if (pth) {
+      var gItems = [];
+      V3_NAV.forEach(function (v) { if (v.groups.indexOf(gid) >= 0) gItems = v3NavItems(v.id).filter(function (it) { return VIEWS[it[0]]; }); });
+      if (gItems.length > 1) {
+        pth.innerHTML = gItems.map(function (it) {
+          return '<button type="button" class="ptab' + (S.view === it[0] ? " on" : "") + '" data-nav="' + esc(it[0]) + '"' +
+            (S.view === it[0] ? ' aria-current="page"' : "") + ">" + esc(it[1]) + "</button>";
+        }).join("");
+        pth.hidden = false;
+      } else { pth.innerHTML = ""; pth.hidden = true; }
+    }
     var pfh = document.getElementById("pageFilters");
     if (pfh) { pfh.innerHTML = out.filters || ""; pfh.hidden = !out.filters; }
     var nd = document.getElementById("notifDot");
@@ -2422,6 +2450,8 @@
     if (gsBox) gsBox.addEventListener("click", function () { openCmdk(); });
     var ub = $("userBtn");
     if (ub) ub.addEventListener("click", function (ev) { ev.stopPropagation(); toggleUserMenu(); });
+    var sub = document.getElementById("sideUserBtn");
+    if (sub) sub.addEventListener("click", function (ev) { ev.stopPropagation(); toggleUserMenu(); });
     document.addEventListener("keydown", function (ev) {
       if ((ev.ctrlKey || ev.metaKey) && (ev.key === "k" || ev.key === "K")) { ev.preventDefault(); openCmdk(); }
       else if (ev.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "")) { ev.preventDefault(); openCmdk(); }
