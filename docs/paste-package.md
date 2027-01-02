@@ -1,6 +1,6 @@
 # حزمة اللصقة — ملف واحد
 
-آخر بناء: 2027-01-02 19:36 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
+آخر بناء: 2027-01-02 19:39 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
 
 الملف ده فيه كل حاجة: **الواجهة** (الملفات وبصماتها) + **الباك-إند** كامل جاهز للّصق + **SHA1** + **خطوات النشر**.
 
@@ -75,7 +75,7 @@
 | `assets/dash-users-v1.js` | b9d1f783f6ed… | 163 |
 | `assets/dash-v3-screens.js` | a416e811cbad… | 751 |
 | `assets/dash-views.js` | 8081bf555cd5… | 545 |
-| `assets/dashboard.css` | b84f47fc78f4… | 431 |
+| `assets/dashboard.css` | d4f2f53b2b3d… | 436 |
 | `assets/demo-portal-v1.js` | c46816f125bc… | 181 |
 | `assets/ds-brand-v2.css` | 5889bb608248… | 217 |
 | `assets/ds-c-nav-v1.css` | 53859c0cf20a… | 23 |
@@ -96,7 +96,7 @@
 | `assets/letters-v1.css` | fbd472c8d38a… | 227 |
 | `assets/letters-v1.js` | ff3fa11781cd… | 134 |
 | `assets/masar-icons-v1.js` | 63692203a5d2… | 85 |
-| `assets/masar.css` | 6549f36c283b… | 525 |
+| `assets/masar.css` | d92cbddd82e7… | 528 |
 | `assets/masar.js` | 2c044b205bc4… | 619 |
 | `assets/money-ar-v1.js` | 7e9eda540207… | 31 |
 | `assets/portal-nav-v1.js` | 87ef8a61a9d0… | 77 |

@@ -428,3 +428,8 @@ button.dash-card { text-align: start; display: flex; flex-direction: column; ali
 .dash-card .num { font-size: 22px; line-height: 1.3; }
 .dash-empty { font-size: 12.5px; color: var(--muted); font-weight: 600; line-height: 1.6; margin-top: 6px; }
 @media (max-width: 640px) { button.dash-card { min-height: 96px; padding: 10px; } .dash-card .num { font-size: 19px; } }
+
+/* شارة المبلغ: «ج.م» كانت بتتقصّ لأن الشارة ارتفاعها ثابت و nowrap.
+   خليها تتمدد وتلتف، والمبلغ نفسه ما يتقطعش. */
+.chip { max-width: 100%; height: auto; min-height: 26px; white-space: normal; flex-wrap: wrap; }
+.chip b, .chip .money, .chip .amt { white-space: nowrap; }

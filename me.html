@@ -38,7 +38,10 @@
   .me-kpi { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
   .me-kpi .n { font-size: 22px; font-weight: 800; color: #0b5e52; }
   /* قيمة نصية (تاريخ) في نفس ارتفاع الكروت: سطر واحد وخط أصغر بدل ما تتقطّع */
-  .me-kpi .n-date { font-size: 15px; white-space: nowrap; }
+  /* التاريخ نص عربي فيه اسم شهر: خط عادي، من غير تباعد حروف ولا قص — التفكيك
+     اللي كان بيحصل سببه خط الأرقام الأحادي و nowrap على نص عربي */
+  .me-kpi .n-date { font-size: 15px; font-family: inherit; letter-spacing: normal; font-variant-numeric: tabular-nums;
+    white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; }
   .me-kpi .l { font-size: 12.5px; font-weight: 700; }
   .me-kpi .h { font-size: 12px; color: var(--muted); }
   .me-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
@@ -225,6 +228,14 @@ function friendlyErr(e, fallback) {
       '<div class="me-bal-n"><b>' + esc(phrase(pending, { one: "يوم واحد معلق", two: "يومان معلقان", few: "أيام معلقة", many: "يومًا معلقًا", zero: "يوم معلق" })) + "</b></div>" +
       '<div class="me-bal-n"><b>' + esc(phrase(rejected, { one: "طلب واحد مرفوض", two: "طلبان مرفوضان", few: "طلبات مرفوضة", many: "طلبًا مرفوضًا", zero: "طلب مرفوض" })) + "</b></div></div>" +
       bar +
+      /* رصيد كل نوع باسمه: الأرقام لوحدها مش بتقول أي نوع إيه */
+      ((d.balances || []).length ? '<div style="margin-top:10px">' + (d.balances || []).slice().sort(function (a, b) {
+        return (String(a.typeCode) === "annual" ? -1 : 0) - (String(b.typeCode) === "annual" ? -1 : 0);
+      }).map(function (b) {
+        var nm = LEAVE_TYPE[b.typeCode] || b.typeName || b.typeCode || "إجازة";
+        var left = b.remaining !== undefined ? b.remaining : (Number(b.entitled || 0) - Number(b.used || 0));
+        return '<div class="me-row"><span class="muted">' + esc(nm) + '</span><b>' + esc(count(left, "يوم")) + '</b></div>';
+      }).join("") + "</div>" : "") +
       (annual ? '<div class="me-row" style="margin-top:8px"><span class="muted">استحقاقك السنوي ' + esc(annual.year || "") + '</span><b>' +
           esc(count(annual.entitled, "يوم")) + '</b></div>' +
         (annual.remaining !== undefined ? '<div class="me-row"><span class="muted">المتبقي</span><b>' + esc(count(annual.remaining, "يوم")) + '</b></div>' : "") +
@@ -932,7 +943,14 @@ function friendlyErr(e, fallback) {
   }
   function phrase(n, forms) {
     if (window.MasarCount) return window.MasarCount.phrase(n, forms);
-    return String(n);
+    /* لو ملف العدّ العربي لسه ما اتحمّلش، لازم نرجّع صيغة عربية مش الرقم نفسه —
+       الرقم كان بيظهر مرتين في الكارت (الرقم الكبير + العنوان «1»). */
+    var k = Number(n) || 0;
+    if (k === 0) return forms.zero || forms.many || "";
+    if (k === 1) return forms.one || "";
+    if (k === 2) return forms.two || forms.few || forms.many || "";
+    if (k >= 3 && k <= 10) return forms.few || forms.many || "";
+    return forms.many || "";
   }
   function count(n, noun) {
     if (window.MasarCount) return window.MasarCount.pl(n, noun);
