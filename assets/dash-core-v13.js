@@ -2206,7 +2206,11 @@
       focusBar = '<div class="focus-bar"><span>مفلتر على: <b>' + esc(fe ? fe.name : "موظف") + "</b></span>" +
         '<button class="btn small" type="button" data-act="emp-focus-clear">إظهار الكل</button></div>';
     }
-    $("content").innerHTML = focusBar + out.html;
+    var v3body = out.html;
+    var v3core = !window.MasarV3IsCore || window.MasarV3IsCore(S.view);
+    if (!v3core && window.MasarV3Wrap) v3body = window.MasarV3Wrap(S.view, v3body);
+    $("content").innerHTML = focusBar + v3body;
+    if (!v3core && window.MasarV3Enhance) window.MasarV3Enhance($("content"));
     if (out.after) out.after();
     tablesToCards($("content"));
     mountExportInScreen();

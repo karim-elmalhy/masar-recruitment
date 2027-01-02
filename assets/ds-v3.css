@@ -327,3 +327,11 @@ html[dir="rtl"] .v3-kpi-top { justify-content: flex-end; }
 .v3-card table.data td.money, .v3-card table.data th { white-space: nowrap; }
 .v3-card table.data th, .v3-card table.data td { padding: 8px 6px; font-size: 12.5px; }
 .v3-pay-table table.data th, .v3-pay-table table.data td { padding: 8px 4px; font-size: 12px; }
+
+/* ====== الطبقة العامة: نفس قواعد التركيب للشاشات الفرعية ====== */
+.v3-generic .v3-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.v3-generic .v3-kpi { padding: 14px 16px; }
+.v3-generic .v3-kpi-num { font-size: 22px; white-space: nowrap; }
+.v3-generic .v3-kpi-lbl { font-size: 13.5px; }
+.v3-generic .v3-card { margin-bottom: 14px; }
+.v3-generic .v3-card:last-child { margin-bottom: 0; }

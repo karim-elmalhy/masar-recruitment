@@ -552,4 +552,33 @@
       html: hrGuard() + '<div class="v3-row two">' + company + listCard + "</div>" + '<div class="v3-row two">' + quick + card("ساعات العمل", '<div class="v3-kv"><div><span>بداية العمل</span><b>' + esc(sv("work.startTime") || "غير مسجل") + "</b></div><div><span>نهاية العمل</span><b>" + esc(sv("work.endTime") || "غير مسجل") + "</b></div></div><div class=\"v3-card-foot\"><button class=\"btn small\" type=\"button\" data-act=\"go\" data-id=\"shifts\">الورديات</button></div>") + "</div>"
     };
   };
+
+  /* ====== الطبقة العامة: نفس قواعد التركيب لأي شاشة تانية في النظام ====== */
+  var V3_VIEWS = { hr_overview: 1, employees: 1, attendance: 1, payroll: 1, candidates: 1, performance: 1, reports: 1, settings: 1 };
+  window.MasarV3IsCore = function (v) { return !!V3_VIEWS[v]; };
+  window.MasarV3Wrap = function (view, html) {
+    if (V3_VIEWS[view]) return html;
+    return '<div class="v3-screen v3-generic">' + html + "</div>";
+  };
+  window.MasarV3Enhance = function (root) {
+    if (!root) return;
+    var i = 0;
+    Array.prototype.forEach.call(root.querySelectorAll(".grid.kpis"), function (g) { g.classList.add("v3-kpis"); });
+    Array.prototype.forEach.call(root.querySelectorAll(".kpi"), function (k) {
+      if (k.classList.contains("v3-kpi")) return;
+      k.classList.add("v3-kpi");
+      var GP = ['<path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-9"/>', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>', '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 12h.01"/>'];
+      var ic = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + GP[i % GP.length] + '</svg>';
+      var top = document.createElement("div");
+      top.className = "v3-kpi-top";
+      top.innerHTML = '<span class="v3-kpi-ico ' + ["violet", "teal", "amber"][i % 3] + '">' + ic + "</span>";
+      k.insertBefore(top, k.firstChild);
+      i++;
+      Array.prototype.forEach.call(k.querySelectorAll(".num,.val,.n"), function (e) { e.classList.add("v3-kpi-num"); });
+      Array.prototype.forEach.call(k.querySelectorAll(".lbl,.l"), function (e) { e.classList.add("v3-kpi-lbl"); });
+      Array.prototype.forEach.call(k.querySelectorAll(".hint"), function (e) { e.classList.add("v3-kpi-sub"); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll(".card"), function (c) { c.classList.add("v3-card"); });
+    Array.prototype.forEach.call(root.querySelectorAll(".card-head"), function (c) { c.classList.add("v3-card-head"); });
+  };
 })();
