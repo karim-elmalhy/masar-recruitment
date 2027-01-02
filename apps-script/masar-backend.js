@@ -224,15 +224,15 @@ function seedTestData_(body) {
   var made = {};
   var depts = ['إدارة تجريبية أ', 'إدارة تجريبية ب'];
   depts.forEach(function (nm) { appendRow_('Departments', tag({ id: uid_(), name: nm, createdAt: now })); made.Departments = (made.Departments || 0) + 1; });
+  var shiftId = uid_();
+  appendRow_('Shifts', tag({ id: shiftId, name: 'وردية تجريبية صباحية', startTime: '08:00', endTime: '16:00', graceMinutes: 10, breakStart: '12:00', breakEnd: '12:30', breakMinutes: 30, workDays: '0,1,2,3,4', patternHours: 8, active: 'true', createdAt: now })); made.Shifts = 1;
   var emps = [];
   for (var i = 1; i <= 8; i++) {
     var id = uid_();
     emps.push(id);
-    appendRow_('Employees', tag({ id: id, code: 'TEST-' + i, name: 'موظف تجريبي ' + i, status: 'active', department: depts[i % 2], jobTitle: 'وظيفة تجريبية', grade: 'G1', basicSalary: 6000 + i * 250, allowances: 500, hireDate: '2024-0' + ((i % 9) + 1) + '-01', contractEnd: '2028-01-01', phone: '0100000000' + i, email: 'test' + i + '@example.invalid', createdAt: now }));
+    appendRow_('Employees', tag({ id: id, code: 'TEST-' + i, name: 'موظف تجريبي ' + i, status: 'active', department: depts[i % 2], jobTitle: 'وظيفة تجريبية', grade: 'G1', basicSalary: 6000 + i * 250, allowances: 500, hireDate: '2024-0' + ((i % 9) + 1) + '-01', contractEnd: '2028-01-01', phone: '0100000000' + i, email: 'test' + i + '@example.invalid', shiftId: shiftId, createdAt: now }));
     made.Employees = (made.Employees || 0) + 1;
   }
-  var shiftId = uid_();
-  appendRow_('Shifts', tag({ id: shiftId, name: 'وردية تجريبية صباحية', startTime: '09:00', endTime: '17:00', active: 'true', createdAt: now })); made.Shifts = 1;
   var m = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM');
   emps.forEach(function (eid, k) {
     for (var d = 1; d <= 4; d++) {
@@ -2280,6 +2280,41 @@ function shiftOfEmp_(emp) {
   return sh || null;
 }
 
+/* المواعيد المتوقعة من الوردية المسندة: بداية ونهاية الدوام + سماح التأخير.
+   الوردية اللي بتعدي منتصف الليل (16:00–00:00 أو 00:00–08:00) نهايتها بتتحسب
+   في اليوم اللي بعده، عشان ما تتحسبش يومين ولا تتقال عليها «خروج مبكر». */
+function shiftExpect_(shift) {
+  if (!shift) return null;
+  var st = minutesOfTime_(shift.startTime), en = minutesOfTime_(shift.endTime);
+  if (st === null || en === null) return null;
+  var endNextDay = en <= st;
+  if (endNextDay) en += 24 * 60;
+  return { start: st, end: en, endNextDay: endNextDay, grace: numOr0_(shift.graceMinutes), breakMinutes: numOr0_(shift.breakMinutes) };
+}
+
+/* التأخير = الحضور بعد (بداية الوردية + السماح). الخروج المبكر = الانصراف قبل نهاية الوردية. */
+function attendanceAgainstShift_(shift, checkIn, checkOut) {
+  var ex = shiftExpect_(shift);
+  var out = { minutesLate: 0, earlyLeaveMinutes: 0, expectedStart: '', expectedEnd: '', shiftName: (shift && shift.name) || '' };
+  if (!ex) return out;
+  out.expectedStart = String(shift.startTime || '');
+  out.expectedEnd = String(shift.endTime || '');
+  var a = minutesOfTime_(checkIn);
+  if (a !== null) {
+    var late = a - (ex.start + ex.grace);
+    out.minutesLate = late > 0 ? Math.round(late) : 0;
+  }
+  var b = minutesOfTime_(checkOut);
+  if (b !== null) {
+    /* الانصراف بعد منتصف الليل بس هو اللي بيتزاد له يوم (00:20 لوردية 16–00).
+       انصراف 23:30 مش بعد منتصف الليل — ده خروج مبكر 30 دقيقة. */
+    if (b < ex.start) b += 24 * 60;
+    var early = ex.end - b;
+    out.earlyLeaveMinutes = early > 0 ? Math.round(early) : 0;
+  }
+  return out;
+}
+
 function saveAttendance_(record) {
   if (!record.employeeId) throw new Error('الموظف مطلوب');
   if (!record.date) throw new Error('التاريخ مطلوب');
@@ -2293,7 +2328,18 @@ function saveAttendance_(record) {
   try {
     var aemp = findEmp_(rec.employeeId);
     var ash = shiftOfEmp_(aemp);
-    rec.overtimeMinutes = (rec.status === 'present' || rec.status === 'late' || rec.status === 'remote') ? overtimeMinutesFor_(ash, rec.checkIn, rec.checkOut) : 0;
+    var worked = (rec.status === 'present' || rec.status === 'late' || rec.status === 'remote');
+    rec.overtimeMinutes = worked ? overtimeMinutesFor_(ash, rec.checkIn, rec.checkOut) : 0;
+    /* التأخير والخروج المبكر على مواعيد الوردية المسندة، مش على 9–5 ثابتة */
+    if (worked && ash) {
+      var exp = attendanceAgainstShift_(ash, rec.checkIn, rec.checkOut);
+      rec.expectedStart = exp.expectedStart;
+      rec.expectedEnd = exp.expectedEnd;
+      rec.shiftName = exp.shiftName;
+      rec.minutesLate = exp.minutesLate;
+      rec.earlyLeaveMinutes = exp.earlyLeaveMinutes;
+      if (rec.minutesLate > 0 && rec.status === 'present') rec.status = 'late';
+    }
   } catch (e) {}
   rec.updatedAt = new Date().toISOString();
   if (existing) {

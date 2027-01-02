@@ -2917,6 +2917,31 @@
     if (en) en.value = r[1];
     if (pat) pat.value = p;
   };
+  /* الورديات الأربعة الأساسية: بمواعيد من كذا لكذا + راحة، مش عدد ساعات.
+     بتتعمل كسجلات فعلية في شيت Shifts (مش قيم افتراضية في الكود) — الزرار بيظهر
+     لما مفيش ورديات، وكل وردية بتتحفظ عن طريق saveShift زي أي وردية يدوية. */
+  var DEFAULT_SHIFTS = [
+    { name: "صباحي", startTime: "08:00", endTime: "16:00", patternHours: "8", graceMinutes: "10", breakStart: "12:00", breakEnd: "12:30", breakMinutes: "30", workDays: "0,1,2,3,4", active: "1" },
+    { name: "مسائي", startTime: "16:00", endTime: "00:00", patternHours: "8", graceMinutes: "10", breakStart: "20:00", breakEnd: "20:30", breakMinutes: "30", workDays: "0,1,2,3,4", active: "1" },
+    { name: "ليلي", startTime: "00:00", endTime: "08:00", patternHours: "8", graceMinutes: "10", breakStart: "04:00", breakEnd: "04:30", breakMinutes: "30", workDays: "0,1,2,3,4", active: "1" },
+    { name: "12 ساعة", startTime: "08:00", endTime: "20:00", patternHours: "12", graceMinutes: "10", breakStart: "13:00", breakEnd: "14:00", breakMinutes: "60", workDays: "0,1,2,3,4", active: "1" }
+  ];
+  A["seed-shifts"] = function () {
+    var existing = (S.hr.shifts || []).map(function (x) { return String(x.startTime) + "-" + String(x.endTime); });
+    var todo = DEFAULT_SHIFTS.filter(function (sh) { return existing.indexOf(sh.startTime + "-" + sh.endTime) < 0; });
+    if (!todo.length) { D.toast("الورديات الأربعة موجودة بالفعل"); return; }
+    var chain = Promise.resolve(), made = 0;
+    todo.forEach(function (sh) {
+      chain = chain.then(function () {
+        return D.api({ action: "saveShift", pin: S.pin, shift: sh }).then(function () { made++; });
+      });
+    });
+    chain.then(function () {
+      D.toast("اتعملت " + made + " وردية");
+      return D.loadHr().then(function () { D.render(); });
+    }).catch(function (e) { D.toast((e && e.message) || "تعذّر إنشاء الورديات", true); });
+  };
+
   A["save-shift"] = function (id) {
     function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
     if (!v("shName")) { D.toast("اكتب اسم الوردية", true); return; }
@@ -3050,7 +3075,8 @@
       html: hrGuard() + '<div class="card"><div class="card-head"><h2>ورديات العمل</h2><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="new-shift">وردية جديدة</button></div>' +
         (list.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الوردية</th><th>النمط</th><th>الوقت</th><th>سماح التأخير</th><th>البريك</th><th>أيام العمل</th><th>موظفين</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
-          : '<div class="empty"><strong>مفيش ورديات</strong>ضيف وردية بوقتها وسماح التأخير والبريك، وبعدين اربطها بالموظف من صفحته.</div>') +
+          : '<div class="empty"><strong>مفيش ورديات</strong>ضيف وردية بوقتها وسماح التأخير والبريك، وبعدين اربطها بالموظف من صفحته.' +
+            '<div style="margin-top:12px"><button class="btn primary" type="button" data-act="seed-shifts">إنشاء الورديات الأربعة (صباحي 08–16 · مسائي 16–00 · ليلي 00–08 · 12 ساعة 08–20)</button></div></div>') +
         "</div>" +
         '<div class="card" style="margin-top:14px"><div class="card-head"><h3>إزاي بتتحسب</h3></div>' +
         '<p class="small muted">سماح التأخير معناه إن الحضور بعد بداية الوردية + السماح بيتسجل «متأخر»، وقبله «حاضر». النمط (8/9/12 ساعة) بيحدد المدة المعتادة للوردية، وأي شغل أطول من النمط بيتحسب إضافي. البريك مش وقت عمل. أيام العمل بتتحدد لكل وردية، ويوم الراحة الأسبوعي بيتحدد لكل موظف لوحده.</p></div>'

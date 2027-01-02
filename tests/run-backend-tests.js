@@ -83,7 +83,7 @@ function load(env) {
     ' evalLateFormula_: evalLateFormula_, lateDeductionFor_: lateDeductionFor_, monthlyAccrualAmount_: monthlyAccrualAmount_,' +
     ' phonePunchCheck_: phonePunchCheck_, groupSwitchAccrualDays_: groupSwitchAccrualDays_,' +
     ' sickPayTier_: sickPayTier_, LEAVE_TYPE_DEFAULTS: LEAVE_TYPE_DEFAULTS, moneyAr_: moneyAr_, companyIdentity_: companyIdentity_, letterVars_: letterVars_, annualEntitlement_: annualEntitlement_,' +
-    ' LETTER_TEMPLATE_DEFAULTS: LETTER_TEMPLATE_DEFAULTS };';
+    ' LETTER_TEMPLATE_DEFAULTS: LETTER_TEMPLATE_DEFAULTS, attendanceAgainstShift_: attendanceAgainstShift_, shiftExpect_: shiftExpect_ };';
   var ctx = vm.createContext(Object.assign({ console: console, Date: Date }, env));
   vm.runInContext(src, ctx);
   return ctx.__T;
@@ -663,6 +663,32 @@ function load(env) {
   ok('حجب الرواتب للمدير والموظف شغال هنا كمان', /basicSalary', 'allowances', 'bankAccount', 'salary'/.test(lp));
   ok('listPage متسجل كإجراء ومحمي بـcore.read', /listPage: 1/.test(src) && /listPage: 'core\.read'/.test(src));
   ok('مفيش صفحة بترجع كل الصفوف لو الجدول مش معروف', /جدول غير معروف للترقيم/.test(src));
+})();
+
+/* ---- الحضور على مواعيد الوردية (بما فيها الوردية اللي بتعدي منتصف الليل) ---- */
+(function testShiftExpectations() {
+  console.log('\n[الحضور على مواعيد الوردية]');
+  var env = makeEnv();
+  var T = load(env);
+  var morning = { startTime: '08:00', endTime: '16:00', graceMinutes: 10, breakMinutes: 30, name: 'صباحي' };
+  var night = { startTime: '00:00', endTime: '08:00', graceMinutes: 10, breakMinutes: 30, name: 'ليلي' };
+  var evening = { startTime: '16:00', endTime: '00:00', graceMinutes: 10, breakMinutes: 30, name: 'مسائي' };
+
+  var a = T.attendanceAgainstShift_(morning, '08:05', '16:10');
+  ok('حضور داخل السماح = مفيش تأخير', a.minutesLate === 0);
+  ok('انصراف بعد النهاية = مفيش خروج مبكر', a.earlyLeaveMinutes === 0);
+  var b = T.attendanceAgainstShift_(morning, '08:25', '15:40');
+  ok('تأخير 15 دقيقة بعد السماح', b.minutesLate === 15, String(b.minutesLate));
+  ok('خروج مبكر 20 دقيقة', b.earlyLeaveMinutes === 20, String(b.earlyLeaveMinutes));
+  ok('المواعيد المتوقعة بترجع مع السجل', b.expectedStart === '08:00' && b.expectedEnd === '16:00');
+  var c = T.attendanceAgainstShift_(night, '00:04', '08:02');
+  ok('وردية ليلية 00–08: حضور 00:04 مش متأخر', c.minutesLate === 0, String(c.minutesLate));
+  var d = T.attendanceAgainstShift_(evening, '16:02', '00:20');
+  ok('مسائي 16–00: انصراف 00:20 بعد منتصف الليل مش خروج مبكر', d.earlyLeaveMinutes === 0, String(d.earlyLeaveMinutes));
+  var e = T.attendanceAgainstShift_(evening, '16:02', '23:30');
+  ok('مسائي: انصراف 23:30 = خروج مبكر 30 دقيقة', e.earlyLeaveMinutes === 30, String(e.earlyLeaveMinutes));
+  var ex = T.shiftExpect_(evening);
+  ok('نهاية الوردية المسائية بتتحسب اليوم اللي بعده', ex.endNextDay === true && ex.end === 24 * 60);
 })();
 
 console.log('\n' + pass + ' نجح، ' + fail + ' فشل');

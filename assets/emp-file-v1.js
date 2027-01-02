@@ -108,6 +108,13 @@
         kv("المسمى الوظيفي", e.jobTitle) + kv("القسم", e.department) +
         kv("المدير المباشر", manager ? manager.name : "") + kv("تاريخ التعيين", e.hireDate ? fmtDate(e.hireDate) : "") +
         kv("نوع العقد", e.contractType) + kv("نوع الوظيفة", e.workNature) +
+        kv("الوردية", (function () {
+          var sh = (hr.shifts || []).filter(function (x) { return String(x.id) === String(e.shiftId); })[0];
+          if (!sh) return "";
+          return sh.name + " · " + (sh.startTime || "") + "–" + (sh.endTime || "") +
+            (num(sh.breakMinutes) ? " · راحة " + sh.breakMinutes + " د" : "") +
+            (num(sh.graceMinutes) ? " · سماح " + sh.graceMinutes + " د" : "");
+        })()) +
         '<div class="ef-service"><div class="ef-k">سنوات الخدمة</div>' +
           '<div class="ef-v">' + (months == null ? '<span class="ef-v miss">مش مسجل</span>' : esc(svc(months))) + "</div>" +
           (months == null || (months % 12) === 0 ? "" : '<div class="ef-bar"><i style="width:' + Math.min(100, Math.round((months % 12) / 12 * 100)) + '%"></i></div>') +

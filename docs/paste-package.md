@@ -1,6 +1,6 @@
 # حزمة اللصقة — ملف واحد
 
-آخر بناء: 2027-01-02 19:34 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
+آخر بناء: 2027-01-02 19:36 · كل البصمات دي محسوبة من الملفات اللي في الريبو دلوقتي.
 
 الملف ده فيه كل حاجة: **الواجهة** (الملفات وبصماتها) + **الباك-إند** كامل جاهز للّصق + **SHA1** + **خطوات النشر**.
 
@@ -9,8 +9,8 @@
 ## 1) الباك-إند (إجباري — من غيره الشاشات الجديدة مش هتشتغل)
 
 - الملف: `apps-script/masar-backend.js`
-- **SHA1: `77af95677f90b6e78d4bf6b71c7139e030ba7d47`**
-- عدد الأسطر: **7447**
+- **SHA1: `4261e1a0aa3e9b6ef960e9b73181bc31a5bedc56`**
+- عدد الأسطر: **7493**
 
 ### الخطوات (5 دقايق)
 
@@ -62,7 +62,7 @@
 | `assets/dash-hr-leave.js` | 46ef59b763be… | 945 |
 | `assets/dash-hr-penalties.js` | 7311242debc6… | 181 |
 | `assets/dash-hr-v10.js` | 6681314451f3… | 417 |
-| `assets/dash-hr-v9.js` | 076f75dd95f8… | 3339 |
+| `assets/dash-hr-v9.js` | e67d20191147… | 3365 |
 | `assets/dash-kpi-v1.js` | 9e7c5c45b04b… | 167 |
 | `assets/dash-letters-v1.js` | 4f71c765a256… | 195 |
 | `assets/dash-modules-v1.js` | 6f0becc6ad58… | 340 |
@@ -89,7 +89,7 @@
 | `assets/ds-v3-site.js` | 5c49e2dbae82… | 2 |
 | `assets/ds-v3.css` | 2f580eef5c9b… | 396 |
 | `assets/emp-file-v1.css` | 83cee96720a4… | 114 |
-| `assets/emp-file-v1.js` | cee281df4d5b… | 317 |
+| `assets/emp-file-v1.js` | 7786961ff2c9… | 324 |
 | `assets/export-v1.js` | 0d7bbc6a43dd… | 75 |
 | `assets/fonts.css` | c3726e99f883… | 17 |
 | `assets/leave-math.js` | 812a9a8d5012… | 27 |
@@ -345,15 +345,15 @@ function seedTestData_(body) {
   var made = {};
   var depts = ['إدارة تجريبية أ', 'إدارة تجريبية ب'];
   depts.forEach(function (nm) { appendRow_('Departments', tag({ id: uid_(), name: nm, createdAt: now })); made.Departments = (made.Departments || 0) + 1; });
+  var shiftId = uid_();
+  appendRow_('Shifts', tag({ id: shiftId, name: 'وردية تجريبية صباحية', startTime: '08:00', endTime: '16:00', graceMinutes: 10, breakStart: '12:00', breakEnd: '12:30', breakMinutes: 30, workDays: '0,1,2,3,4', patternHours: 8, active: 'true', createdAt: now })); made.Shifts = 1;
   var emps = [];
   for (var i = 1; i <= 8; i++) {
     var id = uid_();
     emps.push(id);
-    appendRow_('Employees', tag({ id: id, code: 'TEST-' + i, name: 'موظف تجريبي ' + i, status: 'active', department: depts[i % 2], jobTitle: 'وظيفة تجريبية', grade: 'G1', basicSalary: 6000 + i * 250, allowances: 500, hireDate: '2024-0' + ((i % 9) + 1) + '-01', contractEnd: '2028-01-01', phone: '0100000000' + i, email: 'test' + i + '@example.invalid', createdAt: now }));
+    appendRow_('Employees', tag({ id: id, code: 'TEST-' + i, name: 'موظف تجريبي ' + i, status: 'active', department: depts[i % 2], jobTitle: 'وظيفة تجريبية', grade: 'G1', basicSalary: 6000 + i * 250, allowances: 500, hireDate: '2024-0' + ((i % 9) + 1) + '-01', contractEnd: '2028-01-01', phone: '0100000000' + i, email: 'test' + i + '@example.invalid', shiftId: shiftId, createdAt: now }));
     made.Employees = (made.Employees || 0) + 1;
   }
-  var shiftId = uid_();
-  appendRow_('Shifts', tag({ id: shiftId, name: 'وردية تجريبية صباحية', startTime: '09:00', endTime: '17:00', active: 'true', createdAt: now })); made.Shifts = 1;
   var m = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM');
   emps.forEach(function (eid, k) {
     for (var d = 1; d <= 4; d++) {
@@ -2401,6 +2401,41 @@ function shiftOfEmp_(emp) {
   return sh || null;
 }
 
+/* المواعيد المتوقعة من الوردية المسندة: بداية ونهاية الدوام + سماح التأخير.
+   الوردية اللي بتعدي منتصف الليل (16:00–00:00 أو 00:00–08:00) نهايتها بتتحسب
+   في اليوم اللي بعده، عشان ما تتحسبش يومين ولا تتقال عليها «خروج مبكر». */
+function shiftExpect_(shift) {
+  if (!shift) return null;
+  var st = minutesOfTime_(shift.startTime), en = minutesOfTime_(shift.endTime);
+  if (st === null || en === null) return null;
+  var endNextDay = en <= st;
+  if (endNextDay) en += 24 * 60;
+  return { start: st, end: en, endNextDay: endNextDay, grace: numOr0_(shift.graceMinutes), breakMinutes: numOr0_(shift.breakMinutes) };
+}
+
+/* التأخير = الحضور بعد (بداية الوردية + السماح). الخروج المبكر = الانصراف قبل نهاية الوردية. */
+function attendanceAgainstShift_(shift, checkIn, checkOut) {
+  var ex = shiftExpect_(shift);
+  var out = { minutesLate: 0, earlyLeaveMinutes: 0, expectedStart: '', expectedEnd: '', shiftName: (shift && shift.name) || '' };
+  if (!ex) return out;
+  out.expectedStart = String(shift.startTime || '');
+  out.expectedEnd = String(shift.endTime || '');
+  var a = minutesOfTime_(checkIn);
+  if (a !== null) {
+    var late = a - (ex.start + ex.grace);
+    out.minutesLate = late > 0 ? Math.round(late) : 0;
+  }
+  var b = minutesOfTime_(checkOut);
+  if (b !== null) {
+    /* الانصراف بعد منتصف الليل بس هو اللي بيتزاد له يوم (00:20 لوردية 16–00).
+       انصراف 23:30 مش بعد منتصف الليل — ده خروج مبكر 30 دقيقة. */
+    if (b < ex.start) b += 24 * 60;
+    var early = ex.end - b;
+    out.earlyLeaveMinutes = early > 0 ? Math.round(early) : 0;
+  }
+  return out;
+}
+
 function saveAttendance_(record) {
   if (!record.employeeId) throw new Error('الموظف مطلوب');
   if (!record.date) throw new Error('التاريخ مطلوب');
@@ -2414,7 +2449,18 @@ function saveAttendance_(record) {
   try {
     var aemp = findEmp_(rec.employeeId);
     var ash = shiftOfEmp_(aemp);
-    rec.overtimeMinutes = (rec.status === 'present' || rec.status === 'late' || rec.status === 'remote') ? overtimeMinutesFor_(ash, rec.checkIn, rec.checkOut) : 0;
+    var worked = (rec.status === 'present' || rec.status === 'late' || rec.status === 'remote');
+    rec.overtimeMinutes = worked ? overtimeMinutesFor_(ash, rec.checkIn, rec.checkOut) : 0;
+    /* التأخير والخروج المبكر على مواعيد الوردية المسندة، مش على 9–5 ثابتة */
+    if (worked && ash) {
+      var exp = attendanceAgainstShift_(ash, rec.checkIn, rec.checkOut);
+      rec.expectedStart = exp.expectedStart;
+      rec.expectedEnd = exp.expectedEnd;
+      rec.shiftName = exp.shiftName;
+      rec.minutesLate = exp.minutesLate;
+      rec.earlyLeaveMinutes = exp.earlyLeaveMinutes;
+      if (rec.minutesLate > 0 && rec.status === 'present') rec.status = 'late';
+    }
   } catch (e) {}
   rec.updatedAt = new Date().toISOString();
   if (existing) {
