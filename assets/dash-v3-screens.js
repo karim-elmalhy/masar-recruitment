@@ -245,7 +245,7 @@
 
     var rows = pageList.map(function (e) {
       return '<tr data-act="open-employee" data-id="' + esc(e.id || e.code || "") + '" style="cursor:pointer">' +
-        '<td><div class="v3-emp"><span class="v3-av">' + esc(initials(e.name)) + '</span><div><div class="nm">' + esc(e.name || "—") + '</div><div class="cell-sub ltr">' + esc(e.code || "") + "</div></div></div></td>" +
+        '<td><div class="v3-emp">' + (e.photoUrl ? '<span class="v3-av"><img src="' + esc(e.photoUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></span>' : '<span class="v3-av">' + esc(initials(e.name)) + '</span>') + '<div><div class="nm">' + esc(e.name || "—") + '</div><div class="cell-sub ltr">' + esc(e.code || "") + "</div></div></div></td>" +
         "<td>" + esc(e.jobTitle || "—") + "</td>" +
         "<td>" + esc(deptName(e.department) || "—") + "</td>" +
         '<td class="ltr nowrap">' + esc(e.phone || "—") + "</td>" +

@@ -2691,6 +2691,7 @@
         f("الحساب البنكي", "eBank", "text", e.bankAccount) +
       "</div>" +
       '<div class="field" style="margin-top:10px"><label for="eNotes">ملاحظات</label><textarea class="textarea" id="eNotes">' + esc(e.notes || "") + "</textarea></div>" +
+      '<div class="field"><label for="ePhoto">صورة الموظف</label><input class="input" id="ePhoto" type="file" accept="image/*"></div>' +
       '<div class="modal-foot"><button class="btn primary" data-act="save-employee"' + (emp ? ' data-id="' + esc(emp.id) + '"' : "") + ">حفظ</button>" +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
 
@@ -2741,6 +2742,20 @@
     host.textContent = msgs.length ? "راجع " + msgs.length + " حقل: " + msgs.join(" · ") : "";
   }
 
+  A["upload-employee-photo"] = function (id) {
+    var inp = document.getElementById("ePhoto");
+    var f = inp && inp.files && inp.files[0];
+    if (!f) return Promise.resolve();
+    return new Promise(function (res) {
+      var r = new FileReader();
+      r.onload = function () {
+        D.api({ action: "uploadPhoto", pin: S.pin, employeeId: id, dataUrl: String(r.result || "") })
+          .then(function (x) { if (x && x.ok) D.toast("اتحفظت الصورة"); res(); })
+          .catch(function (e) { D.toast((e && e.message) || "تعذّر رفع الصورة", true); res(); });
+      };
+      r.readAsDataURL(f);
+    });
+  };
   A["save-employee"] = function (id) {
     function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
     clearFieldErrors();
@@ -2793,7 +2808,21 @@
       shiftId: v("eShift"), weeklyOff: v("eWeeklyOff"), probationMonths: v("eProbation")
     };
     if (id) emp.id = id;
+    var photoInput = document.getElementById("ePhoto");
+    var pendingPhoto = photoInput && photoInput.files && photoInput.files[0];
     D.api({ action: "saveEmployee", pin: S.pin, employee: emp }).then(function (res) {
+      var savedId = (res && res.employee && res.employee.id) || id;
+      if (pendingPhoto && savedId) {
+        return new Promise(function (ok) {
+          var rd = new FileReader();
+          rd.onload = function () {
+            D.api({ action: "uploadPhoto", pin: S.pin, employeeId: savedId, dataUrl: String(rd.result || "") })
+              .then(function (x) { if (x && x.ok) D.toast("اتحفظت الصورة"); ok(); })
+              .catch(function () { ok(); });
+          };
+          rd.readAsDataURL(pendingPhoto);
+        }).then(function () { D.closeModal(); D.toast("اتحفظ ملف الموظف"); return res; });
+      }
       D.closeModal(); D.toast("اتحفظ ملف الموظف");
       /* نصفّر البحث والفلاتر عشان السطر اللي اتحفظ يبان في القائمة فورًا */
       if (S.empFilters) { S.empFilters.q = ""; S.empFilters.dept = ""; S.empFilters.status = ""; }
@@ -2852,10 +2881,18 @@
         '<div class="field"><label for="shBreakStart">بداية البريك</label><input class="input" id="shBreakStart" type="time" value="' + esc(sh.breakStart || "") + '"></div>' +
         '<div class="field"><label for="shBreakEnd">نهاية البريك</label><input class="input" id="shBreakEnd" type="time" value="' + esc(sh.breakEnd || "") + '"></div>' +
         '<div class="field"><label for="shBreakMin">مدة البريك (دقايق)</label><input class="input" id="shBreakMin" type="number" min="0" value="' + esc(sh.breakMinutes === undefined ? 60 : sh.breakMinutes) + '"></div>' +
+        '<div class="field"><label for="shPattern">نمط الساعات</label><select class="select" id="shPattern">' +
+          [["8", "8 ساعات"], ["9", "9 ساعات"], ["12", "12 ساعة"]].map(function (o) {
+            return '<option value="' + o[0] + '"' + (String(sh.patternHours || "8") === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+          }).join("") + "</select></div>" +
         '<div class="field"><label for="shActive">مفعّلة؟</label><select class="select" id="shActive">' +
           '<option value="1"' + (String(sh.active) !== "0" ? " selected" : "") + ">مفعّلة</option>" +
           '<option value="0"' + (String(sh.active) === "0" ? " selected" : "") + ">موقوفة</option></select></div>" +
       "</div>" +
+      '<div class="file-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:6px">' +
+        [["8", "نمط 8 ساعات (09:00–17:00)"], ["9", "نمط 9 ساعات (09:00–18:00)"], ["12", "نمط 12 ساعة (08:00–20:00)"]].map(function (o) {
+          return '<button class="btn small" type="button" data-act="shift-preset" data-id="' + o[0] + '">' + o[1] + "</button>";
+        }).join("") + "</div>" +
       '<div class="field" style="margin-top:10px"><label>أيام العمل</label><div class="file-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:6px">' +
         WEEK_DAYS.map(function (n, i) {
           var on = String(sh.workDays === undefined ? "0,1,2,3,4" : sh.workDays).split(",").indexOf(String(i)) >= 0;
@@ -2865,12 +2902,21 @@
       '<div class="modal-foot"><button class="btn primary" data-act="save-shift"' + (id ? ' data-id="' + esc(id) + '"' : "") + ">حفظ</button>" +
       '<button class="btn" data-act="close-modal">إلغاء</button></div>');
   };
+  A["shift-preset"] = function (h) {
+    var p = String(h || "8");
+    var map = { "8": ["09:00", "17:00"], "9": ["09:00", "18:00"], "12": ["08:00", "20:00"] };
+    var r = map[p] || map["8"];
+    var st = document.getElementById("shStart"), en = document.getElementById("shEnd"), pat = document.getElementById("shPattern");
+    if (st) st.value = r[0];
+    if (en) en.value = r[1];
+    if (pat) pat.value = p;
+  };
   A["save-shift"] = function (id) {
     function v(k) { var el = document.getElementById(k); return el ? el.value.trim() : ""; }
     if (!v("shName")) { D.toast("اكتب اسم الوردية", true); return; }
     var days = Array.prototype.slice.call(document.querySelectorAll(".shDay:checked")).map(function (c) { return c.value; });
     var shift = {
-      name: v("shName"), startTime: v("shStart"), endTime: v("shEnd"),
+      name: v("shName"), startTime: v("shStart"), endTime: v("shEnd"), patternHours: v("shPattern") || "8",
       graceMinutes: v("shGrace"), breakStart: v("shBreakStart"), breakEnd: v("shBreakEnd"),
       breakMinutes: v("shBreakMin"), workDays: days.join(","), active: v("shActive")
     };
@@ -2985,7 +3031,8 @@
         .map(function (d) { return WEEK_DAYS[Number(d)] || ""; }).join("، ");
       var used = (S.hr.employees || []).filter(function (e) { return String(e.shiftId) === String(x.id); }).length;
       return "<tr><td><b>" + esc(x.name) + "</b>" + (String(x.active) === "0" ? ' <span class="badge warn">موقوفة</span>' : "") +
-        '</td><td class="ltr nowrap">' + esc((x.startTime || "") + " – " + (x.endTime || "")) + "</td><td>" + esc(x.graceMinutes || 0) + " دقيقة" +
+        ' <span class="badge">نمط ' + esc(x.patternHours || "8") + " ساعة</span>" +
+        '</td><td><span class="badge">' + esc(x.patternHours || "8") + ' ساعات</span></td><td class="ltr nowrap">' + esc((x.startTime || "") + " – " + (x.endTime || "")) + "</td><td>" + esc(x.graceMinutes || 0) + " دقيقة" +
         "</td><td>" + esc(x.breakStart ? x.breakStart + " – " + (x.breakEnd || "") + " (" + (x.breakMinutes || 0) + " د)" : (x.breakMinutes || 0) + " د") +
         "</td><td>" + esc(days || "—") + "</td><td>" + used + "</td><td>" +
         '<button class="btn small" data-act="new-shift" data-id="' + esc(x.id) + '">تعديل</button> ' +
@@ -2996,11 +3043,11 @@
       crumb: list.length + " وردية",
       html: hrGuard() + '<div class="card"><div class="card-head"><h2>ورديات العمل</h2><span class="spacer"></span>' +
           '<button class="btn small primary" data-act="new-shift">وردية جديدة</button></div>' +
-        (list.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الوردية</th><th>الوقت</th><th>سماح التأخير</th><th>البريك</th><th>أيام العمل</th><th>موظفين</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+        (list.length ? '<div class="table-wrap"><table class="data"><thead><tr><th>الوردية</th><th>النمط</th><th>الوقت</th><th>سماح التأخير</th><th>البريك</th><th>أيام العمل</th><th>موظفين</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
           : '<div class="empty"><strong>مفيش ورديات</strong>ضيف وردية بوقتها وسماح التأخير والبريك، وبعدين اربطها بالموظف من صفحته.</div>') +
         "</div>" +
         '<div class="card" style="margin-top:14px"><div class="card-head"><h3>إزاي بتتحسب</h3></div>' +
-        '<p class="small muted">سماح التأخير معناه إن الحضور بعد بداية الوردية + السماح بيتسجل «متأخر»، وقبله «حاضر». البريك مش وقت عمل. أيام العمل بتتحدد لكل وردية، ويوم الراحة الأسبوعي بيتحدد لكل موظف لوحده.</p></div>'
+        '<p class="small muted">سماح التأخير معناه إن الحضور بعد بداية الوردية + السماح بيتسجل «متأخر»، وقبله «حاضر». النمط (8/9/12 ساعة) بيحدد المدة المعتادة للوردية، وأي شغل أطول من النمط بيتحسب إضافي. البريك مش وقت عمل. أيام العمل بتتحدد لكل وردية، ويوم الراحة الأسبوعي بيتحدد لكل موظف لوحده.</p></div>'
     };
   };
 

@@ -63,7 +63,7 @@ var SHEETS = {
     'basicSalary','allowances','insuranceNo','bankAccount','leaveGroupCode',
     'phonePunchAllowed','phonePunchLocationId','phonePunchDeviceId',
     'status','documents','notes','createdAt','updatedAt',
-    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths','endDate','exitReason',
+    'shiftId','weeklyOff','workNature','disabilityStatus','probationMonths','endDate','exitReason','photoUrl',
     'religion','maritalStatus','nationality'],
   /* ===== v10: جداول إضافية ===== */
   Penalties: ['id','employeeId','employeeName','type','reason','amount','effectiveDate','status','issuedBy','issuedAt','note','appliedMonth','appliedRunId','createdAt','updatedAt'],
@@ -100,7 +100,7 @@ var SHEETS = {
   CaseEvents: ['id','caseId','at','actorId','actorName','action','note','visibility'],
   Documents: ['id','employeeId','type','title','number','issuedAt','expiresAt','fileUrl','note','uploadedBy','createdAt'],
   /* ===== المرحلة العاشرة: ورديات، أذونات، مأموريات ===== */
-  Shifts: ['id','name','startTime','endTime','graceMinutes','breakStart','breakEnd','breakMinutes','workDays','active','note','createdAt','updatedAt'],
+  Shifts: ['id','name','startTime','endTime','graceMinutes','breakStart','breakEnd','breakMinutes','workDays','active','note','patternHours','createdAt','updatedAt'],
   Permissions: ['id','employeeId','employeeName','date','type','fromTime','toTime','minutes','reason','status','decidedBy','decidedAt','note','createdAt','updatedAt'],
   Missions: ['id','employeeId','employeeName','scope','destination','purpose','fromDate','toDate','days','status','decidedBy','decidedAt','note','createdAt','updatedAt'],
   Requests: ['id','employeeId','employeeName','type','subject','details','status','priority',
@@ -299,6 +299,22 @@ function doPost(e) {
         var bhr = hrData_(bctx, body.parts || ['employees', 'departments', 'settings', 'attendance', 'leaves', 'payroll', 'leaveTypes', 'leaveGroups']);
         var blp = leavePolicy_(body.year || '');
         return json_({ ok: true, admin: badm, hr: bhr, leavePolicy: blp });
+      }
+      case 'uploadPhoto': {
+        requireAction_(body, 'uploadPhoto');
+        var pemp = findEmp_(body.employeeId || '');
+        if (!pemp) throw new Error('الموظف مش موجود');
+        var pdata = String(body.dataUrl || '');
+        var pm = pdata.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+        if (!pm) return json_({ ok: false, error: 'الملف مش صورة صالحة (PNG أو JPG).' });
+        var pbytes = Utilities.base64Decode(pm[2]);
+        if (pbytes.length > 2 * 1024 * 1024) return json_({ ok: false, error: 'حجم الصورة أكبر من 2 ميجا.' });
+        var pext = (pm[1].split('/')[1] || 'png').replace('jpeg', 'jpg');
+        var pfile = DriveApp.createFile(Utilities.newBlob(pbytes, pm[1], 'emp-' + pemp.code + '.' + pext));
+        try { pfile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+        var purl = 'https://drive.google.com/uc?export=view&id=' + pfile.getId();
+        saveEmployee_({ id: pemp.id, name: pemp.name, code: pemp.code, photoUrl: purl });
+        return json_({ ok: true, url: purl });
       }
       case 'seedTestData':   requireAction_(body, 'seedTestData'); return json_(seedTestData_(body));
       case 'purgeTestData':  requireAction_(body, 'purgeTestData'); return json_(purgeTestData_());
@@ -1600,6 +1616,7 @@ var ACTION_DOMAIN = {
   saveSetting: 'settings',
   saveSettings: 'settings',
   uploadLogo: 'settings',
+  uploadPhoto: 'employees',
   seedTestData: 'settings',
   purgeTestData: 'settings',
   adjustBalance: 'leaves',
