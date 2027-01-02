@@ -302,9 +302,7 @@ function doPost(e) {
       }
       case 'seedTestData':   requireAction_(body, 'seedTestData'); return json_(seedTestData_(body));
       case 'purgeTestData':  requireAction_(body, 'purgeTestData'); return json_(purgeTestData_());
-      case 'publicJobs':    return json_(extCacheGet_('pubjobs', 45, function () {
-        return { ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) };
-      }));
+      case 'publicJobs':    return json_({ ok: true, jobs: readAll_('Jobs').filter(function (j) { return j.status === 'open' && (!j.approvalStatus || j.approvalStatus === 'approved'); }).map(publicJob_) });
       case 'apply':         return json_(apply_(body.candidate || {}, body.cvFile || null));
       case 'adminData':     requireAction_(body, 'adminData'); return json_({ ok: true, schemaVersion: 3, jobs: readAll_('Jobs'), candidates: readAll_('Candidates'), logs: readAll_('Logs') });
       case 'saveJob':       requireAction_(body, 'saveJob'); return json_({ ok: true, job: saveJob_(body.job || {}) });

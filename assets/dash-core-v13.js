@@ -201,11 +201,17 @@
   var __q = Promise.resolve();
   function isLockErr_(msg) { return /lock timeout|another process was holding the lock/i.test(String(msg || "")); }
   function postOnce(payload) {
-    return fetch(apiUrl, {
+    var ctl = null, timer = null;
+    try { ctl = new AbortController(); } catch (e) {}
+    if (ctl) timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 20000);
+    var opt = {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload), redirect: "follow"
-    }).then(function (r) {
+    };
+    if (ctl) opt.signal = ctl.signal;
+    return fetch(apiUrl, opt).then(function (r) {
+      if (timer) clearTimeout(timer);
       return r.text().then(function (t) {
         try { return unwrap(JSON.parse(t), payload && payload.action); }
         catch (e) {
@@ -213,11 +219,18 @@
           throw new ApiError("bad", "الخادم رجّع رد غير مفهوم. راجع webAppUrl.");
         }
       });
-    }, function () {
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === "AbortError") throw new ApiError("timeout", "السيرفر اتأخر في الرد. جرّب تاني.");
       throw new ApiError("network", "تعذّر الاتصال بالخادم. راجع الإنترنت وحاول تاني.");
     });
   }
+  /* طلبات خفيفة (سجل شاشات وغيره) مش بتدخل الطابور ومش بتعطّل الطلبات الحرجة */
+  var LIGHT_ACTIONS = { logScreen: 1, readNotification: 1, readAllNotifications: 1 };
   function post(payload) {
+    if (payload && LIGHT_ACTIONS[payload.action]) {
+      return postOnce(payload).catch(function () { return { ok: true, skipped: true }; });
+    }
     var run = function () {
       var attempt = 0;
       function tryOnce() {
