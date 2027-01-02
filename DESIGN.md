@@ -4,7 +4,7 @@ Single source of truth for tokens, type scale, spacing, radius, elevation, layou
 
 Format follows the DESIGN.md convention used by the awesome-design-md corpus (MIT). Values below are the Masar identity: olive accent, graphite shell, IBM Plex Sans Arabic.
 
-Status: skeleton. Values marked `TODO` are decided by the client, not by the builder.
+Status: v2 (modern). The measurable rules (contrast, RTL, tap targets, numeric alignment, no text under 12px, state = colour + word + icon) are unchanged. The visual language was revised on 2 Jan 2027 because v1 produced a plain 2015-style console: tinted neutral ground, white surfaces, soft elevation instead of borders, a real type scale, larger radius, and data visualisation tokens. Values marked `TODO` are decided by the client.
 
 ## 1. Brand
 
@@ -19,12 +19,12 @@ Four layers, with a share of pixels to keep them honest: neutrals 70-90%, accent
 
 | Token | Value | Use | Measured contrast |
 | --- | --- | --- | --- |
-| `--bg` | `#F7F7F5` | page background | fg on bg 16.01:1 |
+| `--bg` | `#F3F3EF` | tinted neutral page ground | fg on bg 15.7:1 |
 | `--surface` | `#FFFFFF` | cards, tables, inputs | fg on surface 17.17:1 |
-| `--surface-2` | `#F1F2EE` | table header, inset panels | muted on surface-2 5.65:1 |
+| `--surface-2` | `#ECEDE7` | inset panels, table header tint | muted on surface-2 5.5:1 |
 | `--fg` | `#1A1C18` | body text | 16.01:1 on bg |
 | `--muted` | `#5C6157` | secondary text, labels | 6.36:1 on surface |
-| `--border` | `#E2E4DE` | decorative dividers only | 1.28:1 on surface (decorative, never a control boundary) |
+| `--border` | `#E5E6E0` | rare structural divider only; prefer background or space | decorative, never a control boundary |
 | `--border-strong` | `#7C8478` | input and control boundaries | 3.87:1 on surface, 3.44:1 on surface-2 |
 | `--accent` | `#4D7C0F` | primary action, selection, focus | 4.99:1 on surface, 4.66:1 on bg |
 | `--accent-700` | `#3F660C` | accent text on tinted surfaces | 6.74:1 on white, 5.94:1 on accent-soft |
@@ -67,9 +67,9 @@ Load Arabic and Latin subsets for the weights you actually use (400, 500, 600, 7
 | Role | Size / line-height (rem) | Weight | Use |
 | --- | --- | --- | --- |
 | Display | 2 / 2.5 | 600 | one per app, the dashboard greeting only |
-| H1 | 1.75 / 2.25 | 600 | page title |
+| H1 | 2 / 2.5 | 600 | page title (32px) |
 | H2 | 1.5 / 2 | 600 | section, modal title |
-| H3 | 1.25 / 1.75 | 500 | card title, form group |
+| H3 | 1.125 / 1.6 | 600 | card title, form group |
 | Body | 0.9375 / 1.625 | 400 | Arabic body text (15/26) |
 | Table | 0.875 / 1.375 | 400, header 500 | table cells |
 | Small | 0.8125 / 1.375 | 400 | helper text, meta |
@@ -96,9 +96,9 @@ Base unit 4px. Use only these steps: 4, 8, 12, 16, 24, 32, 48, 64.
 
 ## 5. Radius, border, elevation
 
-- Radius: `--radius-sm: 4px` (inputs, chips), `--radius-md: 6px` (cards, modals), `--radius-lg: 10px` (drawer edge). Nothing fully rounded except an avatar and a status dot.
+- Radius: `--radius-sm: 8px` (inputs, chips, buttons), `--radius-md: 12px` (cards, table containers), `--radius-lg: 16px` (modals, drawer edge), `--radius-full: 999px` (status chips, avatars, segmented controls).
 - Border: 1px `--border` for structure, 1px `--border-strong` for controls.
-- Elevation: three levels only. `--shadow-1: 0 1px 2px rgba(26,28,24,.06)` for a raised card; `--shadow-2: 0 4px 12px rgba(26,28,24,.10)` for a popover; `--shadow-3: 0 12px 32px rgba(26,28,24,.16)` for a modal. No glow, no coloured shadow.
+- Elevation: three levels only, and elevation means "raised above the ground". `--shadow-1: 0 1px 2px rgba(26,28,24,.04), 0 6px 16px -8px rgba(26,28,24,.12)` for a surface on the tinted ground; `--shadow-2: 0 4px 16px rgba(26,28,24,.12)` for a popover; `--shadow-3: 0 16px 40px rgba(26,28,24,.18)` for a modal. No glow, no coloured shadow, no 1px border around every surface.
 
 ## 6. Layout
 
@@ -150,6 +150,18 @@ Monoline SVG, 1.75px stroke at 20px, `currentColor`, 16px in dense tables and 20
 ## 10. Voice
 
 MSA, formal, short, verb-first buttons. One term per concept, taken from `arabic-ui-terms.md`. No exclamation marks, no "الرجاء" in every sentence, no English where Arabic exists.
+
+## 10b. Data visualisation
+
+Small, honest charts only, drawn as inline SVG from real numbers; no chart library.
+- Sparkline: 32px tall, 2px stroke `--accent`, no axes, last point marked with a 4px dot.
+- Bar / column: 8px radius top corners, `--accent` for the current period, `--surface-2` for the rest, value on hover and as a visible label for the latest.
+- Attendance strip: 7-14 cells, 8px radius, cell colour = status soft token, with a legend that uses colour + word.
+- Chart text uses Caption 12px `--muted`; numbers use tabular figures. Never colour-only meaning.
+
+## 10c. Motion recipes in use
+
+`transitions.dev` recipes copied into `assets/css/`: 05 menu dropdown, 06 modal, 22 toast, 41 focus ring, 45 progress bar, 54 table sort reorder, 40 button loading, 47 chip add/remove. Durations come from the motion tokens; nothing over 250ms in the console.
 
 ## 11. Print
 
