@@ -2078,7 +2078,19 @@
     var role = ROLE_LABEL[S.role] || "مدير الموارد البشرية";
     return { name: name, role: role, initial: initials(name) };
   }
+  function applyBrandMark() {
+    try {
+      var rows = (S.hr && S.hr.settings) || [];
+      function sv(k) { var r = rows.filter(function (x) { return String(x.key) === k; })[0]; return r && r.value ? String(r.value) : ""; }
+      var logo = sv("company.logoUrl");
+      var mark = document.querySelector(".side-mark");
+      if (!mark || !logo) return;
+      mark.innerHTML = '<img src="' + logo.replace(/"/g, "&quot;") + '" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:10px">';
+      mark.classList.add("has-logo");
+    } catch (e) {}
+  }
   function applyIdentity() {
+    applyBrandMark();
     var idn = identity();
     if ($("userName")) $("userName").textContent = idn.name;
     if ($("userRole")) $("userRole").textContent = idn.role;
